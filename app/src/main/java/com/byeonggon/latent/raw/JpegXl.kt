@@ -3,6 +3,8 @@ package com.byeonggon.latent.raw
 import com.traneptora.jxlatte.JXLDecoder
 import com.traneptora.jxlatte.JXLOptions
 import com.traneptora.jxlatte.bundle.ImageHeader
+import com.traneptora.jxlatte.frame.Frame
+import com.traneptora.jxlatte.frame.GroupSink
 import com.traneptora.jxlatte.io.Bitreader
 import com.traneptora.jxlatte.io.Demuxer
 import com.traneptora.jxlatte.io.Loggers
@@ -42,15 +44,33 @@ internal object JpegXl {
     /**
      * Decodes the stream of [length] bytes at [offset] in [file] into [into], a picture [width] pixels across and
      * [height] down with [channels] samples a pixel, as the tile of [tileWidth] by [tileLength] pixels whose corner is at
-     * [left], [top]. Samples of [bits] bits.
+     * [left], [top]. Samples of [bits] bits. A stream that fails part way may have stored some of its groups by then.
      */
     fun decode(
         file: ByteArray, offset: Int, length: Int, into: ShortArray, width: Int, height: Int,
         left: Int, top: Int, tileWidth: Int, tileLength: Int, channels: Int, bits: Int,
     ) {
         if (offset < 0 || length <= 0 || offset.toLong() + length > file.size) throw IOException("Raw image data is cut short")
+        val columns = minOf(tileWidth, width - left)
+        val rows = minOf(tileLength, height - top)
+        val most = (1 shl bits) - 1
         val image = try {
-            checkSize(file, offset, length, minOf(tileWidth, width - left)..tileWidth, minOf(tileLength, height - top)..tileLength, channels)
+            checkSize(file, offset, length, columns..tileWidth, rows..tileLength, channels)
+            val byGroups = decodeGroups(file, offset, length) { groupTop, groupLeft, samples ->
+                for (channel in 0 until channels) {
+                    val plane = samples[channel]
+                    // A tile at the picture's edge is padded: what lies beyond the picture is left out.
+                    for (y in 0 until minOf(plane.size, rows - groupTop)) {
+                        val source = plane[y]
+                        var at = ((top + groupTop + y) * width + left + groupLeft) * channels + channel
+                        for (x in 0 until minOf(source.size, columns - groupLeft)) {
+                            into[at] = source[x].coerceIn(0, most).toShort()
+                            at += channels
+                        }
+                    }
+                }
+            }
+            if (byGroups) return
             JXLDecoder(ByteArrayInputStream(file, offset, length)).use { it.decode() }
         } catch (e: IOException) {
             throw IOException("Damaged JPEG XL data", e)
@@ -59,12 +79,9 @@ internal object JpegXl {
             throw IOException("Damaged JPEG XL data", e)
         } ?: throw IOException("Damaged JPEG XL data")
         val planes = image.getBuffer(false)
-        val columns = minOf(tileWidth, width - left)
-        val rows = minOf(tileLength, height - top)
         if (planes.size < channels || image.width < columns || image.height < rows) {
             throw IOException("JPEG XL data of ${image.width}x${image.height}x${planes.size} does not fill a tile of ${columns}x${rows}x$channels")
         }
-        val most = (1 shl bits) - 1
         for (channel in 0 until channels) {
             val plane = planes[channel]
             if (plane.isInt) {
@@ -91,4 +108,23 @@ internal object JpegXl {
             }
         }
     }
+
+    /**
+     * Decodes a picture stored whole and without loss in the groups of one frame, as a Galaxy writes a tile or strip,
+     * giving [sink] each group (256 pixels a side, as a rule) as it is decoded. jxlatte's own decode holds the frame
+     * twice over in 32-bit samples, four times the samples kept here: the 24 megapixels a Galaxy S26 stores in one
+     * strip then needed between 768 MB and 1 GB of heap to read (measured on a JVM), more than a phone gives the app.
+     * By groups they are read in 288 MB, most of it the file and the samples themselves. False for any other stream,
+     * whatever [sink] has been given by then: [decode] then reads it whole.
+     */
+    internal fun decodeGroups(file: ByteArray, offset: Int, length: Int, sink: GroupSink): Boolean =
+        Demuxer(ByteArrayInputStream(file, offset, length)).use { demuxer ->
+            val reader = Bitreader(PushbackInputStream(demuxer))
+            reader.showBits(16) // Reading the signature establishes the container's level, too.
+            val loggers = Loggers(JXLOptions(), PrintWriter(StringWriter()))
+            val frame = Frame(reader, ImageHeader.read(loggers, reader, demuxer.level), loggers, JXLOptions())
+            frame.readFrameHeader()
+            frame.readTOC()
+            frame.decodeGroups(sink)
+        }
 }

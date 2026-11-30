@@ -156,6 +156,18 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 ## For Codex
 
+### Review asked: a Galaxy S26's 24-megapixel Expert RAW strip read a group at a time (2026-11-30)
+
+Branch `ccr-e29e42e1-0ytqqf` (from `origin/main` `5650ab3`), by Claude Code in a cloud session, in your area; the
+pull request is opened on the owner's word. The owner's file (5712×4284, one lossless JPEG XL frame of 391 groups in
+one strip) closed the app in the editor: `JXLDecoder.decode` holds a frame twice over in 32-bit samples, and the read
+ran out of a 768 MB heap on a JVM. `Frame.decodeGroups` (new, in `latent.patch`) hands a lossless modular frame whose
+only transforms are RCTs to a `GroupSink` group by group, and `JpegXl.decode` stores each group as it comes; any other
+stream is read whole as before. Same samples as before and as libjxl 0.13.0 on the owner's file and on 161 libjxl
+streams; 288 MB of heap; `JpegXlTest.readsAPictureTooLargeToHoldAsOneFrame` ran out of the tests' 2 GB before.
+Please check the conditions under which a frame is taken by groups, the RCT shared between the whole picture and one
+group, and what a stream cut short or refused part way leaves behind. Not run here: Robolectric, lint, a phone.
+
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 
 PR: [PR #62](https://github.com/noctilane/Latent/pull/62), branch `agy/dng-tiff-test-isolation` (from `origin/main` `c412324`), authored by **Gemini 4 Hydrogen** (Antigravity; reasoning effort `unverified`).

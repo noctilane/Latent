@@ -354,6 +354,17 @@ claim that both lack OpcodeList3 is unverified here. Recheck the standard tag 51
 available again; they are not in this validation environment. These runs do not verify lens geometry against a
 camera JPEG. Private samples stay outside Git.
 
+Host check (2026-11-30): an owner-supplied Galaxy S26 Expert RAW file of 24 megapixels (5712×4284, DNG 1.7,
+firmware `S942NKSU5BZJB`), which the owner reports closes the app when it is opened, holds the whole picture in one
+JPEG XL strip: one lossless frame of 391 groups, where the 4000×3000 files had 12 megapixels to a frame. On a JVM
+the read ran out of memory with a 768 MB heap and passed with 1 GB (4000×3000 needs 384 MB); the app's heap was
+512 MB on the S24 Ultra ([report](device-results/2026-10-27-s24-release.md)) and is **not measured** on the S26.
+Read a group at a time it passes with 288 MB, of which the file and the samples kept are 197 MB, in about 7 s on a
+slow computer, and gives the samples it gave before and libjxl 0.13.0 gives (SHA-256 over the 73,410,624 samples).
+The viewer shows such a file through the phone's own decoder and its embedded JPEG; the app's reader runs in the
+editor, for a stored edit, and for a share or a copy as JPEG. Nothing here was tried on a phone, and the file stays
+outside Git.
+
 Public-sample check (2026-10-29, [PR #52](https://github.com/noctilane/Latent/pull/52)): Open Camera Pixel 2 XL
 and Honor 6A DNGs, plus MotionCam Tools Pixel 10 Pro 10-bit / 12-bit DCG exports, pass host metadata/sensor probes
 and four API 36 ARM64 emulator tests (thumbnail, preview and full JPEG export). The existing red-aligned crop policy
@@ -387,7 +398,12 @@ a standard-tag regression. No physical-phone colour or memory acceptance is impl
       mode: 0), and ignores a negative one. A file whose highlights stop it short comes out darker than the phone's
       JPEG; if that happens, the rest would go into the tone stage's exposure.
 - [ ] Pro mode and Expert RAW DNGs on the phone: time to open and to save, memory (Expert RAW's JPEG XL needs about
-      400 MB while it is read; the app has a large heap). Logcat `RawDevelop` gives the decode time.
+      400 MB while it is read where a tile is a single group, and the file and its samples where it is several,
+      about 200 MB for 24 megapixels; the app has a large heap). Logcat `RawDevelop` gives the decode time.
+- [ ] **New.** A 24-megapixel Expert RAW file of the S26 (5712×4284, the whole picture in one JPEG XL strip): Edit
+      opens it, where the app closed before; so do a stored edit in the viewer, Share and Save a copy as JPEG. Note
+      the time to open, whether a copy at full size runs out of memory (the samples and the developed picture are
+      280 MiB together), and the heap the phone gives (`adb shell getprop dalvik.vm.heapsize`).
 - [ ] A 50 MP Pro mode or Expert RAW file: note how long the editor takes to open it, and whether it runs out of
       memory (the file and the mosaic are both held: about 200 MB).
 - [ ] Save a copy as JPEG from a DNG: it lands in `DCIM/Latent` with the camera's Exif and the place.

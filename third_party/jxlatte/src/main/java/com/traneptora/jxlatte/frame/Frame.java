@@ -23,6 +23,7 @@ import com.traneptora.jxlatte.frame.group.Pass;
 import com.traneptora.jxlatte.frame.group.PassGroup;
 import com.traneptora.jxlatte.frame.modular.MATree;
 import com.traneptora.jxlatte.frame.modular.ModularChannel;
+import com.traneptora.jxlatte.frame.modular.ModularStream;
 import com.traneptora.jxlatte.frame.vardct.HFGlobal;
 import com.traneptora.jxlatte.frame.vardct.HFPass;
 import com.traneptora.jxlatte.frame.vardct.TransformType;
@@ -68,6 +69,7 @@ public class Frame {
     private int numLFGroups;
 
     private List<CompletableFuture<Bitreader>> bitreaders = new ArrayList<>();
+    private int sectionsRead = 0;
     private int[] tocPermutation;
     private int[] tocLengths;
     private LFGlobal lfGlobal;
@@ -314,6 +316,22 @@ public class Frame {
         }
     }
 
+    /** Latent: the channels a group of a pass stands in for, each cut down to the group's part of it. */
+    private ModularChannel[] replacedChannels(int pass, int group) {
+        ModularChannel[] replaced = Stream.of(passes[pass].replacedChannels).filter(Objects::nonNull)
+            .map(ModularChannel::copyOf).toArray(ModularChannel[]::new);
+        for (ModularChannel info : replaced) {
+            int groupHeight = header.groupDim >> info.vshift;
+            int groupWidth = header.groupDim >> info.hshift;
+            int rowStride = MathHelper.ceilDiv(info.size.width, groupWidth);
+            info.origin.y = (group / rowStride) * groupHeight;
+            info.origin.x = (group % rowStride) * groupWidth;
+            info.size.height = Math.min(info.size.height - info.origin.y, groupHeight);
+            info.size.width = Math.min(info.size.width - info.origin.x, groupWidth);
+        }
+        return replaced;
+    }
+
     private void decodePassGroups() throws IOException {
 
         int numPasses = passes.length;
@@ -330,17 +348,7 @@ public class Frame {
             for (int group0 = 0; group0 < numGroups; group0++) {
                 final int group = group0;
                 Bitreader reader = getBitreader(2 + numLFGroups + pass * numGroups + group);
-                ModularChannel[] replaced = Stream.of(passes[pass].replacedChannels).filter(Objects::nonNull)
-                    .map(ModularChannel::copyOf).toArray(ModularChannel[]::new);
-                for (ModularChannel info : replaced) {
-                    int groupHeight = header.groupDim >> info.vshift;
-                    int groupWidth = header.groupDim >> info.hshift;
-                    int rowStride = MathHelper.ceilDiv(info.size.width, groupWidth);
-                    info.origin.y = (group / rowStride) * groupHeight;
-                    info.origin.x = (group % rowStride) * groupWidth;
-                    info.size.height = Math.min(info.size.height - info.origin.y, groupHeight);
-                    info.size.width = Math.min(info.size.width - info.origin.x, groupWidth);
-                }
+                ModularChannel[] replaced = replacedChannels(pass, group);
                 PassGroup passGroup = new PassGroup(reader, Frame.this, pass, group, replaced);
                 int j = 0;
                 for (int i = 0; i < passes[pass].replacedChannels.length; i++) {
@@ -374,6 +382,88 @@ public class Frame {
                 }
             }
         }
+    }
+
+    /** Latent: reads the table of contents' entries up to this one, in the order the stream holds them. */
+    private Bitreader readSections(int index) throws IOException {
+        for (; sectionsRead <= index; sectionsRead++) {
+            bitreaders.get(sectionsRead).complete(
+                new Bitreader(new ByteArrayInputStream(readBuffer(sectionsRead))));
+        }
+        return getBitreader(index);
+    }
+
+    /**
+     * Latent: decodes a frame that is a whole picture stored without loss in its groups, as a DNG holds one, and
+     * gives each group's samples to the sink as soon as they are decoded. decodeFrame holds such a picture twice
+     * over in 32-bit samples, and the decoder does so again for its canvas: for the 24 megapixels a phone stores in
+     * one strip, more memory than the phone gives an app.
+     *
+     * Returns false for any other frame, whatever the sink has been given by then. This Frame is used up either
+     * way; a stream refused here is decoded from its start with decodeFrame.
+     */
+    public boolean decodeGroups(GroupSink sink) throws IOException {
+        if (this.decoded)
+            throw new IllegalStateException("Already decoded this frame");
+        this.decoded = true;
+        long features = FrameFlags.NOISE | FrameFlags.PATCHES | FrameFlags.SPLINES | FrameFlags.USE_LF_FRAME;
+        if (header.encoding != FrameFlags.MODULAR || header.type != FrameFlags.REGULAR_FRAME || !header.isLast
+                || (header.flags & features) != 0 || header.doYCbCr || header.upsampling != 1 || header.lfLevel != 0
+                || header.passes.numPasses != 1 || header.haveCrop
+                || header.blendingInfo.mode != FrameFlags.BLEND_REPLACE
+                || header.restorationFilter.gab || header.restorationFilter.epfIterations != 0
+                || globalMetadata.isXYBEncoded() || globalMetadata.getExtraChannelCount() != 0
+                || globalMetadata.getBitDepthHeader().expBits != 0 || globalMetadata.getOrientation() != 1
+                || globalMetadata.getPreviewSize() != null || globalMetadata.getAnimationHeader() != null
+                || tocLengths.length == 1 || tocPermutation != null)
+            return false;
+
+        lfGlobal = new LFGlobal(readSections(0), this);
+        ModularStream global = lfGlobal.globalModular;
+        int colors = getColorChannelCount();
+        if (global.getEncodedChannelCount() != colors || !global.isPointwise())
+            return false;
+        for (int c = 0; c < colors; c++) {
+            ModularChannel channel = global.getChannel(c);
+            if (channel.isDecoded() || channel.hshift != 0 || channel.vshift != 0 || !channel.size.equals(bounds.size))
+                return false;
+        }
+
+        readSections(numLFGroups);
+        decodeLFGroups(null);
+        decodePasses(readSections(1 + numLFGroups));
+        for (ModularChannel channel : passes[0].replacedChannels) {
+            if (channel == null)
+                return false;
+        }
+
+        for (int group = 0; group < numGroups; group++) {
+            int index = 2 + numLFGroups + group;
+            Bitreader reader = readSections(index);
+            ModularChannel[] replaced = replacedChannels(0, group);
+            Point origin = new Point(replaced[0].origin);
+            Dimension size = new Dimension(replaced[0].size);
+            PassGroup passGroup = new PassGroup(reader, this, 0, group, replaced);
+            if (passGroup.modularStream.getEncodedChannelCount() != colors)
+                return false;
+            int[][][] samples = new int[colors][][];
+            for (int c = 0; c < colors; c++) {
+                // Past the group's own transforms a channel is still the group's part of the picture, or not for here.
+                ModularChannel channel = passGroup.modularStream.getChannel(c);
+                samples[c] = channel.buffer;
+                if (!channel.origin.equals(origin) || samples[c].length != size.height)
+                    return false;
+                for (int[] row : samples[c]) {
+                    if (row.length != size.width)
+                        return false;
+                }
+            }
+            global.applyPointwiseTransforms(samples);
+            sink.accept(origin.y, origin.x, samples);
+            // The group's bytes are not read again, and there is one such buffer for every group.
+            bitreaders.set(index, null);
+        }
+        return true;
     }
 
     public void decodeFrame(ImageBuffer[] lfBuffer) throws IOException {
