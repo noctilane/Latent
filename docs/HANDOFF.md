@@ -151,6 +151,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
+| Claude Code (cloud) | The owner's Galaxy S26 Expert RAW file of 24 megapixels closes the app when the editor opens it: its one JPEG XL strip is read a group at a time. In Codex's area, for Codex to review (see *For Codex*) | `ccr-e29e42e1-0ytqqf` | `app/src/main/java/com/byeonggon/latent/raw/JpegXl.kt`, `third_party/jxlatte/` (`Frame.java`, `GroupSink.java`, `ModularStream.java`, `latent.patch`, `README.md`), `app/src/test/java/com/byeonggon/latent/raw/JpegXlTest.kt`, `app/src/test/resources/raw/steps.*` and `vast.*`, `docs/DEVICE_CHECKS.md`, `CHANGELOG.md`, `docs/HANDOFF.md` | 2026-11-30 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
 
 ## For Codex
