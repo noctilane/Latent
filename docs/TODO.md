@@ -8,6 +8,15 @@ Last updated 2026-10-23.
 
 ## Waiting for the owner
 
+- [ ] **The S26's 24-megapixel Expert RAW develops about three stops dark** (host check, 2026-11-30): the file
+      whose strip ran the app out of memory (DEVICE_CHECKS.md, "Phone raw files") has a `BaselineExposure` of +3,
+      and 312 of its 73 million samples are at white, so the reader, which brightens only as far as the brightest
+      sample reaches white, adds none of it. Developed, its linear luminance has a mean of 0.016 and a 99th
+      percentile of 0.128, where its embedded JPEG has 0.229 and 0.865. The file's `ProfileGainTableMap`, the
+      camera's own tone map, is not read either. This is the item HANDOFF keeps for Codex under *Waiting for a
+      phone first* ("What is left of a `BaselineExposure`…"), and how the rest is applied changes the look. For the
+      owner: start it now on this file, or keep it waiting for the phone?
+
 - [x] **Tag `v0.1.0`** (2026-10-27): the owner accepted the [S24 release report](device-results/2026-10-27-s24-release.md)
       and judged the colour fine on the phone. The changelog was dated (`61aede2`), `v0.1.0` tagged on it, and the
       release workflow published [Latent 0.1.0](https://github.com/noctilane/Latent/releases/tag/v0.1.0)

@@ -351,7 +351,8 @@ corrected three details in Argon's account (the crop's largest side is 16, not 1
 ### Waiting for a phone first (not to start yet)
 
 - What is left of a `BaselineExposure` that the highlights stopped short, into the tone stage's exposure
-  (`DEVICE_CHECKS.md`: only if a file comes out darker than the phone's JPEG).
+  (`DEVICE_CHECKS.md`: only if a file comes out darker than the phone's JPEG). *2026-11-30:* the owner's S26 file of
+  24 megapixels is such a file on a computer: none of its +3 is applied (`TODO.md`, *Waiting for the owner*).
 - Gain maps before the `BaselineExposure` brightening (`Dng.kt`, `read`): it trades clipped corners for a darker
   frame, a choice to make on the owner's files.
 
