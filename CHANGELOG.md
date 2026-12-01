@@ -54,6 +54,9 @@ Smaller improvements after the first release: editing, consistency of the interf
 - DNG lens correction now reads the standard OpcodeList3 tag. Previously the reader and its synthetic fixtures
   used the same wrong tag, so real files carrying supported distortion metadata did not offer lens correction.
 
+- A 24-megapixel Expert RAW file of a Galaxy S26 is read a piece at a time. Its picture is one JPEG XL strip, which
+  took more memory to read whole than a phone gives the app, and the app closed when the editor opened the file.
+
 ## [0.1.0] - 2026-10-27
 
 The first release. Latent is an Android app that brings photos in from a camera over USB, places them on the map

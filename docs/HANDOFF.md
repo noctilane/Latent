@@ -151,9 +151,22 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
+| Claude Code (cloud) | The owner's Galaxy S26 Expert RAW file of 24 megapixels closes the app when the editor opens it: its one JPEG XL strip is read a group at a time. In Codex's area, for Codex to review (see *For Codex*) | `ccr-e29e42e1-0ytqqf` | `app/src/main/java/com/byeonggon/latent/raw/JpegXl.kt`, `third_party/jxlatte/` (`Frame.java`, `GroupSink.java`, `ModularStream.java`, `latent.patch`, `README.md`), `app/src/test/java/com/byeonggon/latent/raw/JpegXlTest.kt`, `app/src/test/resources/raw/steps.*` and `vast.*`, `docs/DEVICE_CHECKS.md`, `CHANGELOG.md`, `docs/HANDOFF.md` | 2026-11-30 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
 
 ## For Codex
+
+### Review asked: a Galaxy S26's 24-megapixel Expert RAW strip read a group at a time (2026-11-30)
+
+Branch `ccr-e29e42e1-0ytqqf` (from `origin/main` `5650ab3`), by Claude Code in a cloud session, in your area; the
+pull request is opened on the owner's word. The owner's file (5712×4284, one lossless JPEG XL frame of 391 groups in
+one strip) closed the app in the editor: `JXLDecoder.decode` holds a frame twice over in 32-bit samples, and the read
+ran out of a 768 MB heap on a JVM. `Frame.decodeGroups` (new, in `latent.patch`) hands a lossless modular frame whose
+only transforms are RCTs to a `GroupSink` group by group, and `JpegXl.decode` stores each group as it comes; any other
+stream is read whole as before. Same samples as before and as libjxl 0.13.0 on the owner's file and on 161 libjxl
+streams; 288 MB of heap; `JpegXlTest.readsAPictureTooLargeToHoldAsOneFrame` ran out of the tests' 2 GB before.
+Please check the conditions under which a frame is taken by groups, the RCT shared between the whole picture and one
+group, and what a stream cut short or refused part way leaves behind. Not run here: Robolectric, lint, a phone.
 
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 
@@ -338,7 +351,8 @@ corrected three details in Argon's account (the crop's largest side is 16, not 1
 ### Waiting for a phone first (not to start yet)
 
 - What is left of a `BaselineExposure` that the highlights stopped short, into the tone stage's exposure
-  (`DEVICE_CHECKS.md`: only if a file comes out darker than the phone's JPEG).
+  (`DEVICE_CHECKS.md`: only if a file comes out darker than the phone's JPEG). *2026-11-30:* the owner's S26 file of
+  24 megapixels is such a file on a computer: none of its +3 is applied (`TODO.md`, *Waiting for the owner*).
 - Gain maps before the `BaselineExposure` brightening (`Dng.kt`, `read`): it trades clipped corners for a darker
   frame, a choice to make on the owner's files.
 

@@ -1,8 +1,44 @@
 diff --git a/java/com/traneptora/jxlatte/frame/Frame.java b/java/com/traneptora/jxlatte/frame/Frame.java
-index 4dfda7d..fe8f0e4 100644
+index 4dfda7d..e03f5cb 100644
 --- a/java/com/traneptora/jxlatte/frame/Frame.java
 +++ b/java/com/traneptora/jxlatte/frame/Frame.java
-@@ -318,9 +318,15 @@ public class Frame {
+@@ -23,6 +23,7 @@ import com.traneptora.jxlatte.frame.group.Pass;
+ import com.traneptora.jxlatte.frame.group.PassGroup;
+ import com.traneptora.jxlatte.frame.modular.MATree;
+ import com.traneptora.jxlatte.frame.modular.ModularChannel;
++import com.traneptora.jxlatte.frame.modular.ModularStream;
+ import com.traneptora.jxlatte.frame.vardct.HFGlobal;
+ import com.traneptora.jxlatte.frame.vardct.HFPass;
+ import com.traneptora.jxlatte.frame.vardct.TransformType;
+@@ -68,6 +69,7 @@ public class Frame {
+     private int numLFGroups;
+ 
+     private List<CompletableFuture<Bitreader>> bitreaders = new ArrayList<>();
++    private int sectionsRead = 0;
+     private int[] tocPermutation;
+     private int[] tocLengths;
+     private LFGlobal lfGlobal;
+@@ -314,47 +316,55 @@ public class Frame {
+         }
+     }
+ 
++    /** Latent: the channels a group of a pass stands in for, each cut down to the group's part of it. */
++    private ModularChannel[] replacedChannels(int pass, int group) {
++        ModularChannel[] replaced = Stream.of(passes[pass].replacedChannels).filter(Objects::nonNull)
++            .map(ModularChannel::copyOf).toArray(ModularChannel[]::new);
++        for (ModularChannel info : replaced) {
++            int groupHeight = header.groupDim >> info.vshift;
++            int groupWidth = header.groupDim >> info.hshift;
++            int rowStride = MathHelper.ceilDiv(info.size.width, groupWidth);
++            info.origin.y = (group / rowStride) * groupHeight;
++            info.origin.x = (group % rowStride) * groupWidth;
++            info.size.height = Math.min(info.size.height - info.origin.y, groupHeight);
++            info.size.width = Math.min(info.size.width - info.origin.x, groupWidth);
++        }
++        return replaced;
++    }
++
+     private void decodePassGroups() throws IOException {
  
          int numPasses = passes.length;
          PassGroup[][] passGroups = new PassGroup[numPasses][numGroups];
@@ -18,10 +54,17 @@ index 4dfda7d..fe8f0e4 100644
              for (int group0 = 0; group0 < numGroups; group0++) {
                  final int group = group0;
                  Bitreader reader = getBitreader(2 + numLFGroups + pass * numGroups + group);
-@@ -335,26 +341,22 @@ public class Frame {
-                     info.size.height = Math.min(info.size.height - info.origin.y, groupHeight);
-                     info.size.width = Math.min(info.size.width - info.origin.x, groupWidth);
-                 }
+-                ModularChannel[] replaced = Stream.of(passes[pass].replacedChannels).filter(Objects::nonNull)
+-                    .map(ModularChannel::copyOf).toArray(ModularChannel[]::new);
+-                for (ModularChannel info : replaced) {
+-                    int groupHeight = header.groupDim >> info.vshift;
+-                    int groupWidth = header.groupDim >> info.hshift;
+-                    int rowStride = MathHelper.ceilDiv(info.size.width, groupWidth);
+-                    info.origin.y = (group / rowStride) * groupHeight;
+-                    info.origin.x = (group % rowStride) * groupWidth;
+-                    info.size.height = Math.min(info.size.height - info.origin.y, groupHeight);
+-                    info.size.width = Math.min(info.size.width - info.origin.x, groupWidth);
+-                }
 -                passGroups[pass][group] = new PassGroup(reader, Frame.this, pass, group, replaced);
 -            }
 -        }
@@ -35,6 +78,7 @@ index 4dfda7d..fe8f0e4 100644
 -                channel.allocate();
 -                for (int group = 0; group < numGroups; group++) {
 -                    ModularChannel newChannelInfo = passGroups[pass][group].modularStream.getChannel(j);
++                ModularChannel[] replaced = replacedChannels(pass, group);
 +                PassGroup passGroup = new PassGroup(reader, Frame.this, pass, group, replaced);
 +                int j = 0;
 +                for (int i = 0; i < passes[pass].replacedChannels.length; i++) {
@@ -55,7 +99,97 @@ index 4dfda7d..fe8f0e4 100644
              }
          }
  
-@@ -380,13 +382,20 @@ public class Frame {
+@@ -374,19 +384,110 @@ public class Frame {
+         }
+     }
+ 
++    /** Latent: reads the table of contents' entries up to this one, in the order the stream holds them. */
++    private Bitreader readSections(int index) throws IOException {
++        for (; sectionsRead <= index; sectionsRead++) {
++            bitreaders.get(sectionsRead).complete(
++                new Bitreader(new ByteArrayInputStream(readBuffer(sectionsRead))));
++        }
++        return getBitreader(index);
++    }
++
++    /**
++     * Latent: decodes a frame that is a whole picture stored without loss in its groups, as a DNG holds one, and
++     * gives each group's samples to the sink as soon as they are decoded. decodeFrame holds such a picture twice
++     * over in 32-bit samples, and the decoder does so again for its canvas: for the 24 megapixels a phone stores in
++     * one strip, more memory than the phone gives an app.
++     *
++     * Returns false for any other frame, whatever the sink has been given by then. This Frame is used up either
++     * way; a stream refused here is decoded from its start with decodeFrame.
++     */
++    public boolean decodeGroups(GroupSink sink) throws IOException {
++        if (this.decoded)
++            throw new IllegalStateException("Already decoded this frame");
++        this.decoded = true;
++        long features = FrameFlags.NOISE | FrameFlags.PATCHES | FrameFlags.SPLINES | FrameFlags.USE_LF_FRAME;
++        if (header.encoding != FrameFlags.MODULAR || header.type != FrameFlags.REGULAR_FRAME || !header.isLast
++                || (header.flags & features) != 0 || header.doYCbCr || header.upsampling != 1 || header.lfLevel != 0
++                || header.passes.numPasses != 1 || header.haveCrop
++                || header.blendingInfo.mode != FrameFlags.BLEND_REPLACE
++                || header.restorationFilter.gab || header.restorationFilter.epfIterations != 0
++                || globalMetadata.isXYBEncoded() || globalMetadata.getExtraChannelCount() != 0
++                || globalMetadata.getBitDepthHeader().expBits != 0 || globalMetadata.getOrientation() != 1
++                || globalMetadata.getPreviewSize() != null || globalMetadata.getAnimationHeader() != null
++                || tocLengths.length == 1 || tocPermutation != null)
++            return false;
++
++        lfGlobal = new LFGlobal(readSections(0), this);
++        ModularStream global = lfGlobal.globalModular;
++        int colors = getColorChannelCount();
++        if (global.getEncodedChannelCount() != colors || !global.isPointwise())
++            return false;
++        for (int c = 0; c < colors; c++) {
++            ModularChannel channel = global.getChannel(c);
++            if (channel.isDecoded() || channel.hshift != 0 || channel.vshift != 0 || !channel.size.equals(bounds.size))
++                return false;
++        }
++
++        readSections(numLFGroups);
++        decodeLFGroups(null);
++        decodePasses(readSections(1 + numLFGroups));
++        for (ModularChannel channel : passes[0].replacedChannels) {
++            if (channel == null)
++                return false;
++        }
++
++        for (int group = 0; group < numGroups; group++) {
++            int index = 2 + numLFGroups + group;
++            Bitreader reader = readSections(index);
++            ModularChannel[] replaced = replacedChannels(0, group);
++            if (replaced.length == 0)
++                return false;
++            Point origin = new Point(replaced[0].origin);
++            Dimension size = new Dimension(replaced[0].size);
++            PassGroup passGroup = new PassGroup(reader, this, 0, group, replaced);
++            if (passGroup.modularStream.getEncodedChannelCount() != colors)
++                return false;
++            int[][][] samples = new int[colors][][];
++            for (int c = 0; c < colors; c++) {
++                // Past the group's own transforms a channel is still the group's part of the picture, or not for here.
++                ModularChannel channel = passGroup.modularStream.getChannel(c);
++                samples[c] = channel.buffer;
++                if (!channel.origin.equals(origin) || samples[c].length != size.height)
++                    return false;
++                for (int[] row : samples[c]) {
++                    if (row.length != size.width)
++                        return false;
++                }
++            }
++            global.applyPointwiseTransforms(samples);
++            sink.accept(origin.y, origin.x, samples);
++            // The group's bytes are not read again, and there is one such buffer for every group.
++            bitreaders.set(index, null);
++        }
++        return true;
++    }
++
+     public void decodeFrame(ImageBuffer[] lfBuffer) throws IOException {
+         if (this.decoded)
+             throw new IllegalStateException("Already decoded this frame");
          this.decoded = true;
  
          CompletableFuture.runAsync(ExceptionalRunnable.of(() -> {
@@ -82,7 +216,7 @@ index 4dfda7d..fe8f0e4 100644
              }
          }));
  
-@@ -453,6 +462,10 @@ public class Frame {
+@@ -453,6 +554,10 @@ public class Frame {
                  }
              }
          }
@@ -93,6 +227,21 @@ index 4dfda7d..fe8f0e4 100644
  
          invertSubsampling();
          if (header.restorationFilter.gab)
+diff --git a/java/com/traneptora/jxlatte/frame/GroupSink.java b/java/com/traneptora/jxlatte/frame/GroupSink.java
+new file mode 100644
+index 0000000..d40fc9c
+--- /dev/null
++++ b/java/com/traneptora/jxlatte/frame/GroupSink.java
+@@ -0,0 +1,9 @@
++package com.traneptora.jxlatte.frame;
++
++import java.io.IOException;
++
++/** Latent: takes a frame's samples one group at a time, see {@link Frame#decodeGroups}. */
++public interface GroupSink {
++    /** The samples of the group whose top left pixel is at (x, y) in the frame, as [channel][row][column]. */
++    void accept(int y, int x, int[][][] samples) throws IOException;
++}
 diff --git a/java/com/traneptora/jxlatte/frame/modular/ModularChannel.java b/java/com/traneptora/jxlatte/frame/modular/ModularChannel.java
 index 0245fc1..835eaec 100644
 --- a/java/com/traneptora/jxlatte/frame/modular/ModularChannel.java
@@ -108,7 +257,7 @@ index 0245fc1..835eaec 100644
      }
  
 diff --git a/java/com/traneptora/jxlatte/frame/modular/ModularStream.java b/java/com/traneptora/jxlatte/frame/modular/ModularStream.java
-index 2bcb68d..76211ac 100644
+index 2bcb68d..9e0add5 100644
 --- a/java/com/traneptora/jxlatte/frame/modular/ModularStream.java
 +++ b/java/com/traneptora/jxlatte/frame/modular/ModularStream.java
 @@ -204,8 +204,11 @@ public class ModularStream implements Iterable<ModularChannel> {
@@ -124,3 +273,167 @@ index 2bcb68d..76211ac 100644
      }
  
      public int getEncodedChannelCount() {
+@@ -263,65 +266,7 @@ public class ModularStream implements Iterable<ModularChannel> {
+                 int width = v[0].size.width;
+                 if (!v[1].size.equals(v[0].size) || !v[2].size.equals(v[1].size))
+                     throw new InvalidBitstreamException("RCT must be performed on three equal size channels");
+-                switch(type) {
+-                    case 0:
+-                        break;
+-                    case 1:
+-                        for (int y = 0; y < height; y++) {
+-                            for (int x = 0; x < width; x++) {
+-                                v[2].buffer[y][x] += v[0].buffer[y][x];
+-                            }
+-                        }
+-                        break;
+-                    case 2:
+-                        for (int y = 0; y < height; y++) {
+-                            for (int x = 0; x < width; x++) {
+-                                v[1].buffer[y][x] += v[0].buffer[y][x];
+-                            }
+-                        }
+-                        break;
+-                    case 3:
+-                        for (int y = 0; y < height; y++) {
+-                            for (int x = 0; x < width; x++) {
+-                                final int a = v[0].buffer[y][x];
+-                                v[2].buffer[y][x] += a;
+-                                v[1].buffer[y][x] += a;
+-                            }
+-                        }
+-                        break;
+-                    case 4:
+-                        for (int y = 0; y < height; y++) {
+-                            for (int x = 0; x < width; x++) {
+-                                v[1].buffer[y][x] += (v[0].buffer[y][x] + v[2].buffer[y][x]) >> 1;
+-                            }
+-                        }
+-                        break;
+-                    case 5:
+-                        for (int y = 0; y < height; y++) {
+-                            for (int x = 0; x < width; x++) {
+-                                final int a = v[0].buffer[y][x];
+-                                final int ac = a + v[2].buffer[y][x];
+-                                v[1].buffer[y][x] += (a + ac) >> 1;
+-                                v[2].buffer[y][x] = ac;
+-                            }
+-                        }
+-                        break;
+-                    case 6:
+-                        for (int y = 0; y < height; y++) {
+-                            for (int x = 0; x < width; x++) {
+-                                final int b = v[1].buffer[y][x];
+-                                final int c = v[2].buffer[y][x];
+-                                final int tmp = v[0].buffer[y][x] - (c >> 1);
+-                                final int f = tmp - (b >> 1);
+-                                v[0].buffer[y][x] = f + b;
+-                                v[1].buffer[y][x] = c + tmp;
+-                                v[2].buffer[y][x] = f;
+-                            }
+-                        }
+-                        break;
+-                    default:
+-                        throw new IllegalStateException("Challenge complete how did we get here");
+-                }
++                inverseRCT(type, v[0].buffer, v[1].buffer, v[2].buffer, height, width);
+                 for (int j = 0; j < 3; j++)
+                     channels.set(start + permutationLut[permutation][j], v[j]);
+             } else if (transforms[i].tr == TransformInfo.PALETTE) {
+@@ -379,6 +324,96 @@ public class ModularStream implements Iterable<ModularChannel> {
+         }
+     }
+ 
++    /** Latent: the reverse of one RCT, for the whole picture as upstream has it and for one group of it alike. */
++    private static void inverseRCT(int type, int[][] v0, int[][] v1, int[][] v2, int height, int width) {
++        switch(type) {
++            case 0:
++                break;
++            case 1:
++                for (int y = 0; y < height; y++) {
++                    for (int x = 0; x < width; x++) {
++                        v2[y][x] += v0[y][x];
++                    }
++                }
++                break;
++            case 2:
++                for (int y = 0; y < height; y++) {
++                    for (int x = 0; x < width; x++) {
++                        v1[y][x] += v0[y][x];
++                    }
++                }
++                break;
++            case 3:
++                for (int y = 0; y < height; y++) {
++                    for (int x = 0; x < width; x++) {
++                        final int a = v0[y][x];
++                        v2[y][x] += a;
++                        v1[y][x] += a;
++                    }
++                }
++                break;
++            case 4:
++                for (int y = 0; y < height; y++) {
++                    for (int x = 0; x < width; x++) {
++                        v1[y][x] += (v0[y][x] + v2[y][x]) >> 1;
++                    }
++                }
++                break;
++            case 5:
++                for (int y = 0; y < height; y++) {
++                    for (int x = 0; x < width; x++) {
++                        final int a = v0[y][x];
++                        final int ac = a + v2[y][x];
++                        v1[y][x] += (a + ac) >> 1;
++                        v2[y][x] = ac;
++                    }
++                }
++                break;
++            case 6:
++                for (int y = 0; y < height; y++) {
++                    for (int x = 0; x < width; x++) {
++                        final int b = v1[y][x];
++                        final int c = v2[y][x];
++                        final int tmp = v0[y][x] - (c >> 1);
++                        final int f = tmp - (b >> 1);
++                        v0[y][x] = f + b;
++                        v1[y][x] = c + tmp;
++                        v2[y][x] = f;
++                    }
++                }
++                break;
++            default:
++                throw new IllegalStateException("Challenge complete how did we get here");
++        }
++    }
++
++    /** Latent: whether every transform works on a pixel by itself, so that a group can be finished without the rest. */
++    public boolean isPointwise() {
++        for (TransformInfo transform : transforms) {
++            if (transform.tr != TransformInfo.RCT)
++                return false;
++        }
++        return true;
++    }
++
++    /**
++     * Latent: applies this stream's transforms, which {@link #isPointwise}, to one group of its channels:
++     * samples as [channel][row][column], every channel of the same size.
++     */
++    public void applyPointwiseTransforms(int[][][] samples) throws InvalidBitstreamException {
++        for (int i = transforms.length - 1; i >= 0; i--) {
++            int start = transforms[i].beginC;
++            if (start + 3 > samples.length)
++                throw new InvalidBitstreamException("RCT must be performed on three equal size channels");
++            int[][][] v = new int[][][]{samples[start], samples[start + 1], samples[start + 2]};
++            int height = v[0].length;
++            int width = height == 0 ? 0 : v[0][0].length;
++            inverseRCT(transforms[i].rctType % 7, v[0], v[1], v[2], height, width);
++            for (int j = 0; j < 3; j++)
++                samples[start + permutationLut[transforms[i].rctType / 7][j]] = v[j];
++        }
++    }
++
+     public EntropyStream getEntropyStream() {
+         return stream;
+     }

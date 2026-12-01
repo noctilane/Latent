@@ -266,65 +266,7 @@ public class ModularStream implements Iterable<ModularChannel> {
                 int width = v[0].size.width;
                 if (!v[1].size.equals(v[0].size) || !v[2].size.equals(v[1].size))
                     throw new InvalidBitstreamException("RCT must be performed on three equal size channels");
-                switch(type) {
-                    case 0:
-                        break;
-                    case 1:
-                        for (int y = 0; y < height; y++) {
-                            for (int x = 0; x < width; x++) {
-                                v[2].buffer[y][x] += v[0].buffer[y][x];
-                            }
-                        }
-                        break;
-                    case 2:
-                        for (int y = 0; y < height; y++) {
-                            for (int x = 0; x < width; x++) {
-                                v[1].buffer[y][x] += v[0].buffer[y][x];
-                            }
-                        }
-                        break;
-                    case 3:
-                        for (int y = 0; y < height; y++) {
-                            for (int x = 0; x < width; x++) {
-                                final int a = v[0].buffer[y][x];
-                                v[2].buffer[y][x] += a;
-                                v[1].buffer[y][x] += a;
-                            }
-                        }
-                        break;
-                    case 4:
-                        for (int y = 0; y < height; y++) {
-                            for (int x = 0; x < width; x++) {
-                                v[1].buffer[y][x] += (v[0].buffer[y][x] + v[2].buffer[y][x]) >> 1;
-                            }
-                        }
-                        break;
-                    case 5:
-                        for (int y = 0; y < height; y++) {
-                            for (int x = 0; x < width; x++) {
-                                final int a = v[0].buffer[y][x];
-                                final int ac = a + v[2].buffer[y][x];
-                                v[1].buffer[y][x] += (a + ac) >> 1;
-                                v[2].buffer[y][x] = ac;
-                            }
-                        }
-                        break;
-                    case 6:
-                        for (int y = 0; y < height; y++) {
-                            for (int x = 0; x < width; x++) {
-                                final int b = v[1].buffer[y][x];
-                                final int c = v[2].buffer[y][x];
-                                final int tmp = v[0].buffer[y][x] - (c >> 1);
-                                final int f = tmp - (b >> 1);
-                                v[0].buffer[y][x] = f + b;
-                                v[1].buffer[y][x] = c + tmp;
-                                v[2].buffer[y][x] = f;
-                            }
-                        }
-                        break;
-                    default:
-                        throw new IllegalStateException("Challenge complete how did we get here");
-                }
+                inverseRCT(type, v[0].buffer, v[1].buffer, v[2].buffer, height, width);
                 for (int j = 0; j < 3; j++)
                     channels.set(start + permutationLut[permutation][j], v[j]);
             } else if (transforms[i].tr == TransformInfo.PALETTE) {
@@ -379,6 +321,96 @@ public class ModularStream implements Iterable<ModularChannel> {
                 else
                     nbMetaChannels--;
             }
+        }
+    }
+
+    /** Latent: the reverse of one RCT, for the whole picture as upstream has it and for one group of it alike. */
+    private static void inverseRCT(int type, int[][] v0, int[][] v1, int[][] v2, int height, int width) {
+        switch(type) {
+            case 0:
+                break;
+            case 1:
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        v2[y][x] += v0[y][x];
+                    }
+                }
+                break;
+            case 2:
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        v1[y][x] += v0[y][x];
+                    }
+                }
+                break;
+            case 3:
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        final int a = v0[y][x];
+                        v2[y][x] += a;
+                        v1[y][x] += a;
+                    }
+                }
+                break;
+            case 4:
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        v1[y][x] += (v0[y][x] + v2[y][x]) >> 1;
+                    }
+                }
+                break;
+            case 5:
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        final int a = v0[y][x];
+                        final int ac = a + v2[y][x];
+                        v1[y][x] += (a + ac) >> 1;
+                        v2[y][x] = ac;
+                    }
+                }
+                break;
+            case 6:
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        final int b = v1[y][x];
+                        final int c = v2[y][x];
+                        final int tmp = v0[y][x] - (c >> 1);
+                        final int f = tmp - (b >> 1);
+                        v0[y][x] = f + b;
+                        v1[y][x] = c + tmp;
+                        v2[y][x] = f;
+                    }
+                }
+                break;
+            default:
+                throw new IllegalStateException("Challenge complete how did we get here");
+        }
+    }
+
+    /** Latent: whether every transform works on a pixel by itself, so that a group can be finished without the rest. */
+    public boolean isPointwise() {
+        for (TransformInfo transform : transforms) {
+            if (transform.tr != TransformInfo.RCT)
+                return false;
+        }
+        return true;
+    }
+
+    /**
+     * Latent: applies this stream's transforms, which {@link #isPointwise}, to one group of its channels:
+     * samples as [channel][row][column], every channel of the same size.
+     */
+    public void applyPointwiseTransforms(int[][][] samples) throws InvalidBitstreamException {
+        for (int i = transforms.length - 1; i >= 0; i--) {
+            int start = transforms[i].beginC;
+            if (start + 3 > samples.length)
+                throw new InvalidBitstreamException("RCT must be performed on three equal size channels");
+            int[][][] v = new int[][][]{samples[start], samples[start + 1], samples[start + 2]};
+            int height = v[0].length;
+            int width = height == 0 ? 0 : v[0][0].length;
+            inverseRCT(transforms[i].rctType % 7, v[0], v[1], v[2], height, width);
+            for (int j = 0; j < 3; j++)
+                samples[start + permutationLut[transforms[i].rctType / 7][j]] = v[j];
         }
     }
 
