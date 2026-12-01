@@ -32,6 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowEnvironment
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -547,6 +548,48 @@ class SyncEngineTest {
         assertEquals(GeoSource.TRACK, stored.geoSource)
     }
 
+    /**
+     * The camera unplugged part way through a sync (a cable knocked loose, its battery run out): the file cut short
+     * and those after it are neither stored nor recorded as imported, nothing half copied is left behind, and the next
+     * sync takes exactly the files that did not come, whole.
+     */
+    @Test
+    fun takesTheRestWholeAfterTheCameraIsUnpluggedDuringATransfer() = unplugDuringASync(cutReportsSuccess = false)
+
+    /** As above, where the camera reports the transfer cut short a success: the size received gives it away. */
+    @Test
+    fun takesTheRestWholeAfterAnUnpluggedCameraReportsACutTransferASuccess() = unplugDuringASync(cutReportsSuccess = true)
+
+    private fun unplugDuringASync(cutReportsSuccess: Boolean) = runBlocking {
+        val files = (1..4).associate { n ->
+            val bytes = ByteArray(2048) { (it * n + n).toByte() }
+            remote("DSC0010$n.ARW", MediaKind.RAW, bytes, modifiedAt = capturedAt + n * minute) to bytes
+        }
+
+        engine.run(FakeCameraSource(files).also { it.unplugAt = 1; it.cutReportsSuccess = cutReportsSuccess })
+
+        val cut = engine.state.value as SyncState.Finished
+        assertEquals(1, cut.imported)
+        assertEquals(listOf("DSC00102.ARW", "DSC00103.ARW", "DSC00104.ARW"), cut.failed)
+        assertEquals(listOf("DSC00101.ARW"), database.mediaDao().all().map { it.fileName })
+        assertEquals(1, database.syncRecordDao().allKeys().size)
+        assertEquals(
+            listOf("DSC00101.ARW"),
+            storage.root.walk().filter { it.isFile && it.name != ".nomedia" }.map { it.name }.toList(),
+        )
+
+        engine.run(FakeCameraSource(files))
+
+        val rest = engine.state.value as SyncState.Finished
+        assertEquals(3, rest.imported)
+        assertEquals(emptyList<String>(), rest.failed)
+        val stored = database.mediaDao().all().associateBy { it.fileName }
+        assertEquals(4, stored.size)
+        for ((remote, bytes) in files) {
+            assertTrue("${remote.name} whole", File(stored.getValue(remote.name).path).readBytes().contentEquals(bytes))
+        }
+    }
+
     @Test
     fun reportsFilesThatFailToTransferAndRetriesThemLater() = runBlocking {
         val broken = remote("DSC00003.JPG", MediaKind.PHOTO, ByteArray(10))
@@ -606,7 +649,12 @@ class SyncEngineTest {
         return file.readBytes().also { file.delete() }
     }
 
-    /** A camera whose single storage holds [files] in their folders; a null payload simulates a failing transfer. */
+    /**
+     * A camera whose single storage holds [files] in their folders; a null payload simulates a failing transfer. With
+     * [unplugAt] set, the camera is pulled out during that download (counted from 0): half the file has arrived when
+     * the transfer breaks off, with an IOException or reported a success all the same ([cutReportsSuccess]),
+     * and every download after it fails.
+     */
     private class FakeCameraSource(
         private val files: Map<RemoteFile, ByteArray?>,
         private val info: CameraInfo = CameraInfo("Sony", "ZV-E10", "SERIAL"),
@@ -614,6 +662,9 @@ class SyncEngineTest {
         val tree = FakeTree()
         var closed = false
         var onDownload: () -> Unit = {}
+        var unplugAt = Int.MAX_VALUE
+        var cutReportsSuccess = false
+        private var downloads = 0
 
         init {
             val folders = HashMap<String, Int>()
@@ -633,6 +684,13 @@ class SyncEngineTest {
 
         override fun download(file: RemoteFile, destination: File): Boolean {
             val bytes = files[file] ?: return false
+            val index = downloads++
+            if (index > unplugAt) throw IOException("The camera is unplugged")
+            if (index == unplugAt) {
+                destination.writeBytes(bytes.copyOf(bytes.size / 2))
+                if (cutReportsSuccess) return true
+                throw IOException("The camera was unplugged during the transfer")
+            }
             destination.writeBytes(bytes)
             onDownload()
             return true

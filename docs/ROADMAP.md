@@ -29,7 +29,7 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 | 11 | Done: after an import, "N photos without a place" with a way to the Location screen (UX guide §10) | Claude Code | S | – |
 | 12 | Done: EOS 7D full-resolution 14-bit Canon CR2 (PR #51); other bodies and sRAW/mRAW development unsupported, CR3 waits for 0.3.0 | Codex | M | Claude Code |
 | 13 | Store: English screenshots, the new short descriptions, the closed test | Claude Code, owner | S | – |
-| 14 | Phone checks left from SC-57G: the camera unplugged and the storage full during a sync, then carrying on | Shared, owner | S | – |
+| 14 | Not a release condition (owner, 2026-12-01: a corner case). Phone checks left from SC-57G: the camera unplugged and the storage full during a sync, then carrying on; on a phone when convenient. `SyncEngineTest` holds the logic: a transfer cut part way, with an error or reported a success, and the files after it are neither stored nor recorded, and the next sync takes them whole; a full phone stops before copying | Shared, owner | S | – |
 | 15 | Phone-made DNGs: Open Camera's and MotionCam's open as the phone took them (orientation, white balance, crop, opcode lists); Latent takes no photos itself, so these apps are how a phone without a raw mode of its own shoots one | Codex | S | Claude Code |
 | 16 | Done (PR #53): render version, before the release ([decision of 2026-10-29](architecture/decisions.md)): each saved edit, kept version and backup records the render version it was made with, 1 for 0.2.0; an edit without one is 0.1.0's and renders as today | Claude Code | S | Codex (edits and backups) |
 
