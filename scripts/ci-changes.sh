@@ -9,7 +9,9 @@ set -u
 
 build=true
 release=true
-if [ "${EVENT:-}" = pull_request ] && [ -n "${BASE:-}" ] && files=$(git diff --name-only "$BASE" HEAD) && [ -n "$files" ]; then
+# Without renames, a file moved lists the path it left as well as the one it came to: moved out of app/ unchanged,
+# it is still a change to the app.
+if [ "${EVENT:-}" = pull_request ] && [ -n "${BASE:-}" ] && files=$(git diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
   build=false
   release=false
   while IFS= read -r file; do

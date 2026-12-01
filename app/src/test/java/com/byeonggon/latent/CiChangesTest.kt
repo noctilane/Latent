@@ -38,11 +38,23 @@ class CiChangesTest {
         return run("git", "rev-parse", "HEAD").trim()
     }
 
-    /** What the script says a pull request touching [files] needs, against a base that has every kind of file. */
-    private fun needs(vararg files: String, event: String = "pull_request", base: String? = null): String {
+    /**
+     * What the script says a pull request touching [files], and moving each of [moves] from its first path to its
+     * second unchanged, needs, against a base that has every kind of file.
+     */
+    private fun needs(
+        vararg files: String,
+        moves: List<Pair<String, String>> = emptyList(),
+        event: String = "pull_request",
+        base: String? = null,
+    ): String {
         assumeTrue("bash and git are there", File("/bin/bash").canExecute() && run("git", "--version").startsWith("git"))
         run("git", "init", "-q")
         val first = commit("README.md", "app/src/main/A.kt", "app/src/test/ATest.kt", "docs/A.md")
+        for ((from, to) in moves) {
+            File(repository.root, to).parentFile!!.mkdirs()
+            run("git", "mv", from, to)
+        }
         commit(*files)
         val output = run("/bin/bash", script.path, environment = mapOf("EVENT" to event, "BASE" to (base ?: first)))
         return output.lines().filter { it.isNotBlank() }.joinToString(" ")
@@ -72,6 +84,14 @@ class CiChangesTest {
             repository.root.listFiles()!!.forEach { it.deleteRecursively() }
             assertEquals(file, "build=true release=true", needs(file))
         }
+    }
+
+    /** Git reports a file moved unchanged by its new path alone; the path it left counts too (Codex's review of PR 67). */
+    @Test
+    fun buildsEverythingForAFileMovedOutOfTheApp() {
+        assertEquals("build=true release=true", needs(moves = listOf("app/src/main/A.kt" to "docs/A.kt")))
+        repository.root.listFiles()!!.forEach { it.deleteRecursively() }
+        assertEquals("build=true release=true", needs(moves = listOf("app/src/main/A.kt" to "app/src/test/A.kt")))
     }
 
     @Test
