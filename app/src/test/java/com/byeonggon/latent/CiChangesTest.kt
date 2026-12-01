@@ -27,7 +27,10 @@ class CiChangesTest {
             .also { it.environment().putAll(environment) }
             .start()
         val output = process.inputStream.bufferedReader().readText()
+        val errors = process.errorStream.bufferedReader().readText()
         assertTrue("${command.joinToString(" ")} finished", process.waitFor(30, TimeUnit.SECONDS))
+        // A step of the setup that failed would leave a change empty, which the script answers by running everything.
+        assertEquals("${command.joinToString(" ")}: $errors", 0, process.exitValue())
         return output
     }
 

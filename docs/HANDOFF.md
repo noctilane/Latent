@@ -151,7 +151,6 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
-| Claude Code (cloud) | CI: a pull request of documentation alone skips the Build job, one of tests alone the release APK (owner, 2026-12-01); for Codex to review | `ccr-d7e96564-ci-skip` | `.github/workflows/build.yml`, `scripts/ci-changes.sh`, `app/src/test/java/com/byeonggon/latent/CiChangesTest.kt`, `docs/HANDOFF.md` | 2026-12-01 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
 
 ## For Codex
@@ -594,6 +593,7 @@ without those temporary files. None use private photos.
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
+| 2026-12-01 | Claude Code (cloud) | CI builds only what a pull request's files can change: documentation alone skips the Build job, tests alone the release APK; a push to `main`, a run on request and anything not shown to be documentation or a test build everything. Moved files count by both paths. Reviewed by Codex (P2 and P3 fixed); merged on the owner's word once CI passed | [PR #67](https://github.com/noctilane/Latent/pull/67) |
 | 2026-12-01 | Claude Code (cloud) | A Galaxy S26's 24-megapixel Expert RAW strip is read a JPEG XL group at a time (288 MB of heap on a JVM instead of up to 1 GB), to the same samples as before and as libjxl. After review, a runtime exception of the group path falls back to the whole decode, an embedded ICC profile is checked on both paths (`profile.jxl`), and a group without channels is refused. Reviewed by Codex (P3, answered) and Muse; merged on the owner's word without a Claude Opus 5.5 review. Not tried on a phone | [PR #65](https://github.com/noctilane/Latent/pull/65), merged `ea30eac` |
 | 2026-11-19 | Codex | Re-reviewed PR #60 at `99621b3`. LGTM, previous Hydrogen governance P3 resolved. Build and Licences passed, and the local merge simulation against `6d98e1b` had no conflicts. | [Re-review](https://github.com/noctilane/Latent/pull/60#pullrequestreview-5968456470) |
 | 2026-11-18 | Codex | Re-reviewed all five files in PR #60 delta `e2371f9..f03ac2f`: LGTM with the earlier P3 partly remaining in HANDOFF path scope and live dispatch/routing text. Relative links and whitespace pass; Licences green, Build red in unchanged DNG reproduction test (915 cases, 1 failure, 18 skips), cause unverified. No merge. | [Re-review](https://github.com/noctilane/Latent/pull/60#pullrequestreview-5957521188) |
