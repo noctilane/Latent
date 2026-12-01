@@ -28,7 +28,12 @@ class ShareSizeDialogTest {
     private val shared = ArrayList<Int>()
     private var dismissed = 0
 
-    private fun show() = compose.setContent { ShareSizeDialog(onShare = { shared += it }, onDismiss = { dismissed++ }) }
+    private fun show() {
+        // The text field's cursor blinks for as long as it has focus: held, the clock lets the test see the dialog idle.
+        compose.mainClock.autoAdvance = false
+        compose.setContent { ShareSizeDialog(onShare = { shared += it }, onDismiss = { dismissed++ }) }
+        compose.mainClock.advanceTimeBy(500)
+    }
 
     @Test
     fun takesOnlyAWholeNumberWithinTheField() {
