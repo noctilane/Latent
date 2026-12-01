@@ -3,6 +3,7 @@ package com.byeonggon.latent.enhance
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Matrix
 import android.graphics.Rect
 import android.util.Log
 import androidx.core.graphics.scale
@@ -254,6 +255,28 @@ object PhotoEnhancer {
             bitmap.recycle()
         }
         describe()
+    }
+
+    /**
+     * Writes a smaller copy of the JPEG [source], as [writeSmaller] does, with its pixels turned the way its Exif says
+     * the camera was held; [describe] then adds what the copy should say about itself.
+     */
+    @Throws(IOException::class)
+    fun writeSmallerUpright(source: File, target: File, longSide: Int, quality: Int, describe: () -> Unit) =
+        writeSmaller(upright(decodeFitting(source, longSide), source), target, longSide, quality, describe)
+
+    /** [bitmap], decoded from [photo] as stored, turned the way the camera was held; recycled if a new one is made. */
+    fun upright(bitmap: Bitmap, photo: File): Bitmap {
+        val exif = try {
+            ExifInterface(photo)
+        } catch (e: IOException) {
+            return bitmap
+        }
+        val matrix = Matrix()
+        if (exif.isFlipped) matrix.postScale(-1f, 1f)
+        matrix.postRotate(exif.rotationDegrees.toFloat())
+        if (matrix.isIdentity) return bitmap
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also { if (it !== bitmap) bitmap.recycle() }
     }
 
     /** The picture in [file] as stored, shrunk by the decoder no further than to [longSide] pixels. */

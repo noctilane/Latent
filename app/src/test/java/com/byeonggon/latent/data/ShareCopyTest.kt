@@ -90,12 +90,29 @@ class ShareCopyTest {
 
     @Test
     fun sharesARawFileDevelopedUpright() {
-        val copy = runBlocking { container.libraryEdits.shareCopy(raw, 2048) }
+        // No larger than the screen's rendering: that is reduced, here not at all.
+        val copy = runBlocking { container.libraryEdits.shareCopy(raw, 28) }
 
         // Taken on its side: half the sensor's 56 by 8 pixels, stood upright.
         assertEquals(4 to 28, sizeOf(copy))
         assertEquals(ExifInterface.ORIENTATION_NORMAL, ExifInterface(copy).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0))
         assertEquals("DSC00002.jpg", copy.name)
+    }
+
+    /** A side larger than the screen's rendering, as one typed in may be, is taken from a development at full size. */
+    @Test
+    fun sharesARawFileLargerThanTheScreensRenderingFromAFullDevelopment() {
+        // The full 56 by 8 pixels, stood upright, where the side asked for is more than they have.
+        val whole = runBlocking { container.libraryEdits.shareCopy(raw, 2048) }
+        assertEquals(8 to 56, sizeOf(whole))
+        assertEquals(ExifInterface.ORIENTATION_NORMAL, ExifInterface(whole).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0))
+
+        // Between the rendering's 28 and the sensor's 56, reduced from the full development.
+        val between = runBlocking { container.libraryEdits.shareCopy(raw, 40) }
+        assertEquals(5 to 40, sizeOf(between))
+        assertEquals(ExifInterface.ORIENTATION_NORMAL, ExifInterface(between).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0))
+        assertEquals(37.5, ExifInterface(between).latLong!![0], 1e-4)
+        assertFalse("the full development is not left behind", between.parentFile!!.listFiles()!!.any { it.name.startsWith(".full-") })
     }
 
     @Test(timeout = 30_000)

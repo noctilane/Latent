@@ -366,6 +366,11 @@
     <string name="share_as_is">원본 그대로</string>
     <string name="share_2048">긴 변 2048px로 줄여서</string>
     <string name="share_1080">긴 변 1080px로 줄여서</string>
+    <string name="share_other_size">다른 크기로 줄여서…</string>
+    <string name="share_jpeg_other_size">JPEG · 다른 크기…</string>
+    <string name="share_size_title">공유할 사본의 긴 변</string>
+    <string name="share_size_pixels">픽셀</string>
+    <string name="share_size_range">%1$d~%2$d px. 이보다 작은 사진은 원래 크기로 공유합니다.</string>
     <string name="info">정보</string>
     <string name="save_as_jpeg">JPEG로 저장</string>
     <string name="source_all">모두</string>

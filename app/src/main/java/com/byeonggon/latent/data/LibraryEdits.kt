@@ -34,6 +34,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import kotlin.math.max
 
 /**
  * Puts edits into effect on library files and takes them away again.
@@ -324,9 +325,21 @@ class LibraryEdits(
             if (longSide == null) {
                 rawCache.decodingAlone { RawRenderer.export(source, target, edit, options.quality) }
             } else {
-                // Half the sensor's resolution is as large as a reduced copy gets; it is turned upright on the way.
+                // The screen's rendering, at half the sensor's resolution, is reduced and turned upright on the way.
                 val bitmap = RawRenderer.preview(rawCache.read(source), edit)
-                PhotoEnhancer.writeSmaller(bitmap, target, longSide, options.quality) { PhotoEnhancer.copyExif(source, target, upright = true) }
+                if (max(bitmap.width, bitmap.height) >= longSide) {
+                    PhotoEnhancer.writeSmaller(bitmap, target, longSide, options.quality) { PhotoEnhancer.copyExif(source, target, upright = true) }
+                } else {
+                    // A larger side than that, typed in, is cut from a development at full size.
+                    bitmap.recycle()
+                    val full = storage.sharedFile(".full-" + name)
+                    try {
+                        rawCache.decodingAlone { RawRenderer.export(source, full, edit, options.quality) }
+                        PhotoEnhancer.writeSmallerUpright(full, target, longSide, options.quality) { PhotoEnhancer.copyExif(source, target, upright = true) }
+                    } finally {
+                        full.delete()
+                    }
+                }
             }
         } else if (phoneEdit != null) {
             // The photo is edited from its own file into the copy; a smaller one is made from that.

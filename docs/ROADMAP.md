@@ -17,14 +17,14 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 | # | What | Who | Size | Review |
 |---|---|---|---|---|
 | 1 | In review: auto colour for a raw, start from the camera's as-shot white balance and move only a little from it; try gray-edge and white-patch against gray-world on the same photos, scenes with a meant colour (a sunset, a tungsten room) included; no learned model or automatic grading | Claude Code | M | Codex (colour) |
-| 2 | Sky mask on the GPU: convert the model again without `BROADCAST_TO` and `GATHER_ND`, which LiteRT's GPU delegate refuses (S24 report); CPU fallback and the numerical tests stay | Codex | S–M | Claude Code |
+| 2 | Moved to 0.3.0 (owner, 2026-12-01; the CPU fallback works meanwhile). Sky mask on the GPU: convert the model again without `BROADCAST_TO` and `GATHER_ND`, which LiteRT's GPU delegate refuses (S24 report); CPU fallback and the numerical tests stay | Codex | S–M | Claude Code |
 | 3 | Sliders (UI guide task 3, §8.6): the fill runs from the reference (*Feather* at 0 fills from the middle today), "As Shot" at the centre of temperature and tint, a dot on a changed slider | Claude Code | S | – |
 | 4 | Filter panel: the Log LUT note only by the LUT row, not under every look | Claude Code | S | – |
 | 5 | Choices (UI guide task 4, §8.3): segmented buttons for theme and tab position; one selected style for filter chips (the library's kind chips are black today) | Claude Code | S | – |
 | 6 | One icon family (§7): the eight filled Material icons (close, more, delete, place, play, arrows, add) replaced by outline ones | Claude Code | S | – |
 | 7 | Empty states, the map's off card and button hierarchy (§8.2, §8.11, §8.14) checked screen by screen | Claude Code | S | – |
 | 8 | Done: find by a range of dates picked on a calendar. Shutter speed and aperture need new columns in the Exif index (a Room migration, so a review) and wait | Claude Code | S | – |
-| 9 | Share at a long side typed in, beside the fixed sizes | Codex | S | Claude Code |
+| 9 | In review: share at a long side typed in, beside the fixed sizes (taken by Claude Code on the owner's word, 2026-12-01) | Claude Code | S | – |
 | 10 | Implemented in PR #58, Opus LGTM; CI/merge pending: rediscover intact trash bundles after reinstall; recovered entries do not expire, restore into capture-date folders, and retain originals/XMP | Codex | S–M | Claude Code |
 | 11 | Done: after an import, "N photos without a place" with a way to the Location screen (UX guide §10) | Claude Code | S | – |
 | 12 | Done: EOS 7D full-resolution 14-bit Canon CR2 (PR #51); other bodies and sRAW/mRAW development unsupported, CR3 waits for 0.3.0 | Codex | M | Claude Code |
@@ -43,7 +43,7 @@ illuminant, picture-style and physical-device performance coverage remains open.
 four public phone samples and emulator exports pass; a real nonempty distortion opcode and S24 colour/performance
 checks remain outstanding.
 
-Not in 0.2.0: the colour-pipeline stages (item 13 below), backups made by themselves, carrying an Ultra HDR gain map through an edit, tap to select, video trim
+Not in 0.2.0: the sky mask on the GPU (item 2, to 0.3.0), the colour-pipeline stages (item 13 below), backups made by themselves, carrying an Ultra HDR gain map through an edit, tap to select, video trim
 and LUTs, CR3, searching by shutter speed and aperture. The UI guide's tasks 4–7, handed to Codex before 0.1.0, are
 items 5–7 here and come back to Claude Code; Codex does not do them.
 
