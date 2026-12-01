@@ -151,12 +151,15 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
-| Claude Code (cloud) | The owner's Galaxy S26 Expert RAW file of 24 megapixels closes the app when the editor opens it: its one JPEG XL strip is read a group at a time. In Codex's area, for Codex to review (see *For Codex*) | `ccr-e29e42e1-0ytqqf` | `app/src/main/java/com/byeonggon/latent/raw/JpegXl.kt`, `third_party/jxlatte/` (`Frame.java`, `GroupSink.java`, `ModularStream.java`, `latent.patch`, `README.md`), `app/src/test/java/com/byeonggon/latent/raw/JpegXlTest.kt`, `app/src/test/resources/raw/steps.*` and `vast.*`, `docs/DEVICE_CHECKS.md`, `CHANGELOG.md`, `docs/HANDOFF.md` | 2026-11-30 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
 
 ## For Codex
 
-### Review asked: a Galaxy S26's 24-megapixel Expert RAW strip read a group at a time (2026-11-30)
+### Review asked: a Galaxy S26's 24-megapixel Expert RAW strip read a group at a time (2026-11-30) — merged
+
+Merged on the owner's word on 2026-12-01 as [PR #65](https://github.com/noctilane/Latent/pull/65) (`ea30eac`), after
+reviews by Codex (no blocking findings, one P3) and Muse, both answered in `e056412`; CI green. A Claude Opus 5.5
+review was not done. Kept below for the record.
 
 Branch `ccr-e29e42e1-0ytqqf` (from `origin/main` `5650ab3`), by Claude Code in a cloud session, in your area; the
 pull request is opened on the owner's word. The owner's file (5712×4284, one lossless JPEG XL frame of 391 groups in
@@ -590,6 +593,7 @@ without those temporary files. None use private photos.
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
+| 2026-12-01 | Claude Code (cloud) | A Galaxy S26's 24-megapixel Expert RAW strip is read a JPEG XL group at a time (288 MB of heap on a JVM instead of up to 1 GB), to the same samples as before and as libjxl. After review, a runtime exception of the group path falls back to the whole decode, an embedded ICC profile is checked on both paths (`profile.jxl`), and a group without channels is refused. Reviewed by Codex (P3, answered) and Muse; merged on the owner's word without a Claude Opus 5.5 review. Not tried on a phone | [PR #65](https://github.com/noctilane/Latent/pull/65), merged `ea30eac` |
 | 2026-11-19 | Codex | Re-reviewed PR #60 at `99621b3`. LGTM, previous Hydrogen governance P3 resolved. Build and Licences passed, and the local merge simulation against `6d98e1b` had no conflicts. | [Re-review](https://github.com/noctilane/Latent/pull/60#pullrequestreview-5968456470) |
 | 2026-11-18 | Codex | Re-reviewed all five files in PR #60 delta `e2371f9..f03ac2f`: LGTM with the earlier P3 partly remaining in HANDOFF path scope and live dispatch/routing text. Relative links and whitespace pass; Licences green, Build red in unchanged DNG reproduction test (915 cases, 1 failure, 18 skips), cause unverified. No merge. | [Re-review](https://github.com/noctilane/Latent/pull/60#pullrequestreview-5957521188) |
 | 2026-11-18 | Codex | Full eight-file document review of PR #60 at `e2371f9`: LGTM with one non-blocking P3 on Hydrogen governance synchronization, independently confirmed and already noted by Argon. All 31 local links and diff whitespace checks pass; exact-head Build/Licences CI succeed. No local Android/device tests run; no merge. | [Review](https://github.com/noctilane/Latent/pull/60#pullrequestreview-5957218378) |
