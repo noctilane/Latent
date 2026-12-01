@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.EOFException
 import java.io.IOException
 
 class JpegXlTest {
@@ -141,6 +142,60 @@ class JpegXlTest {
             }
             assertEquals("Damaged JPEG XL data", error.message)
         }
+    }
+
+    /**
+     * profile.py: steps.jxl's picture behind a header that embeds an ICC profile. The samples do not use the profile,
+     * so the groups are read as without one; but with one bit of the profile's commands flipped, which libjxl and
+     * jxlatte's whole decode refuse ("Illegal ICC Tag Code") while the groups still decode, the stream is refused.
+     */
+    @Test
+    fun readsAPictureWithAnEmbeddedProfileByGroupsButRefusesADamagedProfile() {
+        val profile = JpegXlTest::class.java.getResourceAsStream("/raw/profile.jxl")!!.use { it.readBytes() }
+        var pieces = 0
+        assertTrue(JpegXl.decodeGroups(profile, 0, profile.size) { _, _, _ -> pieces++ })
+        assertEquals(((STEPS_WIDTH + GROUP - 1) / GROUP) * ((STEPS_HEIGHT + GROUP - 1) / GROUP), pieces)
+        val into = ShortArray(STEPS_WIDTH * STEPS_HEIGHT * 3)
+        JpegXl.decode(profile, 0, profile.size, into, STEPS_WIDTH, STEPS_HEIGHT, 0, 0, STEPS_WIDTH, STEPS_HEIGHT, channels = 3, bits = 16)
+        for (y in 0 until STEPS_HEIGHT) for (x in 0 until STEPS_WIDTH) for (channel in 0 until 3) {
+            val stored = into[(y * STEPS_WIDTH + x) * 3 + channel].toInt() and 0xFFFF
+            if (stored != stepsSample(x, y, channel)) assertEquals("channel $channel at $x, $y", stepsSample(x, y, channel), stored)
+        }
+
+        val damaged = profile.copyOf().also { it[50] = (it[50].toInt() xor 0x80).toByte() }
+        assertThrows(IOException::class.java) { JpegXl.decodeGroups(damaged, 0, damaged.size) { _, _, _ -> } }
+        val error = assertThrows(IOException::class.java) {
+            JpegXl.decode(damaged, 0, damaged.size, ShortArray(STEPS_WIDTH * STEPS_HEIGHT * 3), STEPS_WIDTH, STEPS_HEIGHT, 0, 0, STEPS_WIDTH, STEPS_HEIGHT, channels = 3, bits = 16)
+        }
+        assertEquals("Damaged JPEG XL data", error.message)
+    }
+
+    /** A runtime exception of the group path alone does not lose a stream: it is read whole, to the same samples. */
+    @Test
+    fun readsAStreamWholeWhenTheGroupPathTripsOverIt() {
+        val into = ShortArray(STEPS_WIDTH * STEPS_HEIGHT * 3)
+        JpegXl.decode(steps, 0, steps.size, into, STEPS_WIDTH, STEPS_HEIGHT, 0, 0, STEPS_WIDTH, STEPS_HEIGHT, channels = 3, bits = 16) { _, _, _, sink ->
+            sink.accept(0, 0, Array(3) { Array(4) { IntArray(4) { 7 } } })
+            throw ArrayIndexOutOfBoundsException("a slip of the group path")
+        }
+
+        for (y in 0 until STEPS_HEIGHT) for (x in 0 until STEPS_WIDTH) for (channel in 0 until 3) {
+            val stored = into[(y * STEPS_WIDTH + x) * 3 + channel].toInt() and 0xFFFF
+            if (stored != stepsSample(x, y, channel)) assertEquals("channel $channel at $x, $y", stepsSample(x, y, channel), stored)
+        }
+    }
+
+    /** A stream the group path finds damaged is not read a second time, whole, at twice the memory: it is refused. */
+    @Test
+    fun doesNotReadWholeAStreamTheGroupPathFindsDamaged() {
+        val into = ShortArray(STEPS_WIDTH * STEPS_HEIGHT * 3)
+        val error = assertThrows(IOException::class.java) {
+            JpegXl.decode(steps, 0, steps.size, into, STEPS_WIDTH, STEPS_HEIGHT, 0, 0, STEPS_WIDTH, STEPS_HEIGHT, channels = 3, bits = 16) { _, _, _, _ ->
+                throw EOFException("cut short")
+            }
+        }
+        assertEquals("Damaged JPEG XL data", error.message)
+        assertTrue("nothing read whole", into.all { it.toInt() == 0 })
     }
 
     @Test

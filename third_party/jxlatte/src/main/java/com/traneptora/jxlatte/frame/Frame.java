@@ -441,6 +441,8 @@ public class Frame {
             int index = 2 + numLFGroups + group;
             Bitreader reader = readSections(index);
             ModularChannel[] replaced = replacedChannels(0, group);
+            if (replaced.length == 0)
+                return false;
             Point origin = new Point(replaced[0].origin);
             Dimension size = new Dimension(replaced[0].size);
             PassGroup passGroup = new PassGroup(reader, this, 0, group, replaced);

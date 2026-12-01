@@ -99,7 +99,7 @@ index 4dfda7d..e03f5cb 100644
              }
          }
  
-@@ -374,19 +384,108 @@ public class Frame {
+@@ -374,19 +384,110 @@ public class Frame {
          }
      }
  
@@ -160,6 +160,8 @@ index 4dfda7d..e03f5cb 100644
 +            int index = 2 + numLFGroups + group;
 +            Bitreader reader = readSections(index);
 +            ModularChannel[] replaced = replacedChannels(0, group);
++            if (replaced.length == 0)
++                return false;
 +            Point origin = new Point(replaced[0].origin);
 +            Dimension size = new Dimension(replaced[0].size);
 +            PassGroup passGroup = new PassGroup(reader, this, 0, group, replaced);
@@ -214,7 +216,7 @@ index 4dfda7d..e03f5cb 100644
              }
          }));
  
-@@ -453,6 +552,10 @@ public class Frame {
+@@ -453,6 +554,10 @@ public class Frame {
                  }
              }
          }

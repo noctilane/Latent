@@ -45,10 +45,13 @@ internal object JpegXl {
      * Decodes the stream of [length] bytes at [offset] in [file] into [into], a picture [width] pixels across and
      * [height] down with [channels] samples a pixel, as the tile of [tileWidth] by [tileLength] pixels whose corner is at
      * [left], [top]. Samples of [bits] bits. A stream that fails part way may have stored some of its groups by then.
+     * One that [decodeGroups] refuses, or stumbles on with a runtime exception, is read whole. [groups] stands in for
+     * [decodeGroups] in tests.
      */
     fun decode(
         file: ByteArray, offset: Int, length: Int, into: ShortArray, width: Int, height: Int,
         left: Int, top: Int, tileWidth: Int, tileLength: Int, channels: Int, bits: Int,
+        groups: (ByteArray, Int, Int, GroupSink) -> Boolean = ::decodeGroups,
     ) {
         if (offset < 0 || length <= 0 || offset.toLong() + length > file.size) throw IOException("Raw image data is cut short")
         val columns = minOf(tileWidth, width - left)
@@ -56,19 +59,26 @@ internal object JpegXl {
         val most = (1 shl bits) - 1
         val image = try {
             checkSize(file, offset, length, columns..tileWidth, rows..tileLength, channels)
-            val byGroups = decodeGroups(file, offset, length) { groupTop, groupLeft, samples ->
-                for (channel in 0 until channels) {
-                    val plane = samples[channel]
-                    // A tile at the picture's edge is padded: what lies beyond the picture is left out.
-                    for (y in 0 until minOf(plane.size, rows - groupTop)) {
-                        val source = plane[y]
-                        var at = ((top + groupTop + y) * width + left + groupLeft) * channels + channel
-                        for (x in 0 until minOf(source.size, columns - groupLeft)) {
-                            into[at] = source[x].coerceIn(0, most).toShort()
-                            at += channels
+            val byGroups = try {
+                groups(file, offset, length) { groupTop, groupLeft, samples ->
+                    for (channel in 0 until channels) {
+                        val plane = samples[channel]
+                        // A tile at the picture's edge is padded: what lies beyond the picture is left out.
+                        for (y in 0 until minOf(plane.size, rows - groupTop)) {
+                            val source = plane[y]
+                            var at = ((top + groupTop + y) * width + left + groupLeft) * channels + channel
+                            for (x in 0 until minOf(source.size, columns - groupLeft)) {
+                                into[at] = source[x].coerceIn(0, most).toShort()
+                                at += channels
+                            }
                         }
                     }
                 }
+            } catch (e: RuntimeException) {
+                // A slip of the group path alone must not lose a stream the whole decode reads: it is read whole. An
+                // IOException is not retried: the stream is cut short or damaged, and the whole decode would fail
+                // too, after holding the frame twice over.
+                false
             }
             if (byGroups) return
             JXLDecoder(ByteArrayInputStream(file, offset, length)).use { it.decode() }
@@ -122,7 +132,11 @@ internal object JpegXl {
             val reader = Bitreader(PushbackInputStream(demuxer))
             reader.showBits(16) // Reading the signature establishes the container's level, too.
             val loggers = Loggers(JXLOptions(), PrintWriter(StringWriter()))
-            val frame = Frame(reader, ImageHeader.read(loggers, reader, demuxer.level), loggers, JXLOptions())
+            val header = ImageHeader.read(loggers, reader, demuxer.level)
+            // The samples do not use an embedded profile, but a damaged one is refused here as the whole decode
+            // refuses it (JXLImage reconstructs it), so that both paths take the same streams.
+            header.getDecodedICC()
+            val frame = Frame(reader, header, loggers, JXLOptions())
             frame.readFrameHeader()
             frame.readTOC()
             frame.decodeGroups(sink)
