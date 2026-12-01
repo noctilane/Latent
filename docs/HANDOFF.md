@@ -151,6 +151,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
+| Claude Code (cloud) | CI: a pull request of documentation alone skips the Build job, one of tests alone the release APK (owner, 2026-12-01); for Codex to review | `ccr-d7e96564-ci-skip` | `.github/workflows/build.yml`, `scripts/ci-changes.sh`, `app/src/test/java/com/byeonggon/latent/CiChangesTest.kt`, `docs/HANDOFF.md` | 2026-12-01 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
 
 ## For Codex
