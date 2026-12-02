@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import kotlin.math.max
+import kotlin.math.min
 
 /** Edits JPEG files. All calls decode bitmaps and must run off the main thread. */
 object PhotoEnhancer {
@@ -240,12 +241,8 @@ object PhotoEnhancer {
      */
     @Throws(IOException::class)
     fun writeSmaller(bitmap: Bitmap, target: File, longSide: Int, quality: Int = JPEG_QUALITY, describe: () -> Unit) {
-        val scale = minOf(1f, longSide.toFloat() / max(bitmap.width, bitmap.height))
-        val small = if (scale < 1f) {
-            bitmap.scale(max(1, (bitmap.width * scale).toInt()), max(1, (bitmap.height * scale).toInt()))
-        } else {
-            bitmap
-        }
+        val size = smallerSize(bitmap.width, bitmap.height, longSide)
+        val small = if (size != null) bitmap.scale(size.first, size.second) else bitmap
         try {
             target.outputStream().use { output ->
                 if (!small.compress(Bitmap.CompressFormat.JPEG, quality, output)) throw IOException("Cannot encode ${target.name}")
@@ -341,4 +338,17 @@ private const val SAVE_LOG_TAG = "EditSave"
 private inline fun <T> timed(what: String, block: () -> T): T {
     val started = System.nanoTime()
     return block().also { Log.i(SAVE_LOG_TAG, "$what in ${(System.nanoTime() - started) / 1_000_000} ms") }
+}
+
+/**
+ * The width and height of a [width] by [height] picture shrunk to [longSide] pixels on its long side, or null where it
+ * is no larger than that. The long side is [longSide] exactly and the short one in proportion, rounded down and at
+ * least 1: in whole numbers, as a scale in floating point gave 6000 * (3002f / 6000) = 3001.9998, so 3001.
+ */
+internal fun smallerSize(width: Int, height: Int, longSide: Int): Pair<Int, Int>? {
+    val long = max(width, height)
+    val side = max(1, longSide)
+    if (side >= long) return null
+    val short = max(1L, min(width, height).toLong() * side / long).toInt()
+    return if (width >= height) side to short else short to side
 }

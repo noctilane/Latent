@@ -24,6 +24,12 @@ internal object ShareSize {
     const val MIN = 100
     const val MAX = 20_000
 
+    /**
+     * Whether the field takes [typed] as it is: digits only, no more than [MAX] has. Anything else, typed or pasted, is
+     * refused whole rather than cut down to digits, so that "16.5" never becomes 165 nor "123456" 12345.
+     */
+    fun fieldTakes(typed: String): Boolean = typed.length <= MAX.toString().length && typed.all { it in '0'..'9' }
+
     /** The side [text] asks for, or null where it is not a whole number from [MIN] to [MAX]. */
     fun parse(text: String): Int? {
         val digits = text.trim()
@@ -43,8 +49,7 @@ internal fun ShareSizeDialog(onShare: (Int) -> Unit, onDismiss: () -> Unit) {
         text = {
             OutlinedTextField(
                 value = text,
-                // Only digits go in, and no more than the largest side has.
-                onValueChange = { typed -> text = typed.filter { it in '0'..'9' }.take(ShareSize.MAX.toString().length) },
+                onValueChange = { typed -> if (ShareSize.fieldTakes(typed)) text = typed },
                 singleLine = true,
                 label = { Text(stringResource(R.string.share_size_pixels)) },
                 supportingText = { Text(stringResource(R.string.share_size_range, ShareSize.MIN, ShareSize.MAX)) },
