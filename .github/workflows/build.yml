@@ -1,7 +1,8 @@
 name: Build
 
 # Runs the tests and lint, and builds the release APK, on every push to main and on request ("Run workflow" on
-# the Actions tab). The APK is signed with the runner's own debug key, which is not the key of any phone's
+# the Actions tab). A pull request runs only what its files can change: nothing for the docs alone, no release APK
+# for tests alone. The APK is signed with the runner's own debug key, which is not the key of any phone's
 # install: it can be put on a phone that does not have the app, or after the app was uninstalled, but not over
 # a build made on another computer.
 on:
@@ -18,7 +19,30 @@ permissions:
   contents: read
 
 jobs:
+  # What a pull request touches. Everything runs unless it is shown to touch less: on main, on request, and whenever
+  # the comparison fails or finds nothing. Documentation (docs/, store/, a .md file outside app/) is not built into the
+  # app nor read by a test; the tests (app/src/test/, app/src/androidTest/) are not built into the release APK.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.sort.outputs.build }}
+      release: ${{ steps.sort.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: What the change touches
+        id: sort
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: scripts/ci-changes.sh >> "$GITHUB_OUTPUT"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -98,11 +122,13 @@ jobs:
           scripts/check-privacy.sh
 
       - name: Release APK (signed with the debug key)
+        if: needs.changes.outputs.release == 'true'
         run: |
           ./gradlew assembleRelease -PdebugSignedRelease -PlatentVersionCode=${{ steps.version.outputs.code }} -PlatentVersionName=${{ steps.version.outputs.name }} -PlatentAbis=arm64-v8a --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "${{ steps.version.outputs.file }}"
 
       - uses: actions/upload-artifact@v7
+        if: needs.changes.outputs.release == 'true'
         with:
           name: latent-release-apk
           path: latent-*.apk
