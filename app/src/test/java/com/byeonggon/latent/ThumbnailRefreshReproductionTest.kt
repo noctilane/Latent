@@ -34,6 +34,7 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowEnvironment
@@ -59,6 +60,11 @@ class ThumbnailRefreshReproductionTest {
             ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
             forgetTheApplicationOfEarlierTests()
             grantLibraryAccess()
+            // A phone's photo is in the library only from a folder the person chose: the library's refresh, which the
+            // activity starts and which can run while a test does, drops any other, the photo a test has just put in.
+            runBlocking {
+                RuntimeEnvironment.getApplication().appContainer.settings.update { it.copy(phoneFolders = setOf("DCIM/Camera/")) }
+            }
         }
     }
 
@@ -71,6 +77,7 @@ class ThumbnailRefreshReproductionTest {
 
     @After
     fun cleanUp() {
+        runBlocking { container.settings.update { it.copy(phoneFolders = emptySet()) } }
         container.storage.root.deleteRecursively()
         File(context.cacheDir, "thumbnails").deleteRecursively()
     }
