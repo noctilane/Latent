@@ -24,7 +24,7 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 | 6 | One icon family (§7): the eight filled Material icons (close, more, delete, place, play, arrows, add) replaced by outline ones | Claude Code | S | – |
 | 7 | Empty states, the map's off card and button hierarchy (§8.2, §8.11, §8.14) checked screen by screen | Claude Code | S | – |
 | 8 | Done: find by a range of dates picked on a calendar. Shutter speed and aperture need new columns in the Exif index (a Room migration, so a review) and wait | Claude Code | S | – |
-| 9 | In review: share at a long side typed in, beside the fixed sizes (taken by Claude Code on the owner's word, 2026-12-01) | Claude Code | S | – |
+| 9 | Done (PR #68): share at a long side typed in, beside the fixed sizes (taken by Claude Code on the owner's word, 2026-12-01); the dialog is still to be tried on a phone | Claude Code | S | – |
 | 10 | Implemented in PR #58, Opus LGTM; CI/merge pending: rediscover intact trash bundles after reinstall; recovered entries do not expire, restore into capture-date folders, and retain originals/XMP | Codex | S–M | Claude Code |
 | 11 | Done: after an import, "N photos without a place" with a way to the Location screen (UX guide §10) | Claude Code | S | – |
 | 12 | Done: EOS 7D full-resolution 14-bit Canon CR2 (PR #51); other bodies and sRAW/mRAW development unsupported, CR3 waits for 0.3.0 | Codex | M | Claude Code |

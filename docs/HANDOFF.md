@@ -151,7 +151,6 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
-| Claude Code (cloud) | 0.2.0 item 9: share at a long side typed in; a raw file is developed at full size where the side is more than the screen's rendering | `ccr-d7e96564-19kl3d` | `ui/viewer/ViewerScreen.kt`, `ui/viewer/ShareSizeDialog.kt`, `data/LibraryEdits.kt`, `enhance/PhotoEnhancer.kt`, `data/Thumbnails.kt`, strings, their tests, `CHANGELOG.md`, `docs/ROADMAP.md` | 2026-12-01 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
 
 ## For Codex
@@ -594,6 +593,7 @@ without those temporary files. None use private photos.
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
+| 2026-12-02 | Claude Code (cloud) | 0.2.0 item 9: the viewer shares at a long side typed in (100 to 20,000 px), exactly that side; a raw file asked for more than the screen's rendering holds is cut from a full-size development, upright. Reviewed by Codex (two P3s fixed); merged on the owner's word once CI passed. The dialog itself and the time of a large raw share are still to be tried on a phone | [PR #68](https://github.com/noctilane/Latent/pull/68) |
 | 2026-12-02 | Claude Code (cloud) | `ThumbnailRefreshReproductionTest` no longer fails now and then: its phone photo lay in a folder not chosen, which the library's refresh, started by the activity, drops; `DCIM/Camera/` is now chosen before the activity starts, as in `PhoneDeletionTest` | [PR #69](https://github.com/noctilane/Latent/pull/69) |
 | 2026-12-01 | Claude Code (cloud) | CI builds only what a pull request's files can change: documentation alone skips the Build job, tests alone the release APK; a push to `main`, a run on request and anything not shown to be documentation or a test build everything. Moved files count by both paths. Reviewed by Codex (P2 and P3 fixed); merged on the owner's word once CI passed | [PR #67](https://github.com/noctilane/Latent/pull/67) |
 | 2026-12-01 | Claude Code (cloud) | A Galaxy S26's 24-megapixel Expert RAW strip is read a JPEG XL group at a time (288 MB of heap on a JVM instead of up to 1 GB), to the same samples as before and as libjxl. After review, a runtime exception of the group path falls back to the whole decode, an embedded ICC profile is checked on both paths (`profile.jxl`), and a group without channels is refused. Reviewed by Codex (P3, answered) and Muse; merged on the owner's word without a Claude Opus 5.5 review. Not tried on a phone | [PR #65](https://github.com/noctilane/Latent/pull/65), merged `ea30eac` |
