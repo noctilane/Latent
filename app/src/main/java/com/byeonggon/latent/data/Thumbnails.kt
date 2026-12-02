@@ -3,9 +3,7 @@ package com.byeonggon.latent.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Matrix
 import androidx.core.graphics.scale
-import androidx.exifinterface.media.ExifInterface
 import com.byeonggon.latent.data.db.MediaKind
 import com.byeonggon.latent.enhance.Developed
 import com.byeonggon.latent.enhance.Healing
@@ -150,7 +148,8 @@ class Thumbnails(
         } catch (_: RuntimeException) {
             null
         } ?: return if (raw || MediaKind.fromFile(photo) == MediaKind.RAW) renderRaw(photo, PhotoEdit(), checkCancelled) else null
-        return upright(shrunk(decoded), photo)
+        // Turned the way the camera was held: the thumbnail has no Exif to say so.
+        return PhotoEnhancer.upright(shrunk(decoded), photo)
     }
 
     private fun renderRaw(photo: File, edit: PhotoEdit, checkCancelled: () -> Unit): Bitmap? = try {
@@ -179,20 +178,6 @@ class Thumbnails(
         val width = max(1, (bitmap.width * scale).toInt())
         val height = max(1, (bitmap.height * scale).toInt())
         return bitmap.scale(width, height).also { if (it !== bitmap) bitmap.recycle() }
-    }
-
-    /** Turned the way the camera was held: the thumbnail has no Exif to say so. */
-    private fun upright(bitmap: Bitmap, photo: File): Bitmap {
-        val exif = try {
-            ExifInterface(photo)
-        } catch (e: IOException) {
-            return bitmap
-        }
-        val matrix = Matrix()
-        if (exif.isFlipped) matrix.postScale(-1f, 1f)
-        matrix.postRotate(exif.rotationDegrees.toFloat())
-        if (matrix.isIdentity) return bitmap
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also { if (it !== bitmap) bitmap.recycle() }
     }
 
     private companion object {

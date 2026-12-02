@@ -392,6 +392,11 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="share_as_is">As it is</string>
     <string name="share_2048">Smaller, 2048 px long side</string>
     <string name="share_1080">Smaller, 1080 px long side</string>
+    <string name="share_other_size">Smaller, another size…</string>
+    <string name="share_jpeg_other_size">JPEG · another size…</string>
+    <string name="share_size_title">Long side of the copy</string>
+    <string name="share_size_pixels">Pixels</string>
+    <string name="share_size_range">%1$d to %2$d px. A smaller picture is shared at its own size.</string>
     <string name="info">Info</string>
     <string name="save_as_jpeg">Save as JPEG</string>
     <string name="source_all">Everything</string>

@@ -3,6 +3,7 @@ package com.byeonggon.latent.enhance
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Matrix
 import android.graphics.Rect
 import android.util.Log
 import androidx.core.graphics.scale
@@ -11,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import kotlin.math.max
+import kotlin.math.min
 
 /** Edits JPEG files. All calls decode bitmaps and must run off the main thread. */
 object PhotoEnhancer {
@@ -239,12 +241,8 @@ object PhotoEnhancer {
      */
     @Throws(IOException::class)
     fun writeSmaller(bitmap: Bitmap, target: File, longSide: Int, quality: Int = JPEG_QUALITY, describe: () -> Unit) {
-        val scale = minOf(1f, longSide.toFloat() / max(bitmap.width, bitmap.height))
-        val small = if (scale < 1f) {
-            bitmap.scale(max(1, (bitmap.width * scale).toInt()), max(1, (bitmap.height * scale).toInt()))
-        } else {
-            bitmap
-        }
+        val size = smallerSize(bitmap.width, bitmap.height, longSide)
+        val small = if (size != null) bitmap.scale(size.first, size.second) else bitmap
         try {
             target.outputStream().use { output ->
                 if (!small.compress(Bitmap.CompressFormat.JPEG, quality, output)) throw IOException("Cannot encode ${target.name}")
@@ -254,6 +252,28 @@ object PhotoEnhancer {
             bitmap.recycle()
         }
         describe()
+    }
+
+    /**
+     * Writes a smaller copy of the JPEG [source], as [writeSmaller] does, with its pixels turned the way its Exif says
+     * the camera was held; [describe] then adds what the copy should say about itself.
+     */
+    @Throws(IOException::class)
+    fun writeSmallerUpright(source: File, target: File, longSide: Int, quality: Int, describe: () -> Unit) =
+        writeSmaller(upright(decodeFitting(source, longSide), source), target, longSide, quality, describe)
+
+    /** [bitmap], decoded from [photo] as stored, turned the way the camera was held; recycled if a new one is made. */
+    fun upright(bitmap: Bitmap, photo: File): Bitmap {
+        val exif = try {
+            ExifInterface(photo)
+        } catch (e: IOException) {
+            return bitmap
+        }
+        val matrix = Matrix()
+        if (exif.isFlipped) matrix.postScale(-1f, 1f)
+        matrix.postRotate(exif.rotationDegrees.toFloat())
+        if (matrix.isIdentity) return bitmap
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also { if (it !== bitmap) bitmap.recycle() }
     }
 
     /** The picture in [file] as stored, shrunk by the decoder no further than to [longSide] pixels. */
@@ -318,4 +338,17 @@ private const val SAVE_LOG_TAG = "EditSave"
 private inline fun <T> timed(what: String, block: () -> T): T {
     val started = System.nanoTime()
     return block().also { Log.i(SAVE_LOG_TAG, "$what in ${(System.nanoTime() - started) / 1_000_000} ms") }
+}
+
+/**
+ * The width and height of a [width] by [height] picture shrunk to [longSide] pixels on its long side, or null where it
+ * is no larger than that. The long side is [longSide] exactly and the short one in proportion, rounded down and at
+ * least 1: in whole numbers, as a scale in floating point gave 6000 * (3002f / 6000) = 3001.9998, so 3001.
+ */
+internal fun smallerSize(width: Int, height: Int, longSide: Int): Pair<Int, Int>? {
+    val long = max(width, height)
+    val side = max(1, longSide)
+    if (side >= long) return null
+    val short = max(1L, min(width, height).toLong() * side / long).toInt()
+    return if (width >= height) side to short else short to side
 }

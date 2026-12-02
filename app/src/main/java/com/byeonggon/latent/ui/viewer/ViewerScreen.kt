@@ -629,10 +629,11 @@ private fun ActionBar(
         if (photo) ActionButton(R.drawable.ic_edit, stringResource(R.string.edit), enabled, onEdit)
         Box {
             var open by remember { mutableStateOf(false) }
+            var askingSize by rememberSaveable { mutableStateOf(false) }
             ActionButton(R.drawable.ic_share, stringResource(R.string.share), enabled) { if (item.kind == MediaKind.VIDEO) onShare(RAW_FILE) else open = true }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 val choices = when (item.kind) {
-                    MediaKind.RAW -> listOf(R.string.share_jpeg_full to null, R.string.share_jpeg_2048 to 2048, R.string.share_jpeg_1080 to 1080, R.string.share_raw_file to RAW_FILE)
+                    MediaKind.RAW -> listOf(R.string.share_jpeg_full to null, R.string.share_jpeg_2048 to 2048, R.string.share_jpeg_1080 to 1080)
                     else -> listOf(R.string.share_as_is to null, R.string.share_2048 to 2048, R.string.share_1080 to 1080)
                 }
                 for ((label, longSide) in choices) {
@@ -644,6 +645,32 @@ private fun ActionBar(
                         },
                     )
                 }
+                // A side of one's own, after the fixed ones; for a raw file, before the file itself.
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (item.kind == MediaKind.RAW) R.string.share_jpeg_other_size else R.string.share_other_size)) },
+                    onClick = {
+                        open = false
+                        askingSize = true
+                    },
+                )
+                if (item.kind == MediaKind.RAW) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.share_raw_file)) },
+                        onClick = {
+                            open = false
+                            onShare(RAW_FILE)
+                        },
+                    )
+                }
+            }
+            if (askingSize) {
+                ShareSizeDialog(
+                    onShare = { side ->
+                        askingSize = false
+                        onShare(side)
+                    },
+                    onDismiss = { askingSize = false },
+                )
             }
         }
         ActionButton(R.drawable.ic_delete, stringResource(R.string.delete), enabled, onTrash)

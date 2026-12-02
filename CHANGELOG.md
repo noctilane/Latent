@@ -19,6 +19,9 @@ Smaller improvements after the first release: editing, consistency of the interf
 - **Photos without a place after an import:** the import's result says how many files came in without a location,
   with a way to the Location screen, where a Google Timeline export or the camera clock set right can still place
   them.
+- **Share at a size of one's own:** besides full size, 2048 and 1080 pixels, the viewer's Share menu takes a long side
+  typed in, from 100 to 20,000 pixels. A picture smaller than that is shared at its own size; a raw file is developed
+  at full size where the side asked for is more than the screen's rendering holds.
 
 ### Changed
 
