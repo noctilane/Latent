@@ -154,7 +154,9 @@ internal class GpuDetail private constructor() {
             val next = free()
             dispatch("sharpen", width, rows, listOf(work to read, next to written)) {
                 uniform("sharpening", filter.sharpening)
-                uniform("faintest", filter.faintestEdge)
+                uniform("faintest", DetailFilter.FAINTEST_EDGE)
+                uniform("maskLow", filter.maskLow)
+                uniform("maskHigh", filter.maskHigh)
             }
             work = next
         }

@@ -218,8 +218,8 @@
     <string name="control_clarity">明瞭度</string>
     <string name="control_dehaze">かすみの除去</string>
     <string name="control_vignette">周辺光量補正</string>
-    <string name="control_vignette_midpoint">中心点</string>
-    <string name="control_vignette_feather">ぼかし</string>
+    <string name="control_vignette_midpoint">周辺光量 中心点</string>
+    <string name="control_vignette_feather">周辺光量 ぼかし</string>
     <string name="control_grain">粒子</string>
     <string name="control_grain_size">粒子のサイズ</string>
     <string name="control_glow">グロー</string>

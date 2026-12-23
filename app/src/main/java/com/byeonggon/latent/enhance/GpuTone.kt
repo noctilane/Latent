@@ -238,6 +238,7 @@ internal object GpuTone {
                 GLES31.glUniform1f(location("lutIntensity"), renderer.lutIntensity)
             }
             GLES31.glUniform1i(location("vignette"), tables.vignette)
+            GLES31.glUniform1i(location("vignetteInterpolate"), if (renderer.vignette?.interpolate == true) 1 else 0)
             GLES31.glUniform1i(location("grain"), if (tables.grain != null) 1 else 0)
             GLES31.glUniform1f(location("fleckSize"), tables.grain?.pixelsPerFleck ?: 1f)
             GLES31.glUniform1f(location("grainStrength"), tables.grain?.strength ?: 0f)

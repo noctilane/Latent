@@ -224,7 +224,7 @@
     <string name="control_grain_size">그레인 크기</string>
     <string name="control_glow">글로우</string>
     <string name="control_sharpening">선명하게</string>
-    <string name="control_sharpening_masking">선명하게 마스킹</string>
+    <string name="control_sharpening_masking">선명하게 마스크</string>
     <string name="control_noise_reduction">노이즈 감소</string>
     <string name="control_color_noise_reduction">색상 노이즈 감소</string>
     <string name="reset_setting">%1$s 되돌리기</string>

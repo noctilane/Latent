@@ -167,13 +167,22 @@ internal class GradingTable(grading: ColorGrading) {
  * preserving existing edits bit-for-bit.
  */
 internal class Vignette(amount: Float, midpoint: Float = 0f, feather: Float = 0f) {
+    internal val interpolate: Boolean = midpoint != 0f || feather != 0f
     internal val factor: FloatArray
 
     init {
-        val mid = if (midpoint == 0f) DEFAULT_MID else DEFAULT_MID + midpoint.coerceIn(-1f, 1f) * MID_REACH
-        val span = if (feather == 0f) DEFAULT_SPAN else (DEFAULT_SPAN + feather.coerceIn(-1f, 1f) * SPAN_REACH).coerceAtLeast(MIN_SPAN)
-        val onset = mid - span
-        val full = mid + span
+        val onset: Float
+        val full: Float
+        if (!interpolate) {
+            onset = ONSET
+            full = FULL
+        } else {
+            val mid = DEFAULT_MID + midpoint.coerceIn(-1f, 1f) * MID_REACH
+            val span = (DEFAULT_SPAN + feather.coerceIn(-1f, 1f) * SPAN_REACH).coerceAtLeast(MIN_SPAN)
+            // Clamping onset at 0 keeps the centre untouched even at low midpoint + high feather.
+            onset = max(0f, mid - span)
+            full = max(onset + MIN_SPAN * 2f, mid + span)
+        }
         val width = full - onset
         factor = FloatArray(STEPS + 1) { step ->
             val distance = kotlin.math.sqrt(step * MAX_SQUARED_DISTANCE / STEPS)
@@ -183,8 +192,16 @@ internal class Vignette(amount: Float, midpoint: Float = 0f, feather: Float = 0f
         }
     }
 
-    fun factorAt(squaredDistance: Float): Float =
-        factor[(squaredDistance * (STEPS / MAX_SQUARED_DISTANCE)).toInt().coerceIn(0, STEPS)]
+    fun factorAt(squaredDistance: Float): Float {
+        val scaled = squaredDistance * (STEPS / MAX_SQUARED_DISTANCE)
+        if (!interpolate) {
+            return factor[scaled.toInt().coerceIn(0, STEPS)]
+        }
+        val clamped = scaled.coerceIn(0f, STEPS.toFloat())
+        val lo = clamped.toInt()
+        val hi = min(lo + 1, STEPS)
+        return factor[lo] + (factor[hi] - factor[lo]) * (clamped - lo)
+    }
 
     private companion object {
         const val STEPS = 512
@@ -193,6 +210,7 @@ internal class Vignette(amount: Float, midpoint: Float = 0f, feather: Float = 0f
         const val FULL = 1.35f
         const val DEFAULT_MID = (ONSET + FULL) / 2f
         const val DEFAULT_SPAN = (FULL - ONSET) / 2f
+        // Provisional ranges fitted by eye (not calibrated to a reference photo yet).
         const val MID_REACH = 0.45f
         const val SPAN_REACH = 0.45f
         const val MIN_SPAN = 0.05f
@@ -245,7 +263,7 @@ internal class Grain(private val amount: Float, frameWidth: Int, frameHeight: In
 
     private companion object {
         const val FLECKS_ALONG_THE_LONG_SIDE = 2400f
-        // e^1.04 ~= 2.83x coarser at +1, 0.35x finer at -1.
+        // Provisional log scale fitted by eye: e^1.04 ~= 2.83x coarser at +1, 0.35x finer at -1.
         const val SIZE_LOG_REACH = 1.04f
         const val STRENGTH = 0.16f
         const val FAINTEST = 0.3f

@@ -58,6 +58,7 @@ internal object ToneShader {
         uniform vec3 lutOffset;
         uniform float lutIntensity;
         uniform int vignette;
+        uniform int vignetteInterpolate;
         uniform int grain;
         uniform float fleckSize;
         uniform float grainStrength;
@@ -372,7 +373,15 @@ internal object ToneShader {
                 float centreY = float(frameHeight) / 2.0;
                 float fromX = (float(frameX) + 0.5 - centreX) / centreX;
                 float fromY = (float(frameY) + 0.5 - centreY) / centreY;
-                rgb *= t[vignette + clamp(int((fromX * fromX + fromY * fromY) * 256.0), 0, 512)];
+                float pos = (fromX * fromX + fromY * fromY) * 256.0;
+                if (vignetteInterpolate == 0) {
+                    rgb *= t[vignette + clamp(int(pos), 0, 512)];
+                } else {
+                    float clamped = clamp(pos, 0.0, 512.0);
+                    int lo = int(clamped);
+                    int hi = min(lo + 1, 512);
+                    rgb *= mix(t[vignette + lo], t[vignette + hi], clamped - float(lo));
+                }
             }
 
             if (grain != 0) {

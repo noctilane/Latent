@@ -22,12 +22,8 @@ class DetailFilter(adjustments: Adjustments, scale: Float) {
 
     // A preview at half size has half as many pixels to tell an edge by; what is added to each shrinks along.
     internal val sharpening = if (pixelDetail) adjustments.sharpening * SHARPENING_AT_FULL * min(1f, scale) else 0f
-    internal val faintestEdge = if (adjustments.sharpeningMasking <= 0f) {
-        FAINTEST_EDGE
-    } else {
-        val m = adjustments.sharpeningMasking.coerceIn(0f, 1f)
-        FAINTEST_EDGE + m * m * MASKING_REACH
-    }
+    internal val maskLow = if (adjustments.sharpeningMasking <= 0f) 0f else adjustments.sharpeningMasking.coerceIn(0f, 1f) * MASK_LOW_AT_FULL
+    internal val maskHigh = if (adjustments.sharpeningMasking <= 0f) 0f else adjustments.sharpeningMasking.coerceIn(0f, 1f) * MASK_HIGH_AT_FULL + MASK_KNEE_FLOOR
     internal val noiseReduction = if (pixelDetail) adjustments.noiseReduction else 0f
     internal val noiseReach = max(1, (NOISE_REACH * scale).roundToInt())
     internal val colorNoiseReduction = if (pixelDetail) adjustments.colorNoiseReduction else 0f
@@ -182,7 +178,13 @@ class DetailFilter(adjustments: Adjustments, scale: Float) {
                 val soft = (across[above + x] + 2f * across[row + x] + across[below + x]) / 4f
                 val apart = luma[row + x] - soft
                 val strength = abs(apart)
-                result[row + x] = luma[row + x] + sharpening * apart * strength / (strength + faintestEdge)
+                val mask = if (maskHigh > 0f) {
+                    val t = ((strength - maskLow) / (maskHigh - maskLow)).coerceIn(0f, 1f)
+                    t * t * (3f - 2f * t)
+                } else {
+                    1f
+                }
+                result[row + x] = luma[row + x] + sharpening * apart * strength / (strength + FAINTEST_EDGE) * mask
             }
         }
         return result
@@ -287,8 +289,10 @@ class DetailFilter(adjustments: Adjustments, scale: Float) {
 
         /** Differences in brightness below this are not sharpened to their full extent: they may be noise. */
         const val FAINTEST_EDGE = 0.012f
-        /** Extra edge threshold added at full sharpening masking so smooth regions stay unsharpened. */
-        const val MASKING_REACH = 0.25f
+        /** Provisional smoothstep edge-mask knee bounds fitted by eye: protects smooth areas while keeping crisp edges at full sharpening. */
+        const val MASK_LOW_AT_FULL = 0.035f
+        const val MASK_HIGH_AT_FULL = 0.100f
+        const val MASK_KNEE_FLOOR = 0.004f
 
         /** How large differences in brightness are evened out by full noise reduction. */
         const val NOISE_AT_FULL = 0.05f

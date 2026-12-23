@@ -2,6 +2,7 @@ package com.byeonggon.latent.enhance
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,19 +18,27 @@ class EffectsAndDetailProTest {
     fun defaultsPreserveExistingOutputBitForBit() {
         assertEquals("{}", PhotoEdit().toJson())
 
-        // Vignette default matches ONSET=0.35..FULL=1.35 exactly.
-        val v = Vignette(-0.6f, midpoint = 0f, feather = 0f)
-        assertEquals(1f, v.factorAt(0f), 1e-6f)
-        assertEquals(1f, v.factorAt(0.35f * 0.35f), 1e-6f)
-        assertEquals(1f - 0.6f * 0.75f, v.factorAt(1.35f * 1.35f), 1e-5f)
+        // Zero-tolerance check: Vignette(amount, 0f, 0f) matches the exact legacy ONSET=0.35..FULL=1.35 table bit-for-bit.
+        for (amount in listOf(-1f, -0.5f, 1f)) {
+            val vignette = Vignette(amount, midpoint = 0f, feather = 0f)
+            assertFalse(vignette.interpolate)
+            val legacy = FloatArray(513) { step ->
+                val distance = kotlin.math.sqrt(step * 2f / 512)
+                val reached = ((distance - 0.35f) / (1.35f - 0.35f)).coerceIn(0f, 1f)
+                val falloff = reached * reached * (3f - 2f * reached)
+                if (amount < 0f) 1f + amount * 0.75f * falloff else 1f + amount * 0.6f * falloff
+            }
+            assertArrayEquals(legacy, vignette.factor, 0f)
+        }
 
         // Grain default matches 2400 flecks along the long side exactly.
         val g = Grain(0.4f, 4800, 3200, size = 0f)
-        assertEquals(2f, g.pixelsPerFleck, 1e-6f)
+        assertEquals(2f, g.pixelsPerFleck, 0f)
 
-        // Sharpening masking default matches FAINTEST_EDGE exactly.
+        // Sharpening masking default keeps maskLow/maskHigh at 0f (exact legacy path).
         val d = DetailFilter(Adjustments(sharpening = 0.7f, sharpeningMasking = 0f), scale = 1f)
-        assertEquals(DetailFilter.FAINTEST_EDGE, d.faintestEdge, 0f)
+        assertEquals(0f, d.maskLow, 0f)
+        assertEquals(0f, d.maskHigh, 0f)
     }
 
     @Test
@@ -54,6 +63,30 @@ class EffectsAndDetailProTest {
     }
 
     @Test
+    fun vignetteKeepsCentreUntouchedAndInterpolatesHardFeatherSmoothly() {
+        // Extreme low midpoint + high feather must not darken the centre pixel.
+        val extremeSoft = Vignette(-1f, midpoint = -1f, feather = 1f)
+        assertEquals(1f, extremeSoft.factorAt(0f), 0f)
+
+        // Extreme hard feather interpolates between table entries so fine radius steps stay smooth (no 14/255 rings).
+        val extremeHard = Vignette(-1f, midpoint = -1f, feather = -1f)
+        assertTrue(extremeHard.interpolate)
+        assertEquals(1f, extremeHard.factorAt(0f), 0f)
+        var maxFineStep = 0f
+        var prev = extremeHard.factorAt(0f)
+        val fineSamples = 4096
+        for (i in 1..fineSamples) {
+            val rSq = 2f * i / fineSamples
+            val cur = extremeHard.factorAt(rSq)
+            val step = abs(cur - prev)
+            if (step > maxFineStep) maxFineStep = step
+            prev = cur
+        }
+        // With 8x finer sampling than the 512-step table, linear interpolation keeps each fine step < 2/255 (~0.008).
+        assertTrue("Expected smooth interpolated steps, maxFineStep=${maxFineStep * 255f}/255", maxFineStep * 255f < 2.5f)
+    }
+
+    @Test
     fun grainSizeScalesFleckDimensionsCoarserAndFiner() {
         val fine = Grain(0.5f, 2400, 1600, size = -0.8f)
         val normal = Grain(0.5f, 2400, 1600, size = 0f)
@@ -64,7 +97,7 @@ class EffectsAndDetailProTest {
     }
 
     @Test
-    fun sharpeningMaskingProtectsSmoothVariationsWhileKeepingStrongEdges() {
+    fun sharpeningMaskingProtectsSmoothVariationsWhileKeepingFullStrengthOnCrispEdges() {
         // Left half: subtle low-contrast ripple (step of 4/255). Right half: crisp strong edge (step of 160/255).
         val width = 32
         val height = 16
@@ -79,21 +112,22 @@ class EffectsAndDetailProTest {
         }
 
         val unmasked = DetailFilter(Adjustments(sharpening = 0.9f, sharpeningMasking = 0f), scale = 1f).apply(pixels, width, height)
-        val masked = DetailFilter(Adjustments(sharpening = 0.9f, sharpeningMasking = 0.9f), scale = 1f).apply(pixels, width, height)
+        val masked = DetailFilter(Adjustments(sharpening = 0.9f, sharpeningMasking = 1f), scale = 1f).apply(pixels, width, height)
 
-        // Subtle ripple at x = 8 should change much less with masking enabled.
+        // Subtle ripple at x = 8 is completely protected at full masking (0 levels changed).
         val subtleIdx = 8 * width + 8
         val unmaskedSubtleDelta = abs((unmasked[subtleIdx] and 0xFF) - (pixels[subtleIdx] and 0xFF))
         val maskedSubtleDelta = abs((masked[subtleIdx] and 0xFF) - (pixels[subtleIdx] and 0xFF))
-        assertTrue(
-            "Expected masking to suppress subtle ripple sharpening: unmasked=$unmaskedSubtleDelta vs masked=$maskedSubtleDelta",
-            maskedSubtleDelta < unmaskedSubtleDelta,
-        )
+        assertTrue("Expected unmasked sharpening to move ripple, got $unmaskedSubtleDelta", unmaskedSubtleDelta > 0)
+        assertEquals("Expected full masking to suppress subtle ripple to 0", 0, maskedSubtleDelta)
 
-        // Strong edge at x = 24 should still receive noticeable sharpening even when masked.
+        // Crisp 160/255 edge at x = 24 keeps 100% of its unmasked sharpening even at full masking.
         val edgeIdx = 8 * width + 24
-        val maskedEdgeDelta = abs((masked[edgeIdx] and 0xFF) - (pixels[edgeIdx] and 0xFF))
-        assertTrue("Expected strong edge to remain sharpened, delta=$maskedEdgeDelta", maskedEdgeDelta > 5)
+        assertEquals(
+            "Expected crisp edge to keep full unmasked sharpening at masking=1",
+            unmasked[edgeIdx] and 0xFF,
+            masked[edgeIdx] and 0xFF,
+        )
     }
 
     @Test
