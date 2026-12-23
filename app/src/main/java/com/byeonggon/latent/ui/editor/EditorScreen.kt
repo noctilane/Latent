@@ -116,7 +116,7 @@ private enum class EditorTab(@StringRes val label: Int, @DrawableRes val icon: I
     EFFECTS(R.string.tool_effects, R.drawable.ic_tool_effects, Key.E, listOf(Control.TEXTURE, Control.CLARITY, Control.DEHAZE, Control.VIGNETTE, Control.GRAIN, Control.GLOW)),
     LOCAL(R.string.tool_local, R.drawable.ic_tool_local, Key.M),
     SPOTS(R.string.tool_spots, R.drawable.ic_tool_spots, Key.H),
-    DETAIL(R.string.tool_detail, R.drawable.ic_tool_detail, Key.D, listOf(Control.SHARPENING, Control.NOISE_REDUCTION, Control.COLOR_NOISE_REDUCTION));
+    DETAIL(R.string.tool_detail, R.drawable.ic_tool_detail, Key.D, listOf(Control.SHARPENING, Control.SHARPENING_MASKING, Control.NOISE_REDUCTION, Control.COLOR_NOISE_REDUCTION));
 
     /** What of the picture has to be on screen while this tab is open. */
     val view: EditorView
@@ -762,7 +762,23 @@ private fun EditorPanel(
                             ColorTools.GRADING -> GradingPanel(edit.grading, enabled, viewModel::setGrading, viewModel::commit)
                         }
                     }
-                    EditorTab.EFFECTS -> Sliders(tab.controls, edit.adjustments, enabled, viewModel)
+                    EditorTab.EFFECTS -> {
+                        val a = edit.adjustments
+                        val controls = buildList {
+                            add(Control.TEXTURE)
+                            add(Control.CLARITY)
+                            add(Control.DEHAZE)
+                            add(Control.VIGNETTE)
+                            if (a.vignette != 0f || a.vignetteMidpoint != 0f || a.vignetteFeather != 0f) {
+                                add(Control.VIGNETTE_MIDPOINT)
+                                add(Control.VIGNETTE_FEATHER)
+                            }
+                            add(Control.GRAIN)
+                            if (a.grain > 0f || a.grainSize != 0f) add(Control.GRAIN_SIZE)
+                            add(Control.GLOW)
+                        }
+                        Sliders(controls, a, enabled, viewModel)
+                    }
                     EditorTab.LOCAL -> LocalPanel(
                         showColourSwatches = state.showColourSwatches,
                         onShowColourSwatches = viewModel::setShowColourSwatches,

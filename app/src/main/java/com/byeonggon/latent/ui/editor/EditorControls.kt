@@ -82,9 +82,13 @@ internal enum class Control(
     CLARITY(R.string.control_clarity, Adjustment.CLARITY),
     DEHAZE(R.string.control_dehaze, Adjustment.DEHAZE),
     VIGNETTE(R.string.control_vignette, Adjustment.VIGNETTE),
+    VIGNETTE_MIDPOINT(R.string.control_vignette_midpoint, Adjustment.VIGNETTE_MIDPOINT),
+    VIGNETTE_FEATHER(R.string.control_vignette_feather, Adjustment.VIGNETTE_FEATHER),
     GRAIN(R.string.control_grain, Adjustment.GRAIN, addsOnly = true),
+    GRAIN_SIZE(R.string.control_grain_size, Adjustment.GRAIN_SIZE),
     GLOW(R.string.control_glow, Adjustment.GLOW, addsOnly = true),
     SHARPENING(R.string.control_sharpening, Adjustment.SHARPENING, addsOnly = true),
+    SHARPENING_MASKING(R.string.control_sharpening_masking, Adjustment.SHARPENING_MASKING, addsOnly = true),
     NOISE_REDUCTION(R.string.control_noise_reduction, Adjustment.NOISE_REDUCTION, addsOnly = true),
     COLOR_NOISE_REDUCTION(R.string.control_color_noise_reduction, Adjustment.COLOR_NOISE_REDUCTION, addsOnly = true);
 

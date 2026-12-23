@@ -149,7 +149,11 @@ internal object GpuTone {
             grading = renderer.grading?.let { add(it.red, it.green, it.blue) } ?: -1
             lut = renderer.lut?.let { add(it.table) } ?: -1
             vignette = renderer.vignette?.let { add(it.factor) } ?: -1
-            grain = if (renderer.adjustments.grain > 0f) Grain(renderer.adjustments.grain, frameWidth, frameHeight) else null
+            grain = if (renderer.adjustments.grain > 0f) {
+                Grain(renderer.adjustments.grain, frameWidth, frameHeight, renderer.adjustments.grainSize)
+            } else {
+                null
+            }
 
             floats = ByteBuffer.allocateDirect(maxOf(1, size) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             for (array in values) floats.put(array)

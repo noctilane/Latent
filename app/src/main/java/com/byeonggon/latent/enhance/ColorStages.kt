@@ -162,13 +162,25 @@ internal class GradingTable(grading: ColorGrading) {
 /**
  * Darker or lighter corners: the factor for every distance from the picture's centre, where the
  * middles of the sides are at a distance of one. Looked up by the distance squared.
+ *
+ * At [midpoint] = 0 and [feather] = 0 the transition spans [ONSET] (0.35) to [FULL] (1.35),
+ * preserving existing edits bit-for-bit.
  */
-internal class Vignette(amount: Float) {
-    internal val factor = FloatArray(STEPS + 1) { step ->
-        val distance = kotlin.math.sqrt(step * MAX_SQUARED_DISTANCE / STEPS)
-        val reached = ((distance - ONSET) / (FULL - ONSET)).coerceIn(0f, 1f)
-        val falloff = reached * reached * (3f - 2f * reached)
-        if (amount < 0f) 1f + amount * DARKEST * falloff else 1f + amount * LIGHTEST * falloff
+internal class Vignette(amount: Float, midpoint: Float = 0f, feather: Float = 0f) {
+    internal val factor: FloatArray
+
+    init {
+        val mid = if (midpoint == 0f) DEFAULT_MID else DEFAULT_MID + midpoint.coerceIn(-1f, 1f) * MID_REACH
+        val span = if (feather == 0f) DEFAULT_SPAN else (DEFAULT_SPAN + feather.coerceIn(-1f, 1f) * SPAN_REACH).coerceAtLeast(MIN_SPAN)
+        val onset = mid - span
+        val full = mid + span
+        val width = full - onset
+        factor = FloatArray(STEPS + 1) { step ->
+            val distance = kotlin.math.sqrt(step * MAX_SQUARED_DISTANCE / STEPS)
+            val reached = ((distance - onset) / width).coerceIn(0f, 1f)
+            val falloff = reached * reached * (3f - 2f * reached)
+            if (amount < 0f) 1f + amount * DARKEST * falloff else 1f + amount * LIGHTEST * falloff
+        }
     }
 
     fun factorAt(squaredDistance: Float): Float =
@@ -179,6 +191,11 @@ internal class Vignette(amount: Float) {
         const val MAX_SQUARED_DISTANCE = 2f // the corners
         const val ONSET = 0.35f
         const val FULL = 1.35f
+        const val DEFAULT_MID = (ONSET + FULL) / 2f
+        const val DEFAULT_SPAN = (FULL - ONSET) / 2f
+        const val MID_REACH = 0.45f
+        const val SPAN_REACH = 0.45f
+        const val MIN_SPAN = 0.05f
         const val DARKEST = 0.75f
         const val LIGHTEST = 0.6f
     }
@@ -187,9 +204,16 @@ internal class Vignette(amount: Float) {
 /**
  * Film grain: fine random flecks of lighter and darker. The flecks have a fixed size relative to
  * the whole picture, so a small preview shows the same grain as the full picture seen from afar.
+ * [size] scales fleck size below zero (finer) and above zero (coarser), leaving 0f identical.
  */
-internal class Grain(private val amount: Float, frameWidth: Int, frameHeight: Int) {
-    internal val pixelsPerFleck = max(frameWidth, frameHeight) / FLECKS_ALONG_THE_LONG_SIDE
+internal class Grain(private val amount: Float, frameWidth: Int, frameHeight: Int, size: Float = 0f) {
+    private val flecksAlongLongSide = if (size == 0f) {
+        FLECKS_ALONG_THE_LONG_SIDE
+    } else {
+        FLECKS_ALONG_THE_LONG_SIDE / kotlin.math.exp(size.coerceIn(-1f, 1f) * SIZE_LOG_REACH)
+    }
+
+    internal val pixelsPerFleck = max(frameWidth, frameHeight) / flecksAlongLongSide
 
     // A pixel that covers several flecks shows their average, which is fainter than a single fleck.
     internal val strength = amount * STRENGTH * min(1f, pixelsPerFleck)
@@ -221,6 +245,8 @@ internal class Grain(private val amount: Float, frameWidth: Int, frameHeight: In
 
     private companion object {
         const val FLECKS_ALONG_THE_LONG_SIDE = 2400f
+        // e^1.04 ~= 2.83x coarser at +1, 0.35x finer at -1.
+        const val SIZE_LOG_REACH = 1.04f
         const val STRENGTH = 0.16f
         const val FAINTEST = 0.3f
     }

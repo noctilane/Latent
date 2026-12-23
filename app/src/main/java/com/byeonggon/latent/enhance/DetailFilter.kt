@@ -22,6 +22,12 @@ class DetailFilter(adjustments: Adjustments, scale: Float) {
 
     // A preview at half size has half as many pixels to tell an edge by; what is added to each shrinks along.
     internal val sharpening = if (pixelDetail) adjustments.sharpening * SHARPENING_AT_FULL * min(1f, scale) else 0f
+    internal val faintestEdge = if (adjustments.sharpeningMasking <= 0f) {
+        FAINTEST_EDGE
+    } else {
+        val m = adjustments.sharpeningMasking.coerceIn(0f, 1f)
+        FAINTEST_EDGE + m * m * MASKING_REACH
+    }
     internal val noiseReduction = if (pixelDetail) adjustments.noiseReduction else 0f
     internal val noiseReach = max(1, (NOISE_REACH * scale).roundToInt())
     internal val colorNoiseReduction = if (pixelDetail) adjustments.colorNoiseReduction else 0f
@@ -176,7 +182,7 @@ class DetailFilter(adjustments: Adjustments, scale: Float) {
                 val soft = (across[above + x] + 2f * across[row + x] + across[below + x]) / 4f
                 val apart = luma[row + x] - soft
                 val strength = abs(apart)
-                result[row + x] = luma[row + x] + sharpening * apart * strength / (strength + FAINTEST_EDGE)
+                result[row + x] = luma[row + x] + sharpening * apart * strength / (strength + faintestEdge)
             }
         }
         return result
@@ -281,6 +287,8 @@ class DetailFilter(adjustments: Adjustments, scale: Float) {
 
         /** Differences in brightness below this are not sharpened to their full extent: they may be noise. */
         const val FAINTEST_EDGE = 0.012f
+        /** Extra edge threshold added at full sharpening masking so smooth regions stay unsharpened. */
+        const val MASKING_REACH = 0.25f
 
         /** How large differences in brightness are evened out by full noise reduction. */
         const val NOISE_AT_FULL = 0.05f
