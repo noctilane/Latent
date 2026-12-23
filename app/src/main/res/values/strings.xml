@@ -304,6 +304,15 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="horizontal_perspective">Horizontal perspective</string>
     <string name="rotate_90">Rotate 90°</string>
     <string name="flip_horizontal">Flip</string>
+    <string name="flip_vertical">Flip vertically</string>
+    <string name="swap_orientation">Swap ratio</string>
+    <string name="reset_crop">Reset crop</string>
+    <string name="crop_grid_label">Grid: %1$s</string>
+    <string name="crop_grid_thirds">Thirds</string>
+    <string name="crop_grid_golden">Golden</string>
+    <string name="crop_grid_diagonal">Diagonal</string>
+    <string name="crop_grid_grid">6×6</string>
+    <string name="crop_grid_none">Off</string>
     <string name="lens_correction">Lens correction</string>
     <string name="curve_all">All</string>
     <string name="color_red">Red</string>
