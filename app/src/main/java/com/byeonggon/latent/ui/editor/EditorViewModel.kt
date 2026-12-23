@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.stream.IntStream
 import androidx.annotation.StringRes
 import com.byeonggon.latent.R
 
@@ -95,6 +96,8 @@ data class EditorUiState(
     val preview: Bitmap? = null,
     /** A red veil over the whole picture showing where the selected mask applies, including tone and colour ranges. */
     val maskOverlay: MaskOverlay? = null,
+    /** The unedited picture in the same framing, kept while [splitCompare] is active. */
+    val beforePreview: Bitmap? = null,
     val colourPicker: ColourPickerState? = null,
     val showColourSwatches: Boolean = true,
     val histogram: Histogram? = null,
@@ -106,6 +109,8 @@ data class EditorUiState(
     val previewView: EditorView = EditorView.PICTURE,
     /** Showing the picture without its corrections for a moment, to compare. */
     val comparing: Boolean = false,
+    /** Showing a draggable before/after split curtain over the picture. */
+    val splitCompare: Boolean = false,
     /** Marking where the picture is blown out or crushed. */
     val clipping: Boolean = false,
     /** Whether anything was changed since the editor opened; closing now would lose it. */
@@ -196,6 +201,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val maskOverlayTarget = MutableStateFlow<Int?>(null)
 
     private data class OverlayRequest(val source: Source, val index: Int, val edit: PhotoEdit)
+    private data class SplitBeforeRequest(val source: Source, val framing: Framing)
+
+    /** Filter and LUT tile previews are only rendered once the person opens the Filters tab. */
+    private val wantsFilterPreviews = MutableStateFlow(false)
 
     init {
         viewModelScope.launch { container.settings.settings.collect { settings -> ui.update { it.copy(showColourSwatches = settings.showColourSwatches) } } }
@@ -203,10 +212,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { edits.filters.collect { filters -> ui.update { it.copy(filters = filters).checked() } } }
         viewModelScope.launch { edits.luts.collect { luts -> ui.update { it.copy(luts = luts) } } }
         viewModelScope.launch { detector.unavailable.collect { unavailable -> ui.update { it.copy(canDetect = DetectedKind.entries.toSet() - unavailable) } } }
-        // The filters and LUTs are shown on the picture itself; drawing them all takes a moment.
+        // The filters and LUTs are shown on the picture itself; drawing them lazily keeps opening the editor fast.
         viewModelScope.launch {
-            combine(source, edits.filters, edits.luts) { source, filters, luts -> Triple(source, filters, luts) }.collectLatest { (source, filters, luts) ->
-                if (source == null) return@collectLatest
+            combine(source, wantsFilterPreviews, edits.filters, edits.luts) { source, wanted, filters, luts ->
+                if (wanted && source != null) Triple(source, filters, luts) else null
+            }.collectLatest { pending ->
+                if (pending == null) return@collectLatest
+                val (source, filters, luts) = pending
                 val (filterPreviews, lutPreviews) = withContext(Dispatchers.Default) {
                     val looks = filters.associate { it.id to PhotoEdit().withLookOf(it.look) } + (NO_FILTER to PhotoEdit())
                     source.previews(looks) to source.previews(luts.associate { it.hash to PhotoEdit(lut = LutLook(it.hash)) })
@@ -235,6 +247,39 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     if (this@EditorViewModel.source.value === request.source) {
                         val mask = request.edit.locals[request.index].mask
                         ui.update { it.copy(maskOverlay = MaskOverlay(request.index, mask, overlay)) }
+                    }
+                }
+        }
+        // Renders the unedited reference once per framing while split-compare is active, avoiding work on slider drags.
+        viewModelScope.launch {
+            combine(source, ui.map { Triple(it.splitCompare, it.view, it.edit.framing) }.distinctUntilChanged()) { source, (split, view, framing) ->
+                if (source != null && split && view == EditorView.PICTURE) SplitBeforeRequest(source, framing) else null
+            }
+                .distinctUntilChanged()
+                .collectLatest { request ->
+                    if (request == null) {
+                        ui.update { if (it.beforePreview == null) it else it.copy(beforePreview = null) }
+                        return@collectLatest
+                    }
+                    val bitmap = try {
+                        withContext(Dispatchers.Default) {
+                            rendering.withLock {
+                                request.source.render(PhotoEdit(framing = request.framing), EditorView.PICTURE, 0.5f to 0.5f, draft = false, clipping = false).bitmap
+                            }
+                        }
+                    } catch (e: OutOfMemoryError) {
+                        null
+                    } catch (e: IOException) {
+                        null
+                    }
+                    if (this@EditorViewModel.source.value === request.source) {
+                        ui.update {
+                            if (bitmap == null) {
+                                it.copy(splitCompare = false, beforePreview = null, message = text(R.string.preview_failed))
+                            } else {
+                                it.copy(beforePreview = bitmap)
+                            }
+                        }
                     }
                 }
         }
@@ -288,6 +333,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         renderVersion = edit.renderVersion,
     )
 
+    /** Starts rendering the small preview tiles for filters and LUTs once the Filters tab is opened. */
+    fun prepareFilterPreviews() {
+        wantsFilterPreviews.value = true
+    }
     /** Starts editing a photo. Asking again for the photo being edited changes nothing, so a rotated screen keeps the edit. */
     fun open(id: Long) {
         if (session == id) return
@@ -330,6 +379,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         loading?.cancel()
         session = null
         source.value = null
+        wantsFilterPreviews.value = false
         found.clear()
         detailCentre.value = 0.5f to 0.5f
         maskOverlayTarget.value = null
@@ -701,6 +751,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         ui.update { it.copy(comparing = comparing) }
     }
 
+    fun setSplitCompare(enabled: Boolean) {
+        if (enabled) cancelColourPick()
+        ui.update { it.copy(splitCompare = enabled, beforePreview = if (enabled) it.beforePreview else null) }
+    }
+
     fun setClipping(clipping: Boolean) = ui.update { it.copy(clipping = clipping) }
 
     fun show(view: EditorView) {
@@ -809,8 +864,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val changed = edit != opened
         // A filter stays chosen only for as long as the edit is what the filter made it, and the filter exists.
         val current = filter?.takeIf { it in filters && edit == edit.withFilterLook(it.look.lookAt(filterAmount)) }
+        val split = splitCompare && edit.changesColors
         return copy(
             filter = current,
+            splitCompare = split,
+            beforePreview = if (split) beforePreview else null,
             lostOutlines = edit.locals.mapNotNullTo(HashSet()) { local -> local.mask.detection?.raster?.takeUnless(MaskStore::isKept) },
             changed = changed,
             canSave = changed || !stored,
@@ -836,10 +894,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 } else {
                     val original = edits.originalOf(item)
-                    val image = PhotoEnhancer.load(original, PROXY_EDGE)
+                    val loaded = PhotoEnhancer.loadWithLongSide(original, PROXY_EDGE)
+                    val image = loaded.image
                     Source(
                         image = image,
-                        scale = maxOf(image.width, image.height).toFloat() / PhotoEnhancer.longSideOf(original).coerceAtLeast(1),
+                        scale = maxOf(image.width, image.height).toFloat() / loaded.originalLongSide.coerceAtLeast(1),
                         region = { x, y -> PhotoEnhancer.region(original, x, y, DETAIL_SIZE) },
                         hasGainMap = UltraHdr.hasGainMap(original),
                     )
@@ -862,7 +921,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private class Rendered(val bitmap: Bitmap, val histogram: Histogram)
+    internal class Rendered(val bitmap: Bitmap, val histogram: Histogram)
 
     private data class Drawing(val source: Source?, val edit: PhotoEdit, val view: EditorView, val centre: Pair<Float, Float>, val draft: Boolean, val clipping: Boolean)
 
@@ -871,7 +930,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
      * its size relative to the original. [region] fetches a part of the original at full size. Only
      * one rendering runs at a time, so what is kept between renderings needs no guarding.
      */
-    private class Source(
+    internal class Source(
         val image: LinearImage,
         private val scale: Float,
         private val region: (centreX: Float, centreY: Float) -> PictureRegion,
@@ -892,11 +951,52 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         private var detailCentre: Pair<Float, Float>? = null
         private var detail: PictureRegion? = null
 
+        /** Single-slot cache of the latest [ToneRenderer] output so detail-only or clipping-only updates skip toning. */
+        private class TonedCache(
+            val toneEdit: PhotoEdit,
+            val picture: LinearImage,
+            val overview: LinearImage,
+            val top: Int,
+            val left: Int,
+            val frameWidth: Int,
+            val frameHeight: Int,
+            val pixels: IntArray,
+            val histogram: Histogram,
+        ) {
+            fun matches(
+                toneEdit: PhotoEdit,
+                picture: LinearImage,
+                overview: LinearImage,
+                top: Int,
+                left: Int,
+                frameWidth: Int,
+                frameHeight: Int,
+            ): Boolean =
+                this.picture === picture && this.overview === overview && this.top == top && this.left == left &&
+                    this.frameWidth == frameWidth && this.frameHeight == frameHeight && this.toneEdit == toneEdit
+        }
+
+        private var tonedCache: TonedCache? = null
+
+        /** How many times [ToneRenderer] actually ran on this source; exposed for performance tests. */
+        internal var toneRenderCount = 0
+            private set
+
         private val small by lazy { image.downscaled(FILTER_PREVIEW_EDGE) }
 
-        /** The whole picture, small, with each of [looks] on it, by the same keys. */
-        fun previews(looks: Map<String, PhotoEdit>): Map<String, Bitmap> = looks.mapValues { (_, look) ->
-            Bitmap.createBitmap(ToneRenderer(look, small).render(small), small.width, small.height, Bitmap.Config.ARGB_8888)
+        /** The whole picture, small, with each of [looks] on it, by the same keys, rendered across CPU cores. */
+        fun previews(looks: Map<String, PhotoEdit>): Map<String, Bitmap> {
+            if (looks.isEmpty()) return emptyMap()
+            val entries = looks.entries.toList()
+            val smallCopy = small
+            val bitmaps = arrayOfNulls<Bitmap>(entries.size)
+            IntStream.range(0, entries.size).parallel().forEach { index ->
+                val pixels = ToneRenderer(entries[index].value, smallCopy).render(smallCopy)
+                bitmaps[index] = Bitmap.createBitmap(pixels, smallCopy.width, smallCopy.height, Bitmap.Config.ARGB_8888)
+            }
+            return LinkedHashMap<String, Bitmap>(entries.size).apply {
+                for (index in entries.indices) put(entries[index].key, bitmaps[index]!!)
+            }
         }
 
         /** How much of the whole picture's width and height the part shown at full size takes up. */
@@ -925,6 +1025,25 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             return Bitmap.createBitmap(pixels, wholeOverview.width, wholeOverview.height, Bitmap.Config.ARGB_8888)
         }
 
+        private fun tonePixels(
+            edit: PhotoEdit,
+            picture: LinearImage,
+            overview: LinearImage,
+            top: Int = 0,
+            left: Int = 0,
+            frameWidth: Int = picture.width,
+            frameHeight: Int = picture.height,
+        ): TonedCache {
+            val toneEdit = edit.withoutDetail()
+            tonedCache?.takeIf { it.matches(toneEdit, picture, overview, top, left, frameWidth, frameHeight) }?.let { return it }
+            toneRenderCount++
+            val pixels = IntArray(picture.width * picture.height)
+            ToneRenderer(toneEdit, overview).render(picture, pixels, top, frameHeight, left, frameWidth)
+            return TonedCache(toneEdit, picture, overview, top, left, frameWidth, frameHeight, pixels, histogramOf(pixels)).also {
+                tonedCache = it
+            }
+        }
+
         /**
          * [draft] allows half the size while a slider moves; only for the picture as it will be, as the
          * frames drawn over the whole picture in other views go by its size.
@@ -948,10 +1067,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             }
             // Masks are placed by the framing the picture was cut with, which is not the edit's own when that was far outside it.
             val placed = if (framedWith == edit.framing) edit else edit.copy(framing = framedWith)
-            val pixels = ToneRenderer(placed, overview).render(picture)
+            val toned = tonePixels(placed, picture, overview)
             val shrunk = picture.width.toFloat() / framed.width
-            val histogram = histogramOf(pixels)
-            return Rendered(bitmapOf(pixels, picture.width, picture.height, DetailFilter(edit.adjustments, scale * shrunk)).marked(clipping), histogram)
+            return Rendered(bitmapOf(toned.pixels, picture.width, picture.height, DetailFilter(edit.adjustments, scale * shrunk)).marked(clipping), toned.histogram)
         }
 
         /** A part of the original at its full size, toned by what the edit makes of the picture as a whole. */
@@ -961,11 +1079,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 detailCentre = centre
                 detailShare = it.image.width.toFloat() / it.frameWidth to it.image.height.toFloat() / it.frameHeight
             }
-            val pixels = IntArray(part.image.width * part.image.height)
-            ToneRenderer(edit, wholeOverview).render(part.image, pixels, part.top, part.frameHeight, part.left, part.frameWidth)
-            val histogram = histogramOf(pixels)
-            val bitmap = bitmapOf(pixels, part.image.width, part.image.height, DetailFilter(edit.adjustments, scale = 1f)).marked(clipping)
-            return Rendered(bitmap, histogram)
+            val toned = tonePixels(edit, part.image, wholeOverview, top = part.top, left = part.left, frameWidth = part.frameWidth, frameHeight = part.frameHeight)
+            val bitmap = bitmapOf(toned.pixels, part.image.width, part.image.height, DetailFilter(edit.adjustments, scale = 1f)).marked(clipping)
+            return Rendered(bitmap, toned.histogram)
         }
 
         private fun Bitmap.marked(clipping: Boolean): Bitmap = if (clipping) ClippingMarks.markOn(this) else this
