@@ -265,6 +265,9 @@
     <string name="reset">リセット</string>
     <string name="copy_edit">編集をコピー</string>
     <string name="hold_for_original">押し続けるとオリジナルを表示</string>
+    <string name="split_compare">前後を分割比較</string>
+    <string name="split_compare_area">オリジナルと編集後の分割比較領域</string>
+    <string name="edited_label">編集後</string>
     <string name="full_size_view" formatted="false">100% 表示</string>
     <string name="full_size_hint" formatted="false">100% · ドラッグで移動</string>
     <string name="auto">自動</string>
@@ -289,6 +292,10 @@
     <string name="color_purple">パープル</string>
     <string name="color_magenta">マゼンタ</string>
     <string name="curve_reset">カーブをリセット</string>
+    <string name="curve_preset_linear">リニア</string>
+    <string name="curve_preset_medium">中コントラスト</string>
+    <string name="curve_preset_strong">強コントラスト</string>
+    <string name="curve_preset_matte">マット</string>
     <string name="tone_curve">トーンカーブ</string>
     <string name="mask_linear">線形 %1$d</string>
     <string name="mask_radial">円形 %1$d</string>

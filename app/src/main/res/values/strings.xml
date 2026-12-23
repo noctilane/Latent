@@ -291,6 +291,9 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="reset">Reset</string>
     <string name="copy_edit">Copy edit</string>
     <string name="hold_for_original">Hold to see the original</string>
+    <string name="split_compare">Split before and after</string>
+    <string name="split_compare_area">Before and after split view</string>
+    <string name="edited_label">Edited</string>
     <string name="full_size_view" formatted="false">100% view</string>
     <string name="full_size_hint" formatted="false">100% · drag to move</string>
     <string name="auto">Auto</string>
@@ -315,6 +318,10 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="color_purple">Purple</string>
     <string name="color_magenta">Magenta</string>
     <string name="curve_reset">Reset curve</string>
+    <string name="curve_preset_linear">Linear</string>
+    <string name="curve_preset_medium">Medium contrast</string>
+    <string name="curve_preset_strong">Strong contrast</string>
+    <string name="curve_preset_matte">Matte</string>
     <string name="tone_curve">Tone curve</string>
     <string name="mask_linear">Linear %1$d</string>
     <string name="mask_radial">Radial %1$d</string>
