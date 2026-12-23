@@ -324,6 +324,9 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="add_radial">+ Radial</string>
     <string name="masks_hint">Add a mask to edit only part of the photo. Subject finds the person, animal or thing that stands out, background everything else, and sky the sky, all worked out on the phone. A brush covers where you paint, linear one side such as the sky, radial the area around a person or thing, colour only what is a chosen colour, such as the blue of the sky. Any mask can also be held to one colour.</string>
     <string name="invert">Invert</string>
+    <string name="mask_overlay">Show overlay</string>
+    <string name="duplicate_mask">Duplicate</string>
+    <string name="reset_mask">Reset adjustments</string>
     <string name="delete_mask">Delete mask</string>
     <string name="paint">Paint</string>
     <string name="erase">Erase</string>

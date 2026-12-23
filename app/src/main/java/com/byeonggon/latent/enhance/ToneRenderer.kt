@@ -100,6 +100,17 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
         return ColourPickPlane(picture)
     }
 
+    /**
+     * A red veil over [source] showing where local edit [localIndex] actually applies, combining its
+     * mask shape, tone range and colour range on the whole upright picture.
+     */
+    internal fun maskOverlay(source: LinearImage, localIndex: Int): IntArray {
+        require(localIndex in localEdits.indices)
+        val output = IntArray(source.width * source.height)
+        renderCpu(source, output, 0, source.height, 0, source.width, localIndex, overlayFor = localIndex)
+        return output
+    }
+
     private fun renderCpu(
         source: LinearImage,
         output: IntArray,
@@ -109,6 +120,7 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
         frameWidth: Int,
         beforeLocal: Int = locals.size,
         sampling: ShownPicture? = null,
+        overlayFor: Int = -1,
     ) {
         val width = source.width
         // Everything the loop reads, held in locals: it runs for every pixel of the picture.
@@ -117,7 +129,8 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
         val sourceBlue = source.blue
         val everywhere = everywhere
         val locals = locals
-        val placement = if (masks.isEmpty()) null else Placement(if (sampling == null) edit.framing else Framing(), frameWidth, frameHeight)
+        val wholeFrame = sampling != null || overlayFor >= 0
+        val placement = if (masks.isEmpty()) null else Placement(if (wholeFrame) Framing() else edit.framing, frameWidth, frameHeight)
         val weights = placement?.let { masks.map { mask -> MaskWeights(mask, it.wholeWidth, it.wholeHeight) } }
         val monochrome = monochrome
         val mixer = mixer
@@ -167,6 +180,15 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
                             rgb[0] += (part[0] - rgb[0]) * weight
                             rgb[1] += (part[1] - rgb[1]) * weight
                             rgb[2] += (part[2] - rgb[2]) * weight
+                        }
+                        if (overlayFor >= 0) {
+                            val weight = weights[overlayFor].at(wholeX, wholeY) *
+                                localEdits[overlayFor].toneWeight(luma) *
+                                localEdits[overlayFor].colourWeight(rgb[0], rgb[1], rgb[2])
+                            val alpha = (weight.coerceIn(0f, 1f) * MASK_OVERLAY_ALPHA).roundToInt()
+                            output[index] = if (alpha > 0) (alpha shl 24) or MASK_OVERLAY_COLOR else 0
+                            index++
+                            continue
                         }
                     }
 
@@ -485,6 +507,9 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
 
         /** Brightness differences well above this (squared) count as an edge rather than as texture. */
         private const val EDGE_VARIANCE = 0.01f
+
+        private const val MASK_OVERLAY_ALPHA = 110f
+        private const val MASK_OVERLAY_COLOR = 0xFF3030
     }
 }
 

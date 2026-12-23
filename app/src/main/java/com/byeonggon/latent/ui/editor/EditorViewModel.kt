@@ -90,6 +90,8 @@ data class EditorUiState(
     val item: MediaItemEntity? = null,
     val edit: PhotoEdit = PhotoEdit(),
     val preview: Bitmap? = null,
+    /** A red veil over the whole picture showing where the selected mask applies, including tone and colour ranges. */
+    val maskOverlay: Bitmap? = null,
     val colourPicker: ColourPickerState? = null,
     val showColourSwatches: Boolean = true,
     val histogram: Histogram? = null,
@@ -187,6 +189,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     /** The centre of the part shown at full size, as fractions of the picture. */
     private val detailCentre = MutableStateFlow(0.5f to 0.5f)
 
+    /** The mask index whose coverage veil is being shown, or null when off or on another tab. */
+    private val maskOverlayTarget = MutableStateFlow<Int?>(null)
+
+    private data class OverlayRequest(val source: Source, val index: Int, val edit: PhotoEdit)
+
     init {
         viewModelScope.launch { container.settings.settings.collect { settings -> ui.update { it.copy(showColourSwatches = settings.showColourSwatches) } } }
         viewModelScope.launch { edits.copied.collect { copied -> ui.update { it.copy(canPaste = copied != null) } } }
@@ -203,6 +210,29 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (this@EditorViewModel.source.value === source) ui.update { it.copy(filterPreviews = filterPreviews, lutPreviews = lutPreviews) }
             }
+        }
+        // Draws the exact coverage veil (shape + tone range + colour range) for the active mask when enabled.
+        viewModelScope.launch {
+            combine(source, maskOverlayTarget, ui.map { it.edit }) { source, target, edit ->
+                if (source == null || target == null || target !in edit.locals.indices) {
+                    null
+                } else {
+                    OverlayRequest(source, target, overlayEdit(edit, target))
+                }
+            }
+                .distinctUntilChanged()
+                .collectLatest { request ->
+                    if (request == null) {
+                        ui.update { if (it.maskOverlay == null) it else it.copy(maskOverlay = null) }
+                        return@collectLatest
+                    }
+                    val overlay = withContext(Dispatchers.Default) {
+                        rendering.withLock { request.source.maskOverlay(request.edit, request.index) }
+                    }
+                    if (this@EditorViewModel.source.value === request.source) {
+                        ui.update { it.copy(maskOverlay = overlay) }
+                    }
+                }
         }
         // One rendering at a time, always of the latest settings: a moving slider asks for more than can be drawn.
         viewModelScope.launch {
@@ -238,6 +268,19 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
         }
     }
+
+    /** Sets which local mask should display a coverage overlay, or null to hide it. */
+    fun setMaskOverlayTarget(localIndex: Int?) {
+        maskOverlayTarget.value = localIndex
+    }
+
+    private fun overlayEdit(edit: PhotoEdit, index: Int): PhotoEdit = PhotoEdit(
+        adjustments = edit.adjustments,
+        curves = edit.curves,
+        autoEnhance = edit.autoEnhance,
+        spots = edit.spots,
+        locals = edit.locals.take(index) + edit.locals[index].copy(adjustments = Adjustments()),
+    )
 
     /** Starts editing a photo. Asking again for the photo being edited changes nothing, so a rotated screen keeps the edit. */
     fun open(id: Long) {
@@ -283,6 +326,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         source.value = null
         found.clear()
         detailCentre.value = 0.5f to 0.5f
+        maskOverlayTarget.value = null
         ui.update { EditorUiState(canPaste = edits.copied.value != null, filters = it.filters, luts = it.luts, canDetect = it.canDetect, showColourSwatches = it.showColourSwatches) }
     }
 
@@ -867,6 +911,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         fun colourInput(edit: PhotoEdit, index: Int): ColourPickPlane {
             prepareWhole(edit)
             return ToneRenderer(edit.copy(framing = Framing()), wholeOverview).colourInput(healed, index)
+        }
+
+        fun maskOverlay(edit: PhotoEdit, index: Int): Bitmap {
+            prepareWhole(edit)
+            val pixels = ToneRenderer(edit.copy(framing = Framing()), wholeOverview).maskOverlay(wholeOverview, index)
+            return Bitmap.createBitmap(pixels, wholeOverview.width, wholeOverview.height, Bitmap.Config.ARGB_8888)
         }
 
         /**

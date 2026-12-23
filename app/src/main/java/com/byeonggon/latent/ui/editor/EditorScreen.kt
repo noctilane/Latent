@@ -187,6 +187,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     var selectedSpot by rememberSaveable { mutableIntStateOf(-1) }
     var brushRadius by rememberSaveable { mutableFloatStateOf(DEFAULT_BRUSH_RADIUS) }
     var erasing by rememberSaveable { mutableStateOf(false) }
+    var showMaskOverlay by rememberSaveable { mutableStateOf(true) }
     var spotRadius by rememberSaveable { mutableFloatStateOf(DEFAULT_SPOT_RADIUS) }
     var showHistogram by rememberSaveable { mutableStateOf(false) }
     var gestureMode by rememberSaveable { mutableStateOf(false) }
@@ -194,6 +195,9 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     val versions by viewModel.versions.collectAsStateWithLifecycle()
     val zoom = rememberZoomState(itemId)
     LaunchedEffect(tab) { viewModel.show(tab.view) }
+    LaunchedEffect(tab, selectedLocal, showMaskOverlay) {
+        viewModel.setMaskOverlayTarget(if (tab == EditorTab.LOCAL && showMaskOverlay) selectedLocal else null)
+    }
 
     /** Changes the mask of the part that is selected, as dragging it on the picture does. */
     fun setMask(mask: Mask) {
@@ -229,6 +233,8 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 onBrushRadius = { brushRadius = it },
                 erasing = erasing,
                 onErasing = { erasing = it },
+                showMaskOverlay = showMaskOverlay,
+                onShowMaskOverlay = { showMaskOverlay = it },
                 viewModel = viewModel,
             )
     }
@@ -236,7 +242,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     Scaffold(
         contentWindowInsets = SafeInsets,
         // With a keyboard: Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, Ctrl+S saves, Escape closes;
-        // a letter for each tool, J for marking clipped tones, plus, minus and 0 to zoom, and the original shown while the backslash is held.
+        // a letter for each tool, J for marking clipped tones, O for the mask overlay, plus, minus and 0 to zoom, and the original shown while the backslash is held.
         modifier = Modifier.keys(
             onRelease = { event -> (event.key == Key.Backslash).also { if (it) viewModel.setComparing(false) } },
         ) { event ->
@@ -252,6 +258,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 event.key == Key.Escape -> closeUnlessChanged().let { true }
                 plain && event.key == Key.Backslash -> viewModel.setComparing(true).let { true }
                 plain && event.key == Key.J -> viewModel.setClipping(!state.clipping).let { true }
+                plain && tab == EditorTab.LOCAL && event.key == Key.O -> { showMaskOverlay = !showMaskOverlay; true }
                 plain && (event.key == Key.Zero || event.key == Key.NumPad0) -> zoom.reset().let { true }
                 plain && (event.key == Key.Equals || event.key == Key.Plus || event.key == Key.NumPadAdd) -> zoom.zoomBy(ZOOM_KEY_STEP).let { true }
                 plain && (event.key == Key.Minus || event.key == Key.NumPadSubtract) -> zoom.zoomBy(1f / ZOOM_KEY_STEP).let { true }
@@ -356,6 +363,8 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                             onDone = viewModel::commit,
                             brushRadius = brushRadius,
                             erasing = erasing,
+                            overlay = state.maskOverlay?.asImageBitmap(),
+                            showOverlay = showMaskOverlay,
                         )
                         tab == EditorTab.SPOTS && state.previewView == EditorView.WHOLE -> SpotFrame(
                             picture = preview.asImageBitmap(),
@@ -668,6 +677,8 @@ private fun EditorPanel(
     onBrushRadius: (Float) -> Unit,
     erasing: Boolean,
     onErasing: (Boolean) -> Unit,
+    showMaskOverlay: Boolean,
+    onShowMaskOverlay: (Boolean) -> Unit,
     viewModel: EditorViewModel,
     scroll: ScrollState,
 ) {
@@ -767,6 +778,8 @@ private fun EditorPanel(
                         showColourSwatches = state.showColourSwatches,
                         onShowColourSwatches = viewModel::setShowColourSwatches,
                         onPickColour = { viewModel.beginColourPick(selectedLocal) },
+                        showOverlay = showMaskOverlay,
+                        onShowOverlay = onShowMaskOverlay,
                         locals = edit.locals,
                         selected = selectedLocal,
                         enabled = enabled,

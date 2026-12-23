@@ -298,6 +298,9 @@
     <string name="add_radial">+ 円形</string>
     <string name="masks_hint">マスクを追加すると、写真の一部だけを編集できます。被写体は目立つ人・動物・物を、背景はそれ以外を、空は空をスマートフォン上で検出します。ブラシは塗った部分、線形は空のような片側、円形は人や物の周りに、カラーは空の青のように選んだ色だけに効きます。どのマスクも一つの色に限定できます。</string>
     <string name="invert">反転</string>
+    <string name="mask_overlay">オーバーレイ表示</string>
+    <string name="duplicate_mask">複製</string>
+    <string name="reset_mask">調整をリセット</string>
     <string name="delete_mask">マスクを削除</string>
     <string name="paint">塗る</string>
     <string name="erase">消す</string>
