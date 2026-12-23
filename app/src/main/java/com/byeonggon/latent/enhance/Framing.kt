@@ -101,6 +101,9 @@ data class Framing(
         horizontal = -horizontal + 0f,
     )
 
+    /** The picture as it is seen, mirrored top to bottom, keeping the same part of it. */
+    fun mirroredVertically(): Framing = turnedClockwise().turnedClockwise().mirrored()
+
     /**
      * The largest rectangle around the picture's centre that is [ratio] times as wide as it is high,
      * with the picture turned, mirrored, tilted and levelled as it is in this framing.

@@ -278,6 +278,15 @@
     <string name="horizontal_perspective">수평 원근</string>
     <string name="rotate_90">90° 회전</string>
     <string name="flip_horizontal">좌우 반전</string>
+    <string name="flip_vertical">상하 반전</string>
+    <string name="swap_orientation">비율 전환</string>
+    <string name="reset_crop">자르기 초기화</string>
+    <string name="crop_grid_label">안내선: %1$s</string>
+    <string name="crop_grid_thirds">3분할</string>
+    <string name="crop_grid_golden">황금비</string>
+    <string name="crop_grid_diagonal">대각선</string>
+    <string name="crop_grid_grid">6×6</string>
+    <string name="crop_grid_none">끄기</string>
     <string name="lens_correction">렌즈 보정</string>
     <string name="curve_all">전체</string>
     <string name="color_red">빨강</string>
