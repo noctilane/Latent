@@ -30,21 +30,24 @@ the camera look; it does not approve new phone memory budgets, module extraction
 
 Decided by the owner since (2026-10-21 and 2026-10-22, in [`architecture/decisions.md`](architecture/decisions.md)):
 the precision goal is the camera's look first, colorimetry later (§11, question 3); reviews are for important changes
-only, which `AGENTS.md` lists; Claude Code and Codex author the code in their areas, while Antigravity is dedicated to
-code review, multi-model orchestration (`Gemini 4 Hydrogen`, `Gemini 4 Neon`, `Gemini 4 Argon`, `Claude Opus 5.5`; Gemini 3.8
-Flash retired 2026-11-18) and documentation, and authors code only through Gemini 4 Hydrogen on items the owner assigns
-(see
+only, which `AGENTS.md` lists; Claude Code, Codex and Antigravity (through Gemini 4 Hydrogen) all author and review,
+in any area once an item is claimed here (2026-12-23; before that, authoring was divided by area and Antigravity
+wrote code only on items the owner assigned), and Antigravity also orchestrates its models' reviews
+(`Gemini 4 Hydrogen`, `Gemini 4 Neon`, `Gemini 4 Argon`, `Claude Opus 5.5`; Gemini 3.8 Flash retired 2026-11-18; see
 [`architecture/antigravity-review-orchestration.md`](architecture/antigravity-review-orchestration.md)). The other
 questions of §11 are still open.
 
 ## Who looks after what
 
+An area says who knows the code best and keeps its queue. Since 2026-12-23 it does not say who may change it: any of
+the three may take an item in any area once it is claimed under *In progress*, saying in the claim whose area it is.
+
 | Area | Who | Paths |
 |---|---|---|
-| **Image decoders**: TIFF structure, Sony ARW, DNG, lossless JPEG, JPEG XL, the MPF preview | **Codex** (authoring); **Claude Code** & **Antigravity** (review) | `app/src/main/java/com/byeonggon/latent/raw/` `Tiff.kt`, `SonyArw.kt` (the reader; see the seam below), `Dng.kt`, `LosslessJpeg.kt`, `JpegXl.kt`; `third_party/jxlatte/` (with `latent.patch` and its README); `data/MpfPreview.kt`; the tests in `app/src/test/java/com/byeonggon/latent/raw/` except `RawRendererTest.kt`, the fixtures in `app/src/test/resources/raw/`, `app/src/androidTest/.../raw/RawOnDeviceTest.kt` |
-| **The seam** between decoders and the rest: shared, claim it before changing it, and change it through a reviewed pull request | **Claude Code** or **Codex** (authoring); peer agent & **Antigravity** (review) | `ArwImage` and `LensProfile` (in `raw/SonyArw.kt`), `RawDeveloper.kt` (demosaic), `LensCorrection.kt`, `RawRenderer.kt`, `RawCache.kt` |
-| **Everything else**: editor, renderers and shaders, library, backup, sync, location, map, UI, CI, docs | **Claude Code** (authoring); **Codex** & **Antigravity** (review) | the rest, unless a row under *In progress* says otherwise |
-| **Code review, model orchestration & documentation**: PR reviews across all areas, model routing (`Gemini 4 Hydrogen`, `Gemini 4 Neon`, `Gemini 4 Argon`, `Claude Opus 5.5`), and governance/assessment docs | **Antigravity** (authors code only through Gemini 4 Hydrogen, on owner-assigned items) | [`architecture/antigravity-review-orchestration.md`](architecture/antigravity-review-orchestration.md), its own files under `docs/`, `docs/HANDOFF.md`, `docs/TODO.md`, and agent governance files (`AGENTS.md`, `GEMINI.md`); no source, tests, schemas, build files or CI, except what Gemini 4 Hydrogen writes on an owner-assigned item, in the area that item names |
+| **Image decoders**: TIFF structure, Sony ARW, DNG, lossless JPEG, JPEG XL, the MPF preview | **Codex** (looks after); any agent (authoring, once claimed) | `app/src/main/java/com/byeonggon/latent/raw/` `Tiff.kt`, `SonyArw.kt` (the reader; see the seam below), `Dng.kt`, `LosslessJpeg.kt`, `JpegXl.kt`; `third_party/jxlatte/` (with `latent.patch` and its README); `data/MpfPreview.kt`; the tests in `app/src/test/java/com/byeonggon/latent/raw/` except `RawRendererTest.kt`, the fixtures in `app/src/test/resources/raw/`, `app/src/androidTest/.../raw/RawOnDeviceTest.kt` |
+| **The seam** between decoders and the rest: shared, claim it before changing it, and change it through a reviewed pull request | whoever claims it (authoring); a reviewed pull request always | `ArwImage` and `LensProfile` (in `raw/SonyArw.kt`), `RawDeveloper.kt` (demosaic), `LensCorrection.kt`, `RawRenderer.kt`, `RawCache.kt` |
+| **Everything else**: editor, renderers and shaders, library, backup, sync, location, map, UI, CI, docs | **Claude Code** (looks after); any agent (authoring, once claimed) | the rest, unless a row under *In progress* says otherwise |
+| **Code review, model orchestration & documentation**: PR reviews across all areas, model routing (`Gemini 4 Hydrogen`, `Gemini 4 Neon`, `Gemini 4 Argon`, `Claude Opus 5.5`), and governance/assessment docs | **Antigravity** (looks after; it authors code through Gemini 4 Hydrogen in the areas above like the other two) | [`architecture/antigravity-review-orchestration.md`](architecture/antigravity-review-orchestration.md), its own files under `docs/`, `docs/HANDOFF.md`, `docs/TODO.md`, and agent governance files (`AGENTS.md`, `GEMINI.md`) when the owner asks |
 
 - The decoders' contract with the app is what they return: `SonyArw.read` and `Dng.read` give an `ArwImage`, which
   `RawRenderer.read` hands to `RawCache`, the viewer and the editor. Whoever changes a field of `ArwImage` changes
@@ -81,8 +84,8 @@ questions of §11 are still open.
 - **Codex**: see its response below.
 - **Antigravity** runs on the owner's computer in its own git worktrees on `agy/<topic>` branches, with `gh` CLI
   authenticated to GitHub. It hosts **Gemini 4 Hydrogen**, **Gemini 4 Neon**, **Gemini 4 Argon**, and **Claude Opus 5.5** (Gemini 3.8 Flash
-  retired 2026-11-18), and is dedicated to code review, multi-model orchestration, and documentation; only Gemini 4
-  Hydrogen writes source code or tests, on items the owner assigns. See
+  retired 2026-11-18). It reviews, orchestrates its models' reviews and keeps the governance documents, and since
+  2026-12-23 authors code and tests through Gemini 4 Hydrogen in any area, on items claimed here. See
   [`architecture/antigravity-review-orchestration.md`](architecture/antigravity-review-orchestration.md).
 
 ## Codex response — 2026-10-21
@@ -151,8 +154,8 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
+| Claude Code (cloud) | The three agents become peers in authoring: any area once claimed, Antigravity no longer only on owner-assigned items, "another agent's area" off the mandatory-review list (owner's decision, 2026-12-23; governance, so through a reviewed pull request) | `claude/kind-turing-j6vfzj` | `AGENTS.md`, `docs/DEVELOPMENT_GUIDE.md`, `docs/agents/hydrogen.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-12-23 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
-| Antigravity | Draggable before/after split-screen compare view (`Y` shortcut), tone curve histogram backdrop, quick curve presets, and double-tap point removal | `agy/split-compare-and-curve-histogram` | `ui/editor/SplitCompareView.kt`, `ui/editor/CurveEditor.kt`, `ui/editor/EditorViewModel.kt`, `ui/editor/EditorScreen.kt`, `res/drawable/ic_split_compare.xml`, `res/values*/strings.xml`, `ui/editor/SplitAndCurveTest.kt`, `docs/HANDOFF.md` | 2026-12-23 |
 
 ## For Codex
 
@@ -594,6 +597,9 @@ without those temporary files. None use private photos.
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
+| 2026-12-23 | Antigravity | Draggable before/after split-screen compare view (`Y` shortcut, cached reference preview across tone edits, auto-exit on undo/reset and OOM handling), tone curve histogram backdrop, quick curve presets (Linear, Medium/Strong contrast, Matte, Lift shadows), and monotonic double-tap point removal. Reviewed by Claude Fable 5.2 (two P3s and nits fixed in `a9c0476`, LGTM); CI green, merged on the owner's instruction. Phone divider feel and TalkBack divider action remain unverified | [PR #73](https://github.com/noctilane/Latent/pull/73) |
+| 2026-12-23 | Antigravity | Pro crop & geometry controls (`5:4`/`7:5` aspect ratios, swap ratio orientation, vertical flip via `Framing.mirroredVertically()` with `-0.0f`-free turn equality, rectangle-only Reset crop, and composition grids Thirds/Golden/Diagonal/6×6/Off with `O` shortcut). Reviewed by Claude Fable 5.2 (three P3s and `-0.0f` nit fixed in `a0f9e67`, LGTM); CI green, merged on the owner's instruction (`4acfdef`). Phone readability of Diagonal/6×6 guides and narrow-screen button wrap remain unverified | [PR #74](https://github.com/noctilane/Latent/pull/74), merged `4acfdef` |
+| 2026-12-23 | Antigravity | Speed up photo loading and editor preview rendering: lazy parallel filter/LUT thumbnails on Filters tab entry, cached tone pixels across detail-only and clipping-toggle edits, single-pass bounded JPEG decode (`PhotoEnhancer.loadWithLongSide`), and viewer adjacent preload with edited-thumbnail fallback on error. Reviewed by Claude Fable 5.2 (LGTM, two P3s fixed in `f0f3ba2`); CI green, merged on the owner's instruction (`044c627`). Phone latency on large RAW/JPEG files remains unverified | [PR #70](https://github.com/noctilane/Latent/pull/70), merged `044c627` |
 | 2026-12-02 | Claude Code (cloud) | 0.2.0 item 9: the viewer shares at a long side typed in (100 to 20,000 px), exactly that side; a raw file asked for more than the screen's rendering holds is cut from a full-size development, upright. Reviewed by Codex (two P3s fixed); merged on the owner's word once CI passed. The dialog itself and the time of a large raw share are still to be tried on a phone | [PR #68](https://github.com/noctilane/Latent/pull/68) |
 | 2026-12-02 | Claude Code (cloud) | `ThumbnailRefreshReproductionTest` no longer fails now and then: its phone photo lay in a folder not chosen, which the library's refresh, started by the activity, drops; `DCIM/Camera/` is now chosen before the activity starts, as in `PhoneDeletionTest` | [PR #69](https://github.com/noctilane/Latent/pull/69) |
 | 2026-12-01 | Claude Code (cloud) | CI builds only what a pull request's files can change: documentation alone skips the Build job, tests alone the release APK; a push to `main`, a run on request and anything not shown to be documentation or a test build everything. Moved files count by both paths. Reviewed by Codex (P2 and P3 fixed); merged on the owner's word once CI passed | [PR #67](https://github.com/noctilane/Latent/pull/67) |

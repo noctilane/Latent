@@ -139,7 +139,9 @@ private enum class CropShape(@StringRes private val named: Int?, private val lon
     FREE(R.string.crop_free, 0, 0),
     ORIGINAL(R.string.crop_original, 0, 0),
     SQUARE(null, 1, 1),
+    FIVE_BY_FOUR(null, 5, 4),
     FOUR_BY_THREE(null, 4, 3),
+    SEVEN_BY_FIVE(null, 7, 5),
     THREE_BY_TWO(null, 3, 2),
     SIXTEEN_BY_NINE(null, 16, 9);
 
@@ -183,6 +185,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
 
     var tab by rememberSaveable { mutableStateOf(EditorTab.LIGHT) }
     var shape by rememberSaveable { mutableStateOf(CropShape.FREE) }
+    var cropGrid by rememberSaveable { mutableStateOf(CropGrid.THIRDS) }
     var selectedLocal by rememberSaveable { mutableIntStateOf(0) }
     var selectedSpot by rememberSaveable { mutableIntStateOf(-1) }
     var brushRadius by rememberSaveable { mutableFloatStateOf(DEFAULT_BRUSH_RADIUS) }
@@ -194,7 +197,11 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     var showingVersions by rememberSaveable { mutableStateOf(false) }
     val versions by viewModel.versions.collectAsStateWithLifecycle()
     val zoom = rememberZoomState(itemId)
-    LaunchedEffect(tab) { viewModel.show(tab.view) }
+    // Runs after LaunchedEffect(itemId) -> open() (which resets wantsFilterPreviews), so a restored Filters tab still renders tiles.
+    LaunchedEffect(tab) {
+        viewModel.show(tab.view)
+        if (tab == EditorTab.FILTERS) viewModel.prepareFilterPreviews()
+    }
 
     /** Changes the mask of the part that is selected, as dragging it on the picture does. */
     fun setMask(mask: Mask) {
@@ -220,6 +227,8 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 tab = tab,
                 shape = shape,
                 onShape = { shape = it },
+                cropGrid = cropGrid,
+                onCycleCropGrid = { cropGrid = cropGrid.next() },
                 selectedLocal = selectedLocal,
                 onSelectLocal = { viewModel.cancelColourPick(); selectedLocal = it },
                 selectedSpot = selectedSpot,
@@ -237,7 +246,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     Scaffold(
         contentWindowInsets = SafeInsets,
         // With a keyboard: Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, Ctrl+S saves, Escape closes;
-        // a letter for each tool, J for marking clipped tones, Y for split before/after, plus, minus and 0 to zoom, and the original shown while the backslash is held.
+        // a letter for each tool, J for marking clipped tones, O for cycling crop grids, Y for split before/after, plus, minus and 0 to zoom, and the original shown while the backslash is held.
         modifier = Modifier.keys(
             onRelease = { event -> (event.key == Key.Backslash).also { if (it) viewModel.setComparing(false) } },
         ) { event ->
@@ -253,6 +262,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 event.key == Key.Escape -> closeUnlessChanged().let { true }
                 plain && event.key == Key.Backslash -> viewModel.setComparing(true).let { true }
                 plain && event.key == Key.J -> viewModel.setClipping(!state.clipping).let { true }
+                plain && tab == EditorTab.FRAMING && event.key == Key.O -> { cropGrid = cropGrid.next(); true }
                 plain && tab.view == EditorView.PICTURE && event.key == Key.Y -> viewModel.setSplitCompare(!state.splitCompare).let { true }
                 plain && (event.key == Key.Zero || event.key == Key.NumPad0) -> zoom.reset().let { true }
                 plain && (event.key == Key.Equals || event.key == Key.Plus || event.key == Key.NumPadAdd) -> zoom.zoomBy(ZOOM_KEY_STEP).let { true }
@@ -348,6 +358,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                             keepShape = shape != CropShape.FREE,
                             onChange = viewModel::setFraming,
                             onDone = viewModel::commit,
+                            grid = cropGrid,
                         )
                         tab == EditorTab.LOCAL && state.previewView == EditorView.WHOLE -> MaskFrame(
                             picture = preview.asImageBitmap(),
@@ -693,6 +704,8 @@ private fun EditorPanel(
     tab: EditorTab,
     shape: CropShape,
     onShape: (CropShape) -> Unit,
+    cropGrid: CropGrid,
+    onCycleCropGrid: () -> Unit,
     selectedLocal: Int,
     onSelectLocal: (Int) -> Unit,
     selectedSpot: Int,
@@ -751,9 +764,11 @@ private fun EditorPanel(
                         pictureWidth = state.pictureWidth.toFloat(),
                         pictureHeight = state.pictureHeight.toFloat(),
                         shape = shape,
+                        cropGrid = cropGrid,
                         lensCorrection = edit.lensCorrection.takeIf { state.item?.kind == MediaKind.RAW && state.hasLensProfile },
                         enabled = enabled,
                         onShape = onShape,
+                        onCycleCropGrid = onCycleCropGrid,
                         onFraming = viewModel::setFraming,
                         onLensCorrection = viewModel::setLensCorrection,
                         onLevel = viewModel::levelBy,
@@ -932,10 +947,12 @@ private fun FramingControls(
     pictureWidth: Float,
     pictureHeight: Float,
     shape: CropShape,
+    cropGrid: CropGrid,
     /** Null for pictures whose lens cannot be corrected for. */
     lensCorrection: Boolean?,
     enabled: Boolean,
     onShape: (CropShape) -> Unit,
+    onCycleCropGrid: () -> Unit,
     onFraming: (Framing) -> Unit,
     onLensCorrection: (Boolean) -> Unit,
     /** Works out how far to turn the picture to level it, and hands that over. */
@@ -968,6 +985,13 @@ private fun FramingControls(
             },
             enabled = enabled,
         ) { Text(stringResource(R.string.flip_horizontal)) }
+        FilledTonalButton(
+            onClick = {
+                onFraming(framing.mirroredVertically())
+                onDone()
+            },
+            enabled = enabled,
+        ) { Text(stringResource(R.string.flip_vertical)) }
         if (lensCorrection != null) {
             FilterChip(
                 selected = lensCorrection,
@@ -1001,6 +1025,39 @@ private fun FramingControls(
             },
             enabled = enabled,
         ) { Text(stringResource(R.string.auto_level)) }
+        val uncropped = if (turnedWidth > 0f && turnedHeight > 0f) {
+            framing.largestOf(turnedWidth / turnedHeight, pictureWidth, pictureHeight)
+        } else {
+            framing.copy(left = 0f, top = 0f, right = 1f, bottom = 1f)
+        }
+        val cropped = abs(framing.left - uncropped.left) > 1e-4f ||
+            abs(framing.top - uncropped.top) > 1e-4f ||
+            abs(framing.right - uncropped.right) > 1e-4f ||
+            abs(framing.bottom - uncropped.bottom) > 1e-4f
+        FilledTonalButton(
+            onClick = {
+                if (kept > 0f) {
+                    if (shape == CropShape.ORIGINAL) onShape(CropShape.FREE)
+                    onFraming(framing.largestOf(1f / kept, pictureWidth, pictureHeight))
+                    onDone()
+                }
+            },
+            enabled = enabled && abs(kept - 1f) > 0.01f,
+        ) { Text(stringResource(R.string.swap_orientation)) }
+        FilterChip(
+            selected = cropGrid != CropGrid.NONE,
+            onClick = onCycleCropGrid,
+            enabled = enabled,
+            label = { Text(stringResource(R.string.crop_grid_label, stringResource(cropGrid.label))) },
+        )
+        TextButton(
+            onClick = {
+                onShape(CropShape.FREE)
+                onFraming(uncropped)
+                onDone()
+            },
+            enabled = enabled && cropped,
+        ) { Text(stringResource(R.string.reset_crop)) }
     }
     SettingSlider(
         label = stringResource(R.string.straighten),

@@ -1,8 +1,9 @@
 # Development guide
 
 How code is written for Latent, by every agent that writes it: Claude Code, Codex and Antigravity (Gemini 4
-Hydrogen). Set by the owner on 2026-11-18. Each agent also has a page of its own under [`agents/`](agents/), for
-what its own work tends to need; where the two differ, this page and [`AGENTS.md`](../AGENTS.md) win.
+Hydrogen). Set by the owner on 2026-11-18; who may write where was widened on 2026-12-23. Each agent also has a
+page of its own under [`agents/`](agents/), for what its own work tends to need; where the two differ, this page and
+[`AGENTS.md`](../AGENTS.md) win.
 
 What is not repeated here: worktrees, branches, commits, getting to `main` and who reviews what are in
 [`AGENTS.md`](../AGENTS.md); how bad a review finding is, in [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md); the board, in
@@ -15,8 +16,9 @@ What is not repeated here: worktrees, branches, commits, getting to `main` and w
 - **Say so before it grows.** When a change turns out larger than claimed (as a rule of thumb, more than about ten
   files or 500 lines outside tests, or a second area), stop and note it on the board's *In progress* row, with
   whether it can be split, before going on.
-- **Another agent's area** is changed only with its owner as reviewer, and a new implementation of something that
-  area already does (a parser, a validator, a path rule) is asked about first.
+- **An area another agent looks after** may be changed by any agent (since 2026-12-23): say so in the claim on the
+  board, and ask there before writing a new implementation of something that area already does (a parser, a
+  validator, a path rule).
 
 ## Reuse before new
 
