@@ -91,6 +91,8 @@ data class EditorUiState(
     val item: MediaItemEntity? = null,
     val edit: PhotoEdit = PhotoEdit(),
     val preview: Bitmap? = null,
+    /** The unedited picture in the same framing, kept while [splitCompare] is active. */
+    val beforePreview: Bitmap? = null,
     val colourPicker: ColourPickerState? = null,
     val showColourSwatches: Boolean = true,
     val histogram: Histogram? = null,
@@ -102,6 +104,8 @@ data class EditorUiState(
     val previewView: EditorView = EditorView.PICTURE,
     /** Showing the picture without its corrections for a moment, to compare. */
     val comparing: Boolean = false,
+    /** Showing a draggable before/after split curtain over the picture. */
+    val splitCompare: Boolean = false,
     /** Marking where the picture is blown out or crushed. */
     val clipping: Boolean = false,
     /** Whether anything was changed since the editor opened; closing now would lose it. */
@@ -188,6 +192,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     /** The centre of the part shown at full size, as fractions of the picture. */
     private val detailCentre = MutableStateFlow(0.5f to 0.5f)
 
+    private data class SplitBeforeRequest(val source: Source, val framing: Framing)
+
     /** Filter and LUT tile previews are only rendered once the person opens the Filters tab. */
     private val wantsFilterPreviews = MutableStateFlow(false)
 
@@ -210,6 +216,39 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (this@EditorViewModel.source.value === source) ui.update { it.copy(filterPreviews = filterPreviews, lutPreviews = lutPreviews) }
             }
+        }
+        // Renders the unedited reference once per framing while split-compare is active, avoiding work on slider drags.
+        viewModelScope.launch {
+            combine(source, ui.map { Triple(it.splitCompare, it.view, it.edit.framing) }.distinctUntilChanged()) { source, (split, view, framing) ->
+                if (source != null && split && view == EditorView.PICTURE) SplitBeforeRequest(source, framing) else null
+            }
+                .distinctUntilChanged()
+                .collectLatest { request ->
+                    if (request == null) {
+                        ui.update { if (it.beforePreview == null) it else it.copy(beforePreview = null) }
+                        return@collectLatest
+                    }
+                    val bitmap = try {
+                        withContext(Dispatchers.Default) {
+                            rendering.withLock {
+                                request.source.render(PhotoEdit(framing = request.framing), EditorView.PICTURE, 0.5f to 0.5f, draft = false, clipping = false).bitmap
+                            }
+                        }
+                    } catch (e: OutOfMemoryError) {
+                        null
+                    } catch (e: IOException) {
+                        null
+                    }
+                    if (this@EditorViewModel.source.value === request.source) {
+                        ui.update {
+                            if (bitmap == null) {
+                                it.copy(splitCompare = false, beforePreview = null, message = text(R.string.preview_failed))
+                            } else {
+                                it.copy(beforePreview = bitmap)
+                            }
+                        }
+                    }
+                }
         }
         // One rendering at a time, always of the latest settings: a moving slider asks for more than can be drawn.
         viewModelScope.launch {
@@ -664,6 +703,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         ui.update { it.copy(comparing = comparing) }
     }
 
+    fun setSplitCompare(enabled: Boolean) {
+        if (enabled) cancelColourPick()
+        ui.update { it.copy(splitCompare = enabled, beforePreview = if (enabled) it.beforePreview else null) }
+    }
+
     fun setClipping(clipping: Boolean) = ui.update { it.copy(clipping = clipping) }
 
     fun show(view: EditorView) {
@@ -772,8 +816,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val changed = edit != opened
         // A filter stays chosen only for as long as the edit is what the filter made it, and the filter exists.
         val current = filter?.takeIf { it in filters && edit == edit.withFilterLook(it.look.lookAt(filterAmount)) }
+        val split = splitCompare && edit.changesColors
         return copy(
             filter = current,
+            splitCompare = split,
+            beforePreview = if (split) beforePreview else null,
             lostOutlines = edit.locals.mapNotNullTo(HashSet()) { local -> local.mask.detection?.raster?.takeUnless(MaskStore::isKept) },
             changed = changed,
             canSave = changed || !stored,

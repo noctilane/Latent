@@ -192,6 +192,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     var erasing by rememberSaveable { mutableStateOf(false) }
     var spotRadius by rememberSaveable { mutableFloatStateOf(DEFAULT_SPOT_RADIUS) }
     var showHistogram by rememberSaveable { mutableStateOf(false) }
+    var splitFraction by rememberSaveable { mutableFloatStateOf(0.5f) }
     var gestureMode by rememberSaveable { mutableStateOf(false) }
     var showingVersions by rememberSaveable { mutableStateOf(false) }
     val versions by viewModel.versions.collectAsStateWithLifecycle()
@@ -245,7 +246,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     Scaffold(
         contentWindowInsets = SafeInsets,
         // With a keyboard: Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, Ctrl+S saves, Escape closes;
-        // a letter for each tool, J for marking clipped tones, O for cycling crop grids, plus, minus and 0 to zoom, and the original shown while the backslash is held.
+        // a letter for each tool, J for marking clipped tones, O for cycling crop grids, Y for split before/after, plus, minus and 0 to zoom, and the original shown while the backslash is held.
         modifier = Modifier.keys(
             onRelease = { event -> (event.key == Key.Backslash).also { if (it) viewModel.setComparing(false) } },
         ) { event ->
@@ -262,6 +263,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 plain && event.key == Key.Backslash -> viewModel.setComparing(true).let { true }
                 plain && event.key == Key.J -> viewModel.setClipping(!state.clipping).let { true }
                 plain && tab == EditorTab.FRAMING && event.key == Key.O -> { cropGrid = cropGrid.next(); true }
+                plain && tab.view == EditorView.PICTURE && event.key == Key.Y -> viewModel.setSplitCompare(!state.splitCompare).let { true }
                 plain && (event.key == Key.Zero || event.key == Key.NumPad0) -> zoom.reset().let { true }
                 plain && (event.key == Key.Equals || event.key == Key.Plus || event.key == Key.NumPadAdd) -> zoom.zoomBy(ZOOM_KEY_STEP).let { true }
                 plain && (event.key == Key.Minus || event.key == Key.NumPadSubtract) -> zoom.zoomBy(1f / ZOOM_KEY_STEP).let { true }
@@ -381,6 +383,13 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                         )
                         tab == EditorTab.DETAIL && state.previewView == EditorView.DETAIL ->
                             DetailView(preview.asImageBitmap(), onMove = viewModel::moveDetail)
+                        state.splitCompare && !state.comparing && state.beforePreview != null && tab.view == EditorView.PICTURE && state.previewView == EditorView.PICTURE ->
+                            SplitCompareView(
+                                before = state.beforePreview!!.asImageBitmap(),
+                                after = preview.asImageBitmap(),
+                                split = splitFraction,
+                                onSplit = { splitFraction = it },
+                            )
                         else -> GestureLayer(
                             active = gestures,
                             controls = tab.controls,
@@ -404,8 +413,15 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 if (showHistogram && !window.sidePanel && tab.view != EditorView.WHOLE) {
                     state.histogram?.let { HistogramView(it, Modifier.align(Alignment.TopStart)) }
                 }
-                if (state.edit.changesColors && tab.view == EditorView.PICTURE) {
-                    CompareButton(onCompare = viewModel::setComparing, modifier = Modifier.align(Alignment.BottomEnd))
+                if ((state.edit.changesColors || state.splitCompare) && tab.view == EditorView.PICTURE) {
+                    Row(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SplitCompareButton(active = state.splitCompare, onToggle = { viewModel.setSplitCompare(!state.splitCompare) })
+                        if (state.edit.changesColors) CompareButton(onCompare = viewModel::setComparing)
+                    }
                 }
                 if (state.comparing && state.colourPicker == null) Pill(stringResource(R.string.original), Modifier.align(Alignment.TopCenter))
                 if (state.colourPicker == null && (state.loading || state.saving || state.detecting != null)) CircularProgressIndicator()
@@ -512,6 +528,26 @@ private fun MoreMenu(
     }
 }
 
+/** Toggles the draggable before/after split curtain over the picture. */
+@Composable
+private fun SplitCompareButton(active: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.split_compare)
+    Surface(
+        color = if (active) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.6f),
+        contentColor = if (active) MaterialTheme.colorScheme.onPrimary else Color.White,
+        shape = CircleShape,
+        modifier = modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onToggle, role = Role.Button)
+            .semantics { contentDescription = label },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_split_compare), contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
 /** Shows the picture without its corrections for as long as it is held down. */
 @Composable
 private fun CompareButton(onCompare: (Boolean) -> Unit, modifier: Modifier = Modifier) {
@@ -521,7 +557,6 @@ private fun CompareButton(onCompare: (Boolean) -> Unit, modifier: Modifier = Mod
         contentColor = Color.White,
         shape = CircleShape,
         modifier = modifier
-            .padding(12.dp)
             .size(44.dp)
             .semantics { contentDescription = holdLabel }
             .pointerInput(Unit) {
@@ -758,7 +793,7 @@ private fun EditorPanel(
                         }
                         when (lightTools) {
                             LightTools.SLIDERS -> Sliders(tab.controls, edit.adjustments, enabled, viewModel)
-                            LightTools.CURVE -> CurveEditor(edit.curves, enabled, viewModel::setCurves, viewModel::commit)
+                            LightTools.CURVE -> CurveEditor(edit.curves, enabled, viewModel::setCurves, viewModel::commit, histogram = state.histogram)
                         }
                     }
                     EditorTab.COLOR -> {

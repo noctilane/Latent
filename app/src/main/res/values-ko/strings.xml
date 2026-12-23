@@ -265,6 +265,9 @@
     <string name="reset">초기화</string>
     <string name="copy_edit">보정 값 복사</string>
     <string name="hold_for_original">누르고 있으면 원본</string>
+    <string name="split_compare">전후 분할 비교</string>
+    <string name="split_compare_area">원본과 보정본 분할 비교 영역</string>
+    <string name="edited_label">보정본</string>
     <string name="full_size_view" formatted="false">100% 보기</string>
     <string name="full_size_hint" formatted="false">100% · 끌어서 이동</string>
     <string name="auto">자동</string>
@@ -298,6 +301,10 @@
     <string name="color_purple">보라</string>
     <string name="color_magenta">자홍</string>
     <string name="curve_reset">곡선 초기화</string>
+    <string name="curve_preset_linear">기본</string>
+    <string name="curve_preset_medium">중간 대비</string>
+    <string name="curve_preset_strong">강한 대비</string>
+    <string name="curve_preset_matte">매트</string>
     <string name="tone_curve">톤 곡선</string>
     <string name="mask_linear">선형 %1$d</string>
     <string name="mask_radial">원형 %1$d</string>

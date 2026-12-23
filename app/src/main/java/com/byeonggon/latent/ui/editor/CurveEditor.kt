@@ -17,7 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -26,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -36,6 +40,8 @@ import com.byeonggon.latent.enhance.CurvePoint
 import com.byeonggon.latent.enhance.ToneCurve
 import com.byeonggon.latent.enhance.ToneCurves
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sqrt
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.byeonggon.latent.R
@@ -76,6 +82,23 @@ internal object CurveEditing {
         if (curve.points.size <= 2) curve else ToneCurve(curve.points.filterIndexed { at, _ -> at != index })
 }
 
+/** Quick starting shapes for any tone curve channel. */
+internal enum class CurvePreset(@StringRes val label: Int, val curve: ToneCurve) {
+    LINEAR(R.string.curve_preset_linear, ToneCurve()),
+    MEDIUM_CONTRAST(
+        R.string.curve_preset_medium,
+        ToneCurve(listOf(CurvePoint(0f, 0f), CurvePoint(0.25f, 0.21f), CurvePoint(0.5f, 0.5f), CurvePoint(0.75f, 0.79f), CurvePoint(1f, 1f))),
+    ),
+    STRONG_CONTRAST(
+        R.string.curve_preset_strong,
+        ToneCurve(listOf(CurvePoint(0f, 0f), CurvePoint(0.25f, 0.17f), CurvePoint(0.5f, 0.5f), CurvePoint(0.75f, 0.83f), CurvePoint(1f, 1f))),
+    ),
+    MATTE(
+        R.string.curve_preset_matte,
+        ToneCurve(listOf(CurvePoint(0f, 0.08f), CurvePoint(0.25f, 0.24f), CurvePoint(0.5f, 0.5f), CurvePoint(0.75f, 0.77f), CurvePoint(1f, 0.96f))),
+    ),
+}
+
 /** Which of the [ToneCurves] is being edited. */
 private enum class CurveChannel(@StringRes val label: Int, val color: Color, val get: (ToneCurves) -> ToneCurve, val set: (ToneCurves, ToneCurve) -> ToneCurves) {
     ALL(R.string.curve_all, Color.White, { it.all }, { curves, curve -> curves.copy(all = curve) }),
@@ -86,10 +109,17 @@ private enum class CurveChannel(@StringRes val label: Int, val color: Color, val
 
 /**
  * The tone curves, one at a time. Dragging a point moves it, touching the curve elsewhere puts a
- * new point there, and dragging a point well out of the top or bottom takes it off again.
+ * new point there, and double-tapping an interior point or dragging a point well out of the top
+ * or bottom takes it off again.
  */
 @Composable
-internal fun CurveEditor(curves: ToneCurves, enabled: Boolean, onChange: (ToneCurves) -> Unit, onDone: () -> Unit) {
+internal fun CurveEditor(
+    curves: ToneCurves,
+    enabled: Boolean,
+    onChange: (ToneCurves) -> Unit,
+    onDone: () -> Unit,
+    histogram: Histogram? = null,
+) {
     var channel by rememberSaveable { mutableStateOf(CurveChannel.ALL) }
     val curve = channel.get(curves)
     Column {
@@ -111,23 +141,51 @@ internal fun CurveEditor(curves: ToneCurves, enabled: Boolean, onChange: (ToneCu
         }
         CurveCanvas(
             curve = curve,
-            color = channel.color,
+            channel = channel,
+            histogram = histogram,
             enabled = enabled,
             onChange = { onChange(channel.set(curves, it)) },
             onDone = onDone,
         )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CurvePreset.entries.forEach { preset ->
+                FilterChip(
+                    selected = curve == preset.curve,
+                    onClick = {
+                        onChange(channel.set(curves, preset.curve))
+                        onDone()
+                    },
+                    enabled = enabled,
+                    label = { Text(stringResource(preset.label)) },
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun CurveCanvas(curve: ToneCurve, color: Color, enabled: Boolean, onChange: (ToneCurve) -> Unit, onDone: () -> Unit) {
+private fun CurveCanvas(
+    curve: ToneCurve,
+    channel: CurveChannel,
+    histogram: Histogram?,
+    enabled: Boolean,
+    onChange: (ToneCurve) -> Unit,
+    onDone: () -> Unit,
+) {
     val curveLabel = stringResource(R.string.tone_curve)
     val current by rememberUpdatedState(curve)
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
     val grid = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
     val frame = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-    val line = if (color == Color.White) MaterialTheme.colorScheme.onSurface else color
+    val line = if (channel.color == Color.White) MaterialTheme.colorScheme.onSurface else channel.color
+    val histFill = line.copy(alpha = 0.2f)
+    var lastTapTime by remember { mutableLongStateOf(0L) }
+    var lastTapIndex by remember { mutableIntStateOf(-1) }
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -141,28 +199,51 @@ private fun CurveCanvas(curve: ToneCurve, color: Color, enabled: Boolean, onChan
                     fun across(position: Offset) = position.x / size.width
                     fun up(position: Offset) = 1f - position.y / size.height
                     val reach = REACH.toPx() / size.height
-                    var held = CurveEditing.nearest(current, across(down.position), up(down.position), reach)
+                    val existing = CurveEditing.nearest(current, across(down.position), up(down.position), reach)
+                    var held = existing
+                    var addedNew = false
                     if (held == null) {
                         val added = CurveEditing.added(current, across(down.position), up(down.position)) ?: return@awaitEachGesture
                         change(added.first)
                         held = added.second
+                        addedNew = true
                     }
                     down.consume()
                     var position = down.position
+                    var moved = false
+                    var upTime = down.uptimeMillis
+                    val slop = viewConfiguration.touchSlop
                     while (true) {
                         val event = awaitPointerEvent()
                         val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                        upTime = pointer.uptimeMillis
                         if (!pointer.pressed) break
-                        position += pointer.positionChange()
+                        val delta = pointer.positionChange()
+                        position += delta
                         pointer.consume()
-                        change(CurveEditing.moved(current, held, across(position), up(position)))
+                        if (!moved && (position - down.position).getDistance() > slop) moved = true
+                        if (moved || addedNew) change(CurveEditing.moved(current, held, across(position), up(position)))
                     }
-                    // Let go of well above or below the graph, the point is taken off.
-                    if (up(position) !in -TAKE_OFF..1f + TAKE_OFF) change(CurveEditing.removed(current, held))
+                    if (!moved && !addedNew && existing != null && existing in 1 until current.points.lastIndex) {
+                        if (lastTapIndex == existing && upTime - lastTapTime <= DOUBLE_TAP_MS) {
+                            change(CurveEditing.removed(current, existing))
+                            lastTapIndex = -1
+                            lastTapTime = 0L
+                        } else {
+                            lastTapIndex = existing
+                            lastTapTime = upTime
+                        }
+                    } else {
+                        lastTapIndex = -1
+                        lastTapTime = 0L
+                        // Let go of well above or below the graph, the point is taken off.
+                        if (up(position) !in -TAKE_OFF..1f + TAKE_OFF) change(CurveEditing.removed(current, held))
+                    }
                     done()
                 }
             },
     ) {
+        if (histogram != null) drawChannelHistogram(histogram, channel, histFill)
         for (part in 0..4) {
             val x = size.width * part / 4
             val y = size.height * part / 4
@@ -188,6 +269,29 @@ private fun CurveCanvas(curve: ToneCurve, color: Color, enabled: Boolean, onChan
     }
 }
 
+private fun DrawScope.drawChannelHistogram(histogram: Histogram, channel: CurveChannel, fill: Color) {
+    val bins = histogram.red.size
+    if (bins < 3) return
+    val counts = when (channel) {
+        CurveChannel.ALL -> IntArray(bins) { (histogram.red[it] + histogram.green[it] + histogram.blue[it]) / 3 }
+        CurveChannel.RED -> histogram.red
+        CurveChannel.GREEN -> histogram.green
+        CurveChannel.BLUE -> histogram.blue
+    }
+    var tallest = 1
+    for (bin in 1 until bins - 1) tallest = max(tallest, counts[bin])
+    val path = Path()
+    path.moveTo(0f, size.height)
+    for (bin in 0 until bins) {
+        val share = sqrt((counts[bin].toFloat() / tallest).coerceAtMost(1f))
+        path.lineTo(size.width * (bin + 0.5f) / bins, size.height * (1f - share * 0.9f))
+    }
+    path.lineTo(size.width, size.height)
+    path.close()
+    drawPath(path, fill)
+}
+
 private val REACH = 28.dp
 private const val TAKE_OFF = 0.25f
 private const val CURVE_STEPS = 96
+private const val DOUBLE_TAP_MS = 350L
