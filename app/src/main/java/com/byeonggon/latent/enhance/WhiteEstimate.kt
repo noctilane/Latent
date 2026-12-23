@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sqrt
 
@@ -99,9 +100,63 @@ internal object WhiteEstimate {
         return agreed(estimates.map(::temperatureFor), MOST_TEMPERATURE) to agreed(estimates.map(::tintFor), MOST_TINT)
     }
 
+    /**
+     * Temperature and tint that make a neutral gray or white patch around ([x], [y]) in [image] achromatic,
+     * averaged over a `(2 * radius + 1)` square. Returns null if the patch is clipped or too dark to judge.
+     */
+    fun neutralFromPatch(image: LinearImage, x: Float, y: Float, radius: Int = PATCH_RADIUS): Pair<Float, Float>? {
+        if (image.width <= 0 || image.height <= 0 || !x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return null
+        val cx = (x * image.width).toInt().coerceIn(0, image.width - 1)
+        val cy = (y * image.height).toInt().coerceIn(0, image.height - 1)
+        val fromX = (cx - radius).coerceAtLeast(0)
+        val toX = (cx + radius).coerceAtMost(image.width - 1)
+        val fromY = (cy - radius).coerceAtLeast(0)
+        val toY = (cy + radius).coerceAtMost(image.height - 1)
+        var sumR = 0.0
+        var sumG = 0.0
+        var sumB = 0.0
+        var count = 0
+        val scale = 1.0 / LinearImage.MAX_LEVEL
+        for (py in fromY..toY) {
+            val row = py * image.width
+            for (px in fromX..toX) {
+                val i = row + px
+                sumR += image.red[i] * scale
+                sumG += image.green[i] * scale
+                sumB += image.blue[i] * scale
+                count++
+            }
+        }
+        if (count == 0) return null
+        val light = doubleArrayOf(sumR / count, sumG / count, sumB / count)
+        if (minOf(light[0], light[1], light[2]) <= DARK || maxOf(light[0], light[1], light[2]) >= CLIPPED) return null
+        val temperature = step(temperatureFor(light).coerceIn(-1f, 1f))
+        val tint = step(tintFor(light).coerceIn(-1f, 1f))
+        return temperature to tint
+    }
+
+    /**
+     * An automatic white balance estimate taking the median of gray-world, gray-edge and white-patch so that
+     * a single misleading cue cannot skew the picture, capped to natural adjustment bounds.
+     */
+    fun auto(image: LinearImage): Pair<Float, Float> {
+        val estimates = of(image)?.all?.filter { light -> light.all { it > 0.0 } }?.takeIf { it.isNotEmpty() } ?: return 0f to 0f
+        val temps = estimates.map(::temperatureFor).sorted()
+        val tints = estimates.map(::tintFor).sorted()
+        val temp = temps[temps.size / 2].coerceIn(-AUTO_MAX_TEMPERATURE, AUTO_MAX_TEMPERATURE)
+        val tint = tints[tints.size / 2].coerceIn(-AUTO_MAX_TINT, AUTO_MAX_TINT)
+        return step(temp) to step(tint)
+    }
+
+    private fun step(value: Float): Float = (value * 100f).roundToInt() / 100f
+
     private fun agreed(asked: List<Float>, most: Float): Float {
         val way = sign(asked.first())
         if (way == 0f || asked.any { sign(it) != way }) return 0f
         return way * min(asked.minOf { abs(it) } * NUDGE_SHARE, most)
     }
+
+    private const val PATCH_RADIUS = 2
+    private const val AUTO_MAX_TEMPERATURE = 0.6f
+    private const val AUTO_MAX_TINT = 0.35f
 }

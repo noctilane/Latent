@@ -769,4 +769,20 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="colour_pick_down">Move sample down</string>
     <string name="colour_pick_preparing">Preparing colour selection…</string>
     <string name="colour_pick_keys">Arrow keys move the sample. Press Enter or the D-pad centre to reach Apply or Cancel.</string>
+    <string name="wb_pick_from_photo">Pick neutral</string>
+    <string name="wb_auto">Auto WB</string>
+    <string name="wb_reset">Reset WB</string>
+    <string name="wb_daylight">Daylight</string>
+    <string name="wb_cloudy">Cloudy</string>
+    <string name="wb_shade">Shade</string>
+    <string name="wb_tungsten">Tungsten</string>
+    <string name="wb_fluorescent">Fluorescent</string>
+    <string name="wb_pick_hint">Tap a neutral white or grey area in the photo to balance its colour.</string>
+    <string name="wb_pick_value">Temp %1$s · Tint %2$s</string>
+    <string name="wb_pick_invalid">Too bright or too dark to balance. Choose a neutral midtone area.</string>
+    <string name="wb_pick_kept">Apply keeps Temp %1$s · Tint %2$s.</string>
+    <string name="wb_pick_apply">Apply white balance</string>
+    <string name="wb_pick_cancel">Cancel white balance</string>
+    <string name="wb_pick_area">Photo white balance picker</string>
+    <string name="wb_pick_preparing">Preparing white balance picker…</string>
 </resources>

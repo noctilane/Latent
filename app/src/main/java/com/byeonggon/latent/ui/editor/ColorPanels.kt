@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -32,10 +34,56 @@ import com.byeonggon.latent.enhance.ColorGrading
 import com.byeonggon.latent.enhance.ColorMixer
 import com.byeonggon.latent.enhance.MixerBand
 import com.byeonggon.latent.enhance.Tint
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.byeonggon.latent.R
+
+/** Lighting white balance presets expressed in the temperature and tint slider scale (-1..1). */
+internal enum class WhiteBalancePreset(
+    @StringRes val label: Int,
+    val temperature: Float,
+    val tint: Float,
+) {
+    RESET(R.string.wb_reset, 0f, 0f),
+    DAYLIGHT(R.string.wb_daylight, 0.05f, 0f),
+    CLOUDY(R.string.wb_cloudy, 0.20f, 0.04f),
+    SHADE(R.string.wb_shade, 0.35f, 0.06f),
+    TUNGSTEN(R.string.wb_tungsten, -0.40f, 0f),
+    FLUORESCENT(R.string.wb_fluorescent, -0.15f, 0.22f);
+
+    fun matches(temperature: Float, tint: Float): Boolean =
+        abs(temperature - this.temperature) < 0.005f && abs(tint - this.tint) < 0.005f
+}
+
+/** Auto WB and lighting preset chips for quick white balance changes. */
+@Composable
+internal fun WhiteBalanceRow(
+    temperature: Float,
+    tint: Float,
+    enabled: Boolean,
+    onAuto: () -> Unit,
+    onPreset: (WhiteBalancePreset) -> Unit,
+) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilledTonalButton(onClick = onAuto, enabled = enabled) {
+            Text(stringResource(R.string.wb_auto))
+        }
+        WhiteBalancePreset.entries.forEach { preset ->
+            FilterChip(
+                selected = preset.matches(temperature, tint),
+                onClick = { onPreset(preset) },
+                enabled = enabled,
+                label = { Text(stringResource(preset.label)) },
+            )
+        }
+    }
+}
 
 internal val MixerBand.label: String
     @Composable get() = stringResource(

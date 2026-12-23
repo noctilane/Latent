@@ -152,6 +152,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
+| Antigravity | White balance eyedropper (linear patch neutralization via `WhiteEstimate`) and WB presets (`As shot`, `Auto WB`, `Daylight`, `Cloudy`, `Shade`, `Tungsten`, `Fluorescent`) | `agy/wb-eyedropper-and-presets` | `enhance/WhiteEstimate.kt`, `ui/editor/ColourPicker.kt`, `ui/editor/ColorPanels.kt`, `ui/editor/EditorViewModel.kt`, `ui/editor/EditorScreen.kt`, `res/values*/strings.xml`, `ui/editor/WhiteBalanceTest.kt`, `docs/HANDOFF.md` | 2026-12-23 |
 
 ## For Codex
 
