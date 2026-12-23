@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.byeonggon.latent.enhance.Adjustments
 import com.byeonggon.latent.enhance.DetectedKind
 import com.byeonggon.latent.enhance.LocalEdit
 import com.byeonggon.latent.enhance.Mask
@@ -54,8 +55,11 @@ private val LOCAL_CONTROLS = listOf(
     Control.CONTRAST,
     Control.HIGHLIGHTS,
     Control.SHADOWS,
+    Control.WHITES,
+    Control.BLACKS,
     Control.TEMPERATURE,
     Control.TINT,
+    Control.VIBRANCE,
     Control.SATURATION,
     Control.CLARITY,
     Control.DEHAZE,
@@ -131,6 +135,8 @@ internal fun LocalPanel(
     showColourSwatches: Boolean = true,
     onShowColourSwatches: (Boolean) -> Unit = {},
     onPickColour: () -> Unit = {},
+    showOverlay: Boolean = true,
+    onShowOverlay: (Boolean) -> Unit = {},
 ) {
     fun replaced(local: LocalEdit) = locals.toMutableList().apply { this[selected] = local }
     val current = locals.getOrNull(selected)
@@ -179,11 +185,17 @@ internal fun LocalPanel(
         )
         return
     }
-    Row(
+    FlowRow(
         modifier = Modifier.padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        FilterChip(
+            selected = showOverlay,
+            onClick = { onShowOverlay(!showOverlay) },
+            enabled = enabled,
+            label = { Text(stringResource(R.string.mask_overlay)) },
+        )
         // The whole picture has no other side to swap to.
         if (current.mask.shape != MaskShape.EVERYWHERE) {
             FilterChip(
@@ -196,6 +208,21 @@ internal fun LocalPanel(
                 label = { Text(stringResource(R.string.invert)) },
             )
         }
+        TextButton(
+            onClick = {
+                onChange(locals + current.copy())
+                onDone()
+                onSelect(locals.size)
+            },
+            enabled = enabled && locals.size < MOST_MASKS,
+        ) { Text(stringResource(R.string.duplicate_mask)) }
+        TextButton(
+            onClick = {
+                onChange(replaced(current.copy(adjustments = Adjustments())))
+                onDone()
+            },
+            enabled = enabled && current.adjustments != Adjustments(),
+        ) { Text(stringResource(R.string.reset_mask)) }
         TextButton(
             onClick = {
                 onChange(locals.filterIndexed { index, _ -> index != selected })

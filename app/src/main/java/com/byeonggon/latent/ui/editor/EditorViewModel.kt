@@ -87,10 +87,15 @@ enum class EditorView {
 /** How many pixels of a picture have each brightness, for red, green and blue, from black (first) to white. */
 class Histogram(val red: IntArray, val green: IntArray, val blue: IntArray)
 
+/** A rendered mask coverage veil together with the mask index and shape it was drawn for. */
+data class MaskOverlay(val index: Int, val mask: Mask, val bitmap: Bitmap)
+
 data class EditorUiState(
     val item: MediaItemEntity? = null,
     val edit: PhotoEdit = PhotoEdit(),
     val preview: Bitmap? = null,
+    /** A red veil over the whole picture showing where the selected mask applies, including tone and colour ranges. */
+    val maskOverlay: MaskOverlay? = null,
     /** The unedited picture in the same framing, kept while [splitCompare] is active. */
     val beforePreview: Bitmap? = null,
     val colourPicker: ColourPickerState? = null,
@@ -192,6 +197,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     /** The centre of the part shown at full size, as fractions of the picture. */
     private val detailCentre = MutableStateFlow(0.5f to 0.5f)
 
+    /** The mask index whose coverage veil is being shown, or null when off or on another tab. */
+    private val maskOverlayTarget = MutableStateFlow<Int?>(null)
+
+    private data class OverlayRequest(val source: Source, val index: Int, val edit: PhotoEdit)
     private data class SplitBeforeRequest(val source: Source, val framing: Framing)
 
     /** Filter and LUT tile previews are only rendered once the person opens the Filters tab. */
@@ -216,6 +225,30 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (this@EditorViewModel.source.value === source) ui.update { it.copy(filterPreviews = filterPreviews, lutPreviews = lutPreviews) }
             }
+        }
+        // Draws the exact coverage veil (shape + tone range + colour range) for the active mask when enabled.
+        viewModelScope.launch {
+            combine(source, maskOverlayTarget, ui.map { it.edit }) { source, target, edit ->
+                if (source == null || target == null || target !in edit.locals.indices) {
+                    null
+                } else {
+                    OverlayRequest(source, target, overlayEdit(edit, target))
+                }
+            }
+                .distinctUntilChanged()
+                .collectLatest { request ->
+                    if (request == null) {
+                        ui.update { if (it.maskOverlay == null) it else it.copy(maskOverlay = null) }
+                        return@collectLatest
+                    }
+                    val overlay = withContext(Dispatchers.Default) {
+                        rendering.withLock { request.source.maskOverlay(request.edit, request.index) }
+                    }
+                    if (this@EditorViewModel.source.value === request.source) {
+                        val mask = request.edit.locals[request.index].mask
+                        ui.update { it.copy(maskOverlay = MaskOverlay(request.index, mask, overlay)) }
+                    }
+                }
         }
         // Renders the unedited reference once per framing while split-compare is active, avoiding work on slider drags.
         viewModelScope.launch {
@@ -285,11 +318,25 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Sets which local mask should display a coverage overlay, or null to hide it. */
+    fun setMaskOverlayTarget(localIndex: Int?) {
+        maskOverlayTarget.value = localIndex
+    }
+
+    private fun overlayEdit(edit: PhotoEdit, index: Int): PhotoEdit = PhotoEdit(
+        adjustments = edit.adjustments,
+        curves = edit.curves,
+        autoEnhance = edit.autoEnhance,
+        monochrome = edit.monochrome,
+        spots = edit.spots,
+        locals = edit.locals.take(index) + edit.locals[index].copy(adjustments = Adjustments()),
+        renderVersion = edit.renderVersion,
+    )
+
     /** Starts rendering the small preview tiles for filters and LUTs once the Filters tab is opened. */
     fun prepareFilterPreviews() {
         wantsFilterPreviews.value = true
     }
-
     /** Starts editing a photo. Asking again for the photo being edited changes nothing, so a rotated screen keeps the edit. */
     fun open(id: Long) {
         if (session == id) return
@@ -335,6 +382,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         wantsFilterPreviews.value = false
         found.clear()
         detailCentre.value = 0.5f to 0.5f
+        maskOverlayTarget.value = null
         ui.update { EditorUiState(canPaste = edits.copied.value != null, filters = it.filters, luts = it.luts, canDetect = it.canDetect, showColourSwatches = it.showColourSwatches) }
     }
 
@@ -969,6 +1017,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         fun colourInput(edit: PhotoEdit, index: Int): ColourPickPlane {
             prepareWhole(edit)
             return ToneRenderer(edit.copy(framing = Framing()), wholeOverview).colourInput(healed, index)
+        }
+
+        fun maskOverlay(edit: PhotoEdit, index: Int): Bitmap {
+            prepareWhole(edit)
+            val pixels = ToneRenderer(edit.copy(framing = Framing()), wholeOverview).maskOverlay(wholeOverview, index)
+            return Bitmap.createBitmap(pixels, wholeOverview.width, wholeOverview.height, Bitmap.Config.ARGB_8888)
         }
 
         private fun tonePixels(
