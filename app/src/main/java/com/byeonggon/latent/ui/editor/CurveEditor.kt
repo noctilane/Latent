@@ -211,10 +211,12 @@ private fun CurveCanvas(
                     down.consume()
                     var position = down.position
                     var moved = false
+                    var upTime = down.uptimeMillis
                     val slop = viewConfiguration.touchSlop
                     while (true) {
                         val event = awaitPointerEvent()
                         val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                        upTime = pointer.uptimeMillis
                         if (!pointer.pressed) break
                         val delta = pointer.positionChange()
                         position += delta
@@ -222,15 +224,14 @@ private fun CurveCanvas(
                         if (!moved && (position - down.position).getDistance() > slop) moved = true
                         if (moved || addedNew) change(CurveEditing.moved(current, held, across(position), up(position)))
                     }
-                    val now = System.currentTimeMillis()
                     if (!moved && !addedNew && existing != null && existing in 1 until current.points.lastIndex) {
-                        if (lastTapIndex == existing && now - lastTapTime <= DOUBLE_TAP_MS) {
+                        if (lastTapIndex == existing && upTime - lastTapTime <= DOUBLE_TAP_MS) {
                             change(CurveEditing.removed(current, existing))
                             lastTapIndex = -1
                             lastTapTime = 0L
                         } else {
                             lastTapIndex = existing
-                            lastTapTime = now
+                            lastTapTime = upTime
                         }
                     } else {
                         lastTapIndex = -1

@@ -402,14 +402,14 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 if (showHistogram && !window.sidePanel && tab.view != EditorView.WHOLE) {
                     state.histogram?.let { HistogramView(it, Modifier.align(Alignment.TopStart)) }
                 }
-                if (state.edit.changesColors && tab.view == EditorView.PICTURE) {
+                if ((state.edit.changesColors || state.splitCompare) && tab.view == EditorView.PICTURE) {
                     Row(
                         modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SplitCompareButton(active = state.splitCompare, onToggle = { viewModel.setSplitCompare(!state.splitCompare) })
-                        CompareButton(onCompare = viewModel::setComparing)
+                        if (state.edit.changesColors) CompareButton(onCompare = viewModel::setComparing)
                     }
                 }
                 if (state.comparing && state.colourPicker == null) Pill(stringResource(R.string.original), Modifier.align(Alignment.TopCenter))

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import com.byeonggon.latent.appContainer
 import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
+import com.byeonggon.latent.enhance.CurvePoint
 import com.byeonggon.latent.enhance.ToneCurve
 import com.byeonggon.latent.enhance.ToneCurves
 import com.byeonggon.latent.forgetTheApplicationOfEarlierTests
@@ -113,6 +114,13 @@ class SplitAndCurveTest {
         vm.setSplitCompare(false)
         waitUntil { vm.state.value.beforePreview == null }
         assertNull(vm.state.value.beforePreview)
+
+        // Turning split compare on and undoing back to unedited clears splitCompare automatically.
+        vm.setSplitCompare(true)
+        waitUntil { vm.state.value.beforePreview != null }
+        vm.undo()
+        assertTrue(!vm.state.value.splitCompare)
+        assertNull(vm.state.value.beforePreview)
         vm.close()
     }
 
@@ -150,6 +158,67 @@ class SplitAndCurveTest {
 
         compose.onNodeWithText("Linear").performScrollTo().performClick()
         assertEquals(ToneCurve(), curves.red)
+    }
+
+    @Test
+    fun curveCanvasSingleTapKeepsPointAndDoubleTapRemovesInteriorPoint() {
+        val initial = ToneCurve(listOf(CurvePoint(0f, 0f), CurvePoint(0.5f, 0.7f), CurvePoint(1f, 1f)))
+        var curves by mutableStateOf(ToneCurves(all = initial))
+
+        compose.setContent {
+            CurveEditor(
+                curves = curves,
+                enabled = true,
+                onChange = { curves = it },
+                onDone = {},
+            )
+        }
+
+        val canvas = compose.onNodeWithContentDescription("Tone curve")
+        // Single tap on the existing interior point leaves the curve unchanged.
+        canvas.performTouchInput {
+            click(Offset(width * 0.5f, height * 0.3f))
+        }
+        assertEquals(initial, curves.all)
+
+        // A quick second tap within 350 ms removes the interior point.
+        canvas.performTouchInput {
+            advanceEventTime(100L)
+            click(Offset(width * 0.5f, height * 0.3f))
+        }
+        assertEquals(ToneCurve(), curves.all)
+    }
+
+    @Test
+    fun curveCanvasDoubleTapPreservesEndpointsAndSlowTapsKeepInteriorPoint() {
+        val initial = ToneCurve(listOf(CurvePoint(0f, 0f), CurvePoint(0.5f, 0.7f), CurvePoint(1f, 1f)))
+        var curves by mutableStateOf(ToneCurves(all = initial))
+
+        compose.setContent {
+            CurveEditor(
+                curves = curves,
+                enabled = true,
+                onChange = { curves = it },
+                onDone = {},
+            )
+        }
+
+        val canvas = compose.onNodeWithContentDescription("Tone curve")
+        // Double tap on the (0, 0) endpoint keeps it intact.
+        canvas.performTouchInput {
+            click(Offset(0f, height.toFloat()))
+            advanceEventTime(80L)
+            click(Offset(0f, height.toFloat()))
+        }
+        assertEquals(initial, curves.all)
+
+        // Two taps more than 350 ms apart on an interior point leave it intact.
+        canvas.performTouchInput {
+            click(Offset(width * 0.5f, height * 0.3f))
+            advanceEventTime(500L)
+            click(Offset(width * 0.5f, height * 0.3f))
+        }
+        assertEquals(initial, curves.all)
     }
 
     @Test

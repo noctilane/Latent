@@ -233,7 +233,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         null
                     }
                     if (this@EditorViewModel.source.value === request.source) {
-                        ui.update { it.copy(beforePreview = bitmap) }
+                        ui.update {
+                            if (bitmap == null) {
+                                it.copy(splitCompare = false, beforePreview = null, message = text(R.string.preview_failed))
+                            } else {
+                                it.copy(beforePreview = bitmap)
+                            }
+                        }
                     }
                 }
         }
@@ -797,8 +803,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val changed = edit != opened
         // A filter stays chosen only for as long as the edit is what the filter made it, and the filter exists.
         val current = filter?.takeIf { it in filters && edit == edit.withFilterLook(it.look.lookAt(filterAmount)) }
+        val split = splitCompare && edit.changesColors
         return copy(
             filter = current,
+            splitCompare = split,
+            beforePreview = if (split) beforePreview else null,
             lostOutlines = edit.locals.mapNotNullTo(HashSet()) { local -> local.mask.detection?.raster?.takeUnless(MaskStore::isKept) },
             changed = changed,
             canSave = changed || !stored,
