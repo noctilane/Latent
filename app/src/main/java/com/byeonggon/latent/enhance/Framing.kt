@@ -89,7 +89,7 @@ data class Framing(
         bottom = right,
         // What was up and down is now right and left.
         vertical = horizontal,
-        horizontal = -vertical,
+        horizontal = -vertical + 0f,
     )
 
     /** The picture as it is seen, mirrored left to right, keeping the same part of it. */

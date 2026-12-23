@@ -2,18 +2,36 @@ package com.byeonggon.latent.ui.editor
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.byeonggon.latent.appContainer
+import com.byeonggon.latent.data.db.MediaItemEntity
+import com.byeonggon.latent.data.db.MediaKind
 import com.byeonggon.latent.enhance.Framing
 import com.byeonggon.latent.enhance.LinearImage
 import com.byeonggon.latent.enhance.framedAs
+import com.byeonggon.latent.forgetTheApplicationOfEarlierTests
+import com.byeonggon.latent.grantLibraryAccess
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowLooper
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -21,6 +39,13 @@ import org.robolectric.annotation.GraphicsMode
 class CropGeometryTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Before
+    fun resetApp() {
+        forgetTheApplicationOfEarlierTests()
+        ShadowEnvironment.addExternalDir("shared")
+        grantLibraryAccess()
+    }
 
     @Test
     fun mirroredVerticallyFlipsRenderedPixelsTopToBottom() {
@@ -62,7 +87,7 @@ class CropGeometryTest {
                     kotlin.math.abs(normal.blue[src].toInt() - flipped.blue[dst].toInt()) <= 2,
                 )
             }
-            // Involution: flipping vertically twice restores the original framing.
+            // Involution: flipping vertically twice restores the original framing without -0.0f drift.
             val twice = framing.mirroredVertically().mirroredVertically()
             assertEquals(framing.quarterTurns, twice.quarterTurns)
             assertEquals(framing.flipped, twice.flipped)
@@ -74,22 +99,90 @@ class CropGeometryTest {
             assertEquals(framing.vertical, twice.vertical, 1e-5f)
             assertEquals(framing.horizontal, twice.horizontal, 1e-5f)
         }
+
+        // Exact data-class equality on default Framing (no -0.0f in vertical/horizontal).
+        val once = Framing().mirroredVertically()
+        assertEquals(java.lang.Float.floatToRawIntBits(0f), java.lang.Float.floatToRawIntBits(once.vertical))
+        assertEquals(java.lang.Float.floatToRawIntBits(0f), java.lang.Float.floatToRawIntBits(once.horizontal))
+        assertEquals(Framing(), once.mirroredVertically())
     }
 
     @Test
-    fun swapRatioInvertsKeptAspectRatioCleanly() {
-        val width = 120f
-        val height = 80f
-        // Start with 5:4 landscape crop on a 3:2 landscape photo.
-        val landscape = Framing().largestOf(5f / 4f, width, height)
-        val keptLandscape = landscape.width * width / (landscape.height * height)
-        assertEquals(5f / 4f, keptLandscape, 0.01f)
+    fun cropButtonsFlipSwapGridAndResetCropOnly() {
+        val app = RuntimeEnvironment.getApplication()
+        val container = app.appContainer
+        val folder = File(container.storage.root, "2026/2026-12-23").apply { mkdirs() }
+        val photo = File(folder, "CROP.JPG")
+        val bitmap = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
+        photo.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        val id = runBlocking {
+            container.database.mediaDao().insert(
+                MediaItemEntity(
+                    path = photo.absolutePath,
+                    fileName = photo.name,
+                    kind = MediaKind.PHOTO,
+                    sizeBytes = photo.length(),
+                    capturedAt = 50_000L,
+                    importedAt = 50_000L,
+                ),
+            )
+        }
 
-        // Swapping ratio produces 4:5 portrait crop.
-        val portrait = landscape.largestOf(1f / keptLandscape, width, height)
-        val keptPortrait = portrait.width * width / (portrait.height * height)
-        assertEquals(4f / 5f, keptPortrait, 0.01f)
-        assertTrue(portrait.fits(width, height))
+        val vm = EditorViewModel(app)
+        compose.setContent {
+            EditorScreen(itemId = id, onClose = {}, viewModel = vm)
+        }
+        waitUntil { vm.state.value.preview != null && !vm.state.value.loading }
+
+        // Open the Crop tab.
+        compose.onNodeWithText("Crop").performScrollTo().performClick()
+        waitUntil { vm.state.value.previewView == EditorView.WHOLE }
+
+        // Flip vertically twice restores exact default Framing (no -0.0f) and leaves Reset crop disabled.
+        compose.onNodeWithText("Flip vertically").performScrollTo().performClick()
+        compose.onNodeWithText("Flip vertically").performScrollTo().performClick()
+        assertEquals(Framing(), vm.state.value.edit.framing)
+        compose.onNodeWithText("Reset crop").performScrollTo().assertIsNotEnabled()
+
+        // Selecting Original and pressing Swap ratio produces 2:3 inside the picture and switches Original chip to Free.
+        compose.onNodeWithText("Original").performScrollTo().performClick()
+        compose.onNodeWithText("Original").assertIsSelected()
+        compose.onNodeWithText("Swap ratio").performScrollTo().performClick()
+        val swapped = vm.state.value.edit.framing
+        val keptAfterSwap = swapped.width * 120f / (swapped.height * 80f)
+        assertEquals(2f / 3f, keptAfterSwap, 0.01f)
+        assertTrue(swapped.fits(120f, 80f))
+        compose.onNodeWithText("Original").performScrollTo().assertIsNotSelected()
+        compose.onNodeWithText("Free").performScrollTo().assertIsSelected()
+
+        // Pressing the Grid chip cycles through every composition grid label cleanly.
+        compose.onNodeWithText("Grid: Thirds").performScrollTo().performClick()
+        compose.onNodeWithText("Grid: Golden").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Grid: Diagonal").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Grid: 6×6").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Grid: Off").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Grid: Thirds").performScrollTo().assertIsDisplayed()
+
+        // Rotate 90°, crop to 1:1, then press Reset crop: rectangle returns to full frame while keeping the 90° turn in one undo step.
+        compose.onNodeWithText("Rotate 90°").performScrollTo().performClick()
+        compose.onNodeWithText("1:1").performScrollTo().performClick()
+        val rotatedSquare = vm.state.value.edit.framing
+        assertEquals(1, rotatedSquare.quarterTurns)
+        assertTrue(rotatedSquare.top > 0.05f || rotatedSquare.left > 0.05f)
+
+        compose.onNodeWithText("Reset crop").performScrollTo().performClick()
+        val reset = vm.state.value.edit.framing
+        assertEquals(1, reset.quarterTurns)
+        assertEquals(0f, reset.left, 1e-4f)
+        assertEquals(0f, reset.top, 1e-4f)
+        assertEquals(1f, reset.right, 1e-4f)
+        assertEquals(1f, reset.bottom, 1e-4f)
+        compose.onNodeWithText("Reset crop").performScrollTo().assertIsNotEnabled()
+
+        // Reset crop is a single undo step back to the 1:1 crop.
+        vm.undo()
+        assertEquals(rotatedSquare, vm.state.value.edit.framing)
+        vm.close()
     }
 
     @Test
@@ -115,5 +208,12 @@ class CropGeometryTest {
             )
         }
         compose.waitForIdle()
+    }
+
+    private fun waitUntil(timeoutMs: Long = 10_000L, predicate: () -> Boolean) {
+        compose.waitUntil(timeoutMs) {
+            ShadowLooper.idleMainLooper()
+            predicate()
+        }
     }
 }

@@ -986,9 +986,19 @@ private fun FramingControls(
             },
             enabled = enabled,
         ) { Text(stringResource(R.string.auto_level)) }
+        val uncropped = if (turnedWidth > 0f && turnedHeight > 0f) {
+            framing.largestOf(turnedWidth / turnedHeight, pictureWidth, pictureHeight)
+        } else {
+            framing.copy(left = 0f, top = 0f, right = 1f, bottom = 1f)
+        }
+        val cropped = abs(framing.left - uncropped.left) > 1e-4f ||
+            abs(framing.top - uncropped.top) > 1e-4f ||
+            abs(framing.right - uncropped.right) > 1e-4f ||
+            abs(framing.bottom - uncropped.bottom) > 1e-4f
         FilledTonalButton(
             onClick = {
                 if (kept > 0f) {
+                    if (shape == CropShape.ORIGINAL) onShape(CropShape.FREE)
                     onFraming(framing.largestOf(1f / kept, pictureWidth, pictureHeight))
                     onDone()
                 }
@@ -1004,10 +1014,10 @@ private fun FramingControls(
         TextButton(
             onClick = {
                 onShape(CropShape.FREE)
-                onFraming(Framing())
+                onFraming(uncropped)
                 onDone()
             },
-            enabled = enabled && framing != Framing(),
+            enabled = enabled && cropped,
         ) { Text(stringResource(R.string.reset_crop)) }
     }
     SettingSlider(
