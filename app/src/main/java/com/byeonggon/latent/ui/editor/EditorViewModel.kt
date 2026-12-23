@@ -29,6 +29,7 @@ import com.byeonggon.latent.enhance.Spot
 import com.byeonggon.latent.enhance.ToneCurves
 import com.byeonggon.latent.enhance.ToneRenderer
 import com.byeonggon.latent.enhance.UltraHdr
+import com.byeonggon.latent.enhance.WhiteEstimate
 import com.byeonggon.latent.enhance.bitmapOf
 import com.byeonggon.latent.enhance.framedAs
 import com.byeonggon.latent.raw.RawRenderer
@@ -173,8 +174,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var pickerJob: Job? = null
     private var picker: ColourPickSession? = null
 
-    private class ColourPickSession(val itemId: Long, val source: Source, val edit: PhotoEdit, val localIndex: Int) {
+    private class ColourPickSession(
+        val itemId: Long,
+        val source: Source,
+        val edit: PhotoEdit,
+        val mode: PickerMode,
+        val localIndex: Int = -1,
+    ) {
         var plane: ColourPickPlane? = null
+        var linear: LinearImage? = null
     }
 
     /** The edit as it was when the editor opened, and whether it is stored with the photo already. */
@@ -428,9 +436,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val item = current.item ?: return
         if (current.loading || current.saving || index !in current.edit.locals.indices) return
         commit()
-        val session = ColourPickSession(item.id, image, current.edit, index)
+        val session = ColourPickSession(item.id, image, current.edit, PickerMode.HUE, index)
         picker = session
-        ui.update { it.copy(colourPicker = ColourPickerState(), comparing = false) }
+        ui.update { it.copy(colourPicker = ColourPickerState(mode = PickerMode.HUE), comparing = false) }
         pickerJob = viewModelScope.launch {
             try {
                 val (plane, bitmap) = withContext(Dispatchers.Default) {
@@ -443,7 +451,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (!isCurrent(session)) return@launch
                 session.plane = plane
-                ui.update { it.copy(colourPicker = ColourPickerState(preparing = false, preview = bitmap)) }
+                ui.update { it.copy(colourPicker = ColourPickerState(preparing = false, preview = bitmap, mode = PickerMode.HUE)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -452,6 +460,43 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 colourPickFailed(session)
             }
         }
+    }
+
+    /** Opens the on-photo eyedropper to pick a neutral grey or white surface for white balance. */
+    fun beginWhiteBalancePick() {
+        cancelColourPick()
+        val current = ui.value
+        val image = source.value ?: return
+        val item = current.item ?: return
+        if (current.loading || current.saving) return
+        commit()
+        val session = ColourPickSession(item.id, image, current.edit, PickerMode.WHITE_BALANCE)
+        picker = session
+        ui.update { it.copy(colourPicker = ColourPickerState(mode = PickerMode.WHITE_BALANCE), comparing = false) }
+        pickerJob = viewModelScope.launch {
+            try {
+                val (linear, bitmap) = withContext(Dispatchers.Default) {
+                    rendering.withLock {
+                        ensureActive()
+                        image.whiteBalanceInput(session.edit)
+                    }
+                }
+                if (!isCurrent(session)) return@launch
+                session.linear = linear
+                ui.update { it.copy(colourPicker = ColourPickerState(preparing = false, preview = bitmap, mode = PickerMode.WHITE_BALANCE)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                colourPickFailed(session)
+            } catch (e: OutOfMemoryError) {
+                colourPickFailed(session)
+            }
+        }
+    }
+
+    /** Sets white balance temperature and tint in one undo step. */
+    fun applyWhiteBalance(temperature: Float, tint: Float) = changeOnce { edit ->
+        edit.copy(adjustments = edit.adjustments.copy(temperature = temperature, tint = tint))
     }
 
     private fun isCurrent(session: ColourPickSession): Boolean = picker === session &&
@@ -465,13 +510,31 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun pickColour(x: Float, y: Float) {
         val session = picker ?: return
-        val plane = session.plane ?: return
         if (!isCurrent(session) || !x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return
-        val sampled = plane.sample(x, y)
-        ui.update { state ->
-            state.copy(colourPicker = state.colourPicker?.let { current ->
-                current.copy(point = x to y, hue = sampled?.hue ?: current.hue, colour = sampled?.argb ?: current.colour, invalid = sampled == null)
-            })
+        when (session.mode) {
+            PickerMode.HUE -> {
+                val plane = session.plane ?: return
+                val sampled = plane.sample(x, y)
+                ui.update { state ->
+                    state.copy(colourPicker = state.colourPicker?.let { current ->
+                        current.copy(point = x to y, hue = sampled?.hue ?: current.hue, colour = sampled?.argb ?: current.colour, invalid = sampled == null)
+                    })
+                }
+            }
+            PickerMode.WHITE_BALANCE -> {
+                val linear = session.linear ?: return
+                val sampled = WhiteEstimate.neutralFromPatch(linear, x, y)
+                ui.update { state ->
+                    state.copy(colourPicker = state.colourPicker?.let { current ->
+                        current.copy(
+                            point = x to y,
+                            temperature = sampled?.first ?: current.temperature,
+                            tint = sampled?.second ?: current.tint,
+                            invalid = sampled == null,
+                        )
+                    })
+                }
+            }
         }
     }
 
@@ -484,11 +547,22 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun applyColourPick() {
         val session = picker ?: return
-        val hue = ui.value.colourPicker?.hue ?: return
+        val pickerState = ui.value.colourPicker ?: return
         if (!isCurrent(session)) { cancelColourPick(); return }
-        cancelColourPick()
-        changeOnce { edit ->
-            edit.copy(locals = edit.locals.toMutableList().apply { this[session.localIndex] = this[session.localIndex].copy(hue = hue) })
+        when (session.mode) {
+            PickerMode.HUE -> {
+                val hue = pickerState.hue ?: return
+                cancelColourPick()
+                changeOnce { edit ->
+                    edit.copy(locals = edit.locals.toMutableList().apply { this[session.localIndex] = this[session.localIndex].copy(hue = hue) })
+                }
+            }
+            PickerMode.WHITE_BALANCE -> {
+                val temperature = pickerState.temperature ?: return
+                val tint = pickerState.tint ?: return
+                cancelColourPick()
+                applyWhiteBalance(temperature, tint)
+            }
         }
     }
 
@@ -1017,6 +1091,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         fun colourInput(edit: PhotoEdit, index: Int): ColourPickPlane {
             prepareWhole(edit)
             return ToneRenderer(edit.copy(framing = Framing()), wholeOverview).colourInput(healed, index)
+        }
+
+        fun whiteBalanceInput(edit: PhotoEdit): Pair<LinearImage, Bitmap> {
+            prepareWhole(edit)
+            val pixels = ToneRenderer(edit.copy(framing = Framing()), wholeOverview).render(healed)
+            return healed to Bitmap.createBitmap(pixels, healed.width, healed.height, Bitmap.Config.ARGB_8888)
         }
 
         fun maskOverlay(edit: PhotoEdit, index: Int): Bitmap {
