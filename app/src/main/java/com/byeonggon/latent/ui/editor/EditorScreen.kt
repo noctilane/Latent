@@ -193,6 +193,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     var showingVersions by rememberSaveable { mutableStateOf(false) }
     val versions by viewModel.versions.collectAsStateWithLifecycle()
     val zoom = rememberZoomState(itemId)
+    // Runs after LaunchedEffect(itemId) -> open() (which resets wantsFilterPreviews), so a restored Filters tab still renders tiles.
     LaunchedEffect(tab) {
         viewModel.show(tab.view)
         if (tab == EditorTab.FILTERS) viewModel.prepareFilterPreviews()

@@ -359,12 +359,16 @@ fun ViewerScreen(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             } else {
-                                // Show the cached edited thumbnail immediately while the full preview renders, instead of flashing the unedited file.
-                                val model = if (shown.editsAsSettings && shown.edit != null) rememberThumbnailModel(shown) else rememberMediaModel(shown)
+                                // Show the cached edited thumbnail while rendering or preloading; fall back to the file if
+                                // the stored edit is unreadable or full rendering finished without a bitmap.
+                                var thumbnailFailed by remember(shown.id, shown.edit) { mutableStateOf(false) }
+                                val useEditedThumbnail = shown.editsAsSettings && shown.edit != null && !thumbnailFailed && (shown.id != item?.id || state.busy)
+                                val model = if (useEditedThumbnail) rememberThumbnailModel(shown) else rememberMediaModel(shown)
                                 AsyncImage(
                                     model = model,
                                     contentDescription = shown.fileName,
                                     contentScale = ContentScale.Fit,
+                                    onError = { if (useEditedThumbnail) thumbnailFailed = true },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

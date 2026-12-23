@@ -66,15 +66,8 @@ object PhotoEnhancer {
     /** Like [load], and also returns the original file's longer side so callers do not read its bounds twice. */
     @Throws(IOException::class)
     fun loadWithLongSide(source: File, maxEdge: Int): LoadedPhoto {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(source.path, bounds)
-        val originalLongSide = max(bounds.outWidth, bounds.outHeight)
-        val options = BitmapFactory.Options().apply {
-            // The decoder averages as it shrinks, in powers of two; the rest of the way is done here.
-            inSampleSize = Integer.highestOneBit(max(1, originalLongSide / maxEdge))
-        }
-        val bitmap = BitmapFactory.decodeFile(source.path, options) ?: throw IOException("Cannot decode ${source.name}")
-        return LoadedPhoto(linear(bitmap).downscaled(maxEdge).oriented(orientationOf(source)), originalLongSide)
+        val decoded = shrunkWithLongSide(source, maxEdge)
+        return LoadedPhoto(decoded.image.oriented(orientationOf(source)), decoded.originalLongSide)
     }
 
     /**
@@ -332,15 +325,18 @@ object PhotoEnhancer {
     }
 
     /** The picture as it is stored, without regard to its Exif orientation, no larger than [maxEdge] on its long side. */
-    private fun shrunk(file: File, maxEdge: Int): LinearImage {
+    private fun shrunk(file: File, maxEdge: Int): LinearImage = shrunkWithLongSide(file, maxEdge).image
+
+    private fun shrunkWithLongSide(file: File, maxEdge: Int): LoadedPhoto {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
+        val originalLongSide = max(bounds.outWidth, bounds.outHeight)
         val options = BitmapFactory.Options().apply {
             // The decoder averages as it shrinks, in powers of two; the rest of the way is done here.
-            inSampleSize = Integer.highestOneBit(max(1, max(bounds.outWidth, bounds.outHeight) / maxEdge))
+            inSampleSize = Integer.highestOneBit(max(1, originalLongSide / maxEdge))
         }
         val bitmap = BitmapFactory.decodeFile(file.path, options) ?: throw IOException("Cannot decode ${file.name}")
-        return linear(bitmap).downscaled(maxEdge)
+        return LoadedPhoto(linear(bitmap).downscaled(maxEdge), originalLongSide)
     }
 
     private fun linear(bitmap: Bitmap): LinearImage {

@@ -137,8 +137,15 @@ class EditorPerformanceTest {
         }
 
         val loaded = PhotoEnhancer.loadWithLongSide(photo, maxEdge = 48)
-        val expectedImage = PhotoEnhancer.load(photo, maxEdge = 48)
+        // Independent decode reference (inSampleSize=2 for 96 -> 48, rotated 90° clockwise per EXIF).
+        val decoded = android.graphics.BitmapFactory.decodeFile(
+            photo.path,
+            android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 },
+        )!!
+        val pixels = IntArray(decoded.width * decoded.height).also { decoded.getPixels(it, 0, decoded.width, 0, 0, decoded.width, decoded.height) }
+        val expectedImage = LinearImage.fromArgb(pixels, decoded.width, decoded.height).downscaled(48).turned(1)
 
+        assertEquals(96, loaded.originalLongSide)
         assertEquals(PhotoEnhancer.longSideOf(photo), loaded.originalLongSide)
         assertEquals(expectedImage.width to expectedImage.height, loaded.image.width to loaded.image.height)
         assertArrayEquals(expectedImage.red, loaded.image.red)
