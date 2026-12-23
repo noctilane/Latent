@@ -393,7 +393,7 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
                 var factor = saturation
                 if (vibrance != 0f) {
                     val most = max(r, max(g, b))
-                    if (most > 0f) factor *= 1f + vibrance * min(r, min(g, b)) / most
+                    if (most > 0f) factor *= max(0f, 1f + vibrance * min(r, min(g, b)) / most)
                 }
                 r = luma + (r - luma) * factor
                 g = luma + (g - luma) * factor

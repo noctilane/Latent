@@ -187,7 +187,14 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     var selectedSpot by rememberSaveable { mutableIntStateOf(-1) }
     var brushRadius by rememberSaveable { mutableFloatStateOf(DEFAULT_BRUSH_RADIUS) }
     var erasing by rememberSaveable { mutableStateOf(false) }
-    var showMaskOverlay by rememberSaveable { mutableStateOf(true) }
+    // Painted and detected masks show their red veil by default; linear, radial and colour masks start clear so colours stay easy to judge.
+    var showRasterOverlay by rememberSaveable { mutableStateOf(true) }
+    var showShapeOverlay by rememberSaveable { mutableStateOf(false) }
+    val selectedMask = state.edit.locals.getOrNull(selectedLocal)?.mask
+    val showMaskOverlay = if (selectedMask?.isRaster == true) showRasterOverlay else showShapeOverlay
+    val setShowMaskOverlay: (Boolean) -> Unit = { show ->
+        if (selectedMask?.isRaster == true) showRasterOverlay = show else showShapeOverlay = show
+    }
     var spotRadius by rememberSaveable { mutableFloatStateOf(DEFAULT_SPOT_RADIUS) }
     var showHistogram by rememberSaveable { mutableStateOf(false) }
     var gestureMode by rememberSaveable { mutableStateOf(false) }
@@ -234,7 +241,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 erasing = erasing,
                 onErasing = { erasing = it },
                 showMaskOverlay = showMaskOverlay,
-                onShowMaskOverlay = { showMaskOverlay = it },
+                onShowMaskOverlay = setShowMaskOverlay,
                 viewModel = viewModel,
             )
     }
@@ -258,7 +265,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                 event.key == Key.Escape -> closeUnlessChanged().let { true }
                 plain && event.key == Key.Backslash -> viewModel.setComparing(true).let { true }
                 plain && event.key == Key.J -> viewModel.setClipping(!state.clipping).let { true }
-                plain && tab == EditorTab.LOCAL && event.key == Key.O -> { showMaskOverlay = !showMaskOverlay; true }
+                plain && tab == EditorTab.LOCAL && event.key == Key.O -> { setShowMaskOverlay(!showMaskOverlay); true }
                 plain && (event.key == Key.Zero || event.key == Key.NumPad0) -> zoom.reset().let { true }
                 plain && (event.key == Key.Equals || event.key == Key.Plus || event.key == Key.NumPadAdd) -> zoom.zoomBy(ZOOM_KEY_STEP).let { true }
                 plain && (event.key == Key.Minus || event.key == Key.NumPadSubtract) -> zoom.zoomBy(1f / ZOOM_KEY_STEP).let { true }
@@ -363,7 +370,9 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                             onDone = viewModel::commit,
                             brushRadius = brushRadius,
                             erasing = erasing,
-                            overlay = state.maskOverlay?.asImageBitmap(),
+                            overlay = state.maskOverlay
+                                ?.takeIf { it.index == selectedLocal && it.mask == selectedMask }
+                                ?.bitmap?.asImageBitmap(),
                             showOverlay = showMaskOverlay,
                         )
                         tab == EditorTab.SPOTS && state.previewView == EditorView.WHOLE -> SpotFrame(

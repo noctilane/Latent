@@ -86,12 +86,15 @@ enum class EditorView {
 /** How many pixels of a picture have each brightness, for red, green and blue, from black (first) to white. */
 class Histogram(val red: IntArray, val green: IntArray, val blue: IntArray)
 
+/** A rendered mask coverage veil together with the mask index and shape it was drawn for. */
+data class MaskOverlay(val index: Int, val mask: Mask, val bitmap: Bitmap)
+
 data class EditorUiState(
     val item: MediaItemEntity? = null,
     val edit: PhotoEdit = PhotoEdit(),
     val preview: Bitmap? = null,
     /** A red veil over the whole picture showing where the selected mask applies, including tone and colour ranges. */
-    val maskOverlay: Bitmap? = null,
+    val maskOverlay: MaskOverlay? = null,
     val colourPicker: ColourPickerState? = null,
     val showColourSwatches: Boolean = true,
     val histogram: Histogram? = null,
@@ -230,7 +233,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         rendering.withLock { request.source.maskOverlay(request.edit, request.index) }
                     }
                     if (this@EditorViewModel.source.value === request.source) {
-                        ui.update { it.copy(maskOverlay = overlay) }
+                        val mask = request.edit.locals[request.index].mask
+                        ui.update { it.copy(maskOverlay = MaskOverlay(request.index, mask, overlay)) }
                     }
                 }
         }
@@ -278,8 +282,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         adjustments = edit.adjustments,
         curves = edit.curves,
         autoEnhance = edit.autoEnhance,
+        monochrome = edit.monochrome,
         spots = edit.spots,
         locals = edit.locals.take(index) + edit.locals[index].copy(adjustments = Adjustments()),
+        renderVersion = edit.renderVersion,
     )
 
     /** Starts editing a photo. Asking again for the photo being edited changes nothing, so a rotated screen keeps the edit. */

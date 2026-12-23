@@ -177,6 +177,8 @@ class MaskOverlayTest {
         waitUntil { vm.state.value.maskOverlay != null }
         val firstOverlay = vm.state.value.maskOverlay!!
         assertNotNull(firstOverlay)
+        assertEquals(0, firstOverlay.index)
+        assertEquals(linear.mask, firstOverlay.mask)
 
         // Dragging local adjustments on mask 0 does not alter its coverage veil.
         vm.setLocals(listOf(linear.copy(adjustments = Adjustments(exposure = 0.5f, whites = 0.3f, blacks = -0.2f, vibrance = 0.4f))))
@@ -190,6 +192,72 @@ class MaskOverlayTest {
         vm.setMaskOverlayTarget(null)
         waitUntil { vm.state.value.maskOverlay == null }
         assertNull(vm.state.value.maskOverlay)
+        vm.close()
+    }
+
+    @Test
+    fun combinedNegativeVibranceNeverInvertsMutedColoursToComplements() {
+        // Muted warm pixel (R > G == B): global vibrance -1 + local vibrance -1 must desaturate to neutral, never invert to cyan.
+        val image = solidImage(16, 16, red = 4500, green = 3600, blue = 3600)
+        val edit = PhotoEdit(
+            adjustments = Adjustments(vibrance = -1f),
+            locals = listOf(
+                LocalEdit(
+                    mask = Mask(MaskShape.EVERYWHERE, 0.5f, 0.5f, 0.5f, 0.5f),
+                    adjustments = Adjustments(vibrance = -1f),
+                ),
+            ),
+        )
+        val rendered = ToneRenderer(edit, image).render(image)
+        val pixel = rendered[8 * 16 + 8]
+        val r = (pixel ushr 16) and 0xFF
+        val g = (pixel ushr 8) and 0xFF
+        val b = pixel and 0xFF
+        assertTrue("Expected red >= green/blue (no cyan inversion), got RGB($r, $g, $b)", r >= g && r >= b)
+    }
+
+    @Test
+    fun monochromeColourRangeOverlayMatchesRendering() {
+        // Subtle blue tint that global saturation = -1 would remove on colour edits, but monochrome stages skip saturation.
+        val app = RuntimeEnvironment.getApplication()
+        val container = app.appContainer
+        val folder = File(container.storage.root, "2026/2026-12-23").apply { mkdirs() }
+        val photo = File(folder, "MONO_MASK.JPG")
+        val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF4060B0.toInt()) }
+        photo.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 98, it) }
+        val id = runBlocking {
+            container.database.mediaDao().insert(
+                MediaItemEntity(
+                    path = photo.absolutePath,
+                    fileName = photo.name,
+                    kind = MediaKind.PHOTO,
+                    sizeBytes = photo.length(),
+                    capturedAt = 21_000L,
+                    importedAt = 21_000L,
+                ),
+            )
+        }
+
+        val vm = EditorViewModel(app)
+        vm.open(id)
+        waitUntil { vm.state.value.preview != null }
+
+        vm.setMonochrome(true)
+        vm.adjust { it.copy(saturation = -1f) }
+        vm.commit()
+        val blueMask = LocalEdit(
+            mask = Mask(MaskShape.EVERYWHERE, 0.5f, 0.5f, 0.5f, 0.5f),
+            hue = 220f,
+            hueSpread = 40f,
+        )
+        vm.setLocals(listOf(blueMask))
+        vm.commit()
+        vm.setMaskOverlayTarget(0)
+        waitUntil { vm.state.value.maskOverlay != null }
+        val veil = vm.state.value.maskOverlay!!.bitmap
+        val centerAlpha = veil.getPixel(veil.width / 2, veil.height / 2) ushr 24
+        // Monochrome stages skip saturation, so the blue pixels still carry their hue into the colour-range mask.
+        assertTrue("Expected monochrome colour-range veil to cover blue pixels, alpha=$centerAlpha", centerAlpha > 50)
         vm.close()
     }
 
