@@ -108,7 +108,7 @@ import kotlin.math.roundToInt
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 
-private enum class EditorTab(@StringRes val label: Int, @DrawableRes val icon: Int, val key: Key, val controls: List<Control> = emptyList()) {
+internal enum class EditorTab(@StringRes val label: Int, @DrawableRes val icon: Int, val key: Key, val controls: List<Control> = emptyList()) {
     FILTERS(R.string.tool_filters, R.drawable.ic_tool_filters, Key.P),
     FRAMING(R.string.tool_crop, R.drawable.ic_tool_crop, Key.R),
     LIGHT(R.string.tool_light, R.drawable.ic_tool_light, Key.L, listOf(Control.EXPOSURE, Control.CONTRAST, Control.HIGHLIGHTS, Control.SHADOWS, Control.WHITES, Control.BLACKS)),
