@@ -110,6 +110,7 @@ import com.byeonggon.latent.ui.common.rememberZoomState
 import com.byeonggon.latent.ui.common.keys
 import com.byeonggon.latent.ui.common.rememberWindowLayout
 import com.byeonggon.latent.ui.common.rememberMediaModel
+import com.byeonggon.latent.ui.common.rememberThumbnailModel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.io.File
@@ -338,7 +339,12 @@ fun ViewerScreen(
         Row(Modifier.fillMaxSize().padding(padding)) {
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 // While the list of pages changes, the pager can briefly ask for a page that is no longer there.
-                HorizontalPager(state = pager, key = { pages.getOrNull(it)?.id ?: -1L - it }, modifier = Modifier.fillMaxSize()) { page ->
+                HorizontalPager(
+                    state = pager,
+                    key = { pages.getOrNull(it)?.id ?: -1L - it },
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
                     val shown = pages.getOrNull(page) ?: return@HorizontalPager
                     // A raw file with corrections is drawn with them, an HDR photo with what makes it HDR; that is only worked
                     // out for the photo in front.
@@ -353,10 +359,16 @@ fun ViewerScreen(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             } else {
+                                // Show the cached edited thumbnail while rendering or preloading; fall back to the file if
+                                // the stored edit is unreadable or full rendering finished without a bitmap.
+                                var thumbnailFailed by remember(shown.id, shown.edit) { mutableStateOf(false) }
+                                val useEditedThumbnail = shown.editsAsSettings && shown.edit != null && !thumbnailFailed && (shown.id != item?.id || state.busy)
+                                val model = if (useEditedThumbnail) rememberThumbnailModel(shown) else rememberMediaModel(shown)
                                 AsyncImage(
-                                    model = rememberMediaModel(shown),
+                                    model = model,
                                     contentDescription = shown.fileName,
                                     contentScale = ContentScale.Fit,
+                                    onError = { if (useEditedThumbnail) thumbnailFailed = true },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

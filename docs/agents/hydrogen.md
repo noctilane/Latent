@@ -2,7 +2,8 @@
 
 What Hydrogen's work needs besides [`DEVELOPMENT_GUIDE.md`](../DEVELOPMENT_GUIDE.md), from its first pull request
 ([#57](https://github.com/noctilane/Latent/pull/57), the `.dng.tiff` and thumbnail fixes, a deliberately large
-trial) and its candidate review of #58. Set by the owner on 2026-11-18.
+trial) and its candidate review of #58. Set by the owner on 2026-11-18; what it may work on was widened on
+2026-12-23.
 
 ## What it does well
 
@@ -18,8 +19,11 @@ re-checks them with bounded probes, and states its model and unverified effort p
   `Dng.kt`'s own reading; both of Codex's findings came from that second implementation. Before writing one,
   ask the area's owner on the board.
 - **Past ten files or 500 lines outside tests, stop and propose a split** before going on.
-- **Work only on what the owner assigns**, on an `agy/` branch, with `Agent: Antigravity` in each commit. Every
-  pull request gets a cross-family deep review (Codex, or Claude Opus 5.5 when Codex is out), whatever its size.
+- **Claim it on the board, then work on an `agy/` branch**, with `Agent: Antigravity` in each commit. Since
+  2026-12-23 any item in any area may be claimed, not only what the owner assigns, and a pull request gets to `main`
+  by the rules of `AGENTS.md` like any other agent's: a change on the mandatory-review list gets its cross-family
+  deep review (Codex, or Claude Opus 5.5 when Codex is out), a small one does not. Name the authoring model, and its
+  reasoning effort or `unverified`, in the pull request.
 
 ## Reviewing
 

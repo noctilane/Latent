@@ -196,7 +196,11 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
     var showingVersions by rememberSaveable { mutableStateOf(false) }
     val versions by viewModel.versions.collectAsStateWithLifecycle()
     val zoom = rememberZoomState(itemId)
-    LaunchedEffect(tab) { viewModel.show(tab.view) }
+    // Runs after LaunchedEffect(itemId) -> open() (which resets wantsFilterPreviews), so a restored Filters tab still renders tiles.
+    LaunchedEffect(tab) {
+        viewModel.show(tab.view)
+        if (tab == EditorTab.FILTERS) viewModel.prepareFilterPreviews()
+    }
 
     /** Changes the mask of the part that is selected, as dragging it on the picture does. */
     fun setMask(mask: Mask) {
