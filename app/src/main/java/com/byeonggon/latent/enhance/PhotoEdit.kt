@@ -150,6 +150,20 @@ data class PhotoEdit(
     val changesPicture: Boolean get() = changesColors || framing != Framing()
 
     /**
+     * This edit with the settings that only [DetailFilter] reads (texture, sharpening, noise reduction and glow)
+     * cleared: two edits with the same [withoutDetail] produce bit-identical pixels from [ToneRenderer].
+     */
+    internal fun withoutDetail(): PhotoEdit = copy(
+        adjustments = adjustments.copy(
+            texture = 0f,
+            sharpening = 0f,
+            noiseReduction = 0f,
+            colorNoiseReduction = 0f,
+            glow = 0f,
+        ),
+    )
+
+    /**
      * This edit with the tones and colours of [other], its look. What belongs to this photo alone stays
      * its own: framing, lens correction, the settings for parts of the picture, the blemishes taken out and the
      * rendering it was begun with.

@@ -53,12 +53,29 @@ object PhotoEnhancer {
         ExifInterface.TAG_GPS_ALTITUDE_REF,
     )
 
+    /** A photo decoded for editing, with the longer side of the original file in pixels. */
+    class LoadedPhoto(val image: LinearImage, val originalLongSide: Int)
+
     /**
      * Decodes [source] upright and no larger than [maxEdge] on its long side, ready for editing.
      * It may come out up to half that size, as it is only ever shrunk by whole factors.
      */
     @Throws(IOException::class)
-    fun load(source: File, maxEdge: Int): LinearImage = shrunk(source, maxEdge).oriented(orientationOf(source))
+    fun load(source: File, maxEdge: Int): LinearImage = loadWithLongSide(source, maxEdge).image
+
+    /** Like [load], and also returns the original file's longer side so callers do not read its bounds twice. */
+    @Throws(IOException::class)
+    fun loadWithLongSide(source: File, maxEdge: Int): LoadedPhoto {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.path, bounds)
+        val originalLongSide = max(bounds.outWidth, bounds.outHeight)
+        val options = BitmapFactory.Options().apply {
+            // The decoder averages as it shrinks, in powers of two; the rest of the way is done here.
+            inSampleSize = Integer.highestOneBit(max(1, originalLongSide / maxEdge))
+        }
+        val bitmap = BitmapFactory.decodeFile(source.path, options) ?: throw IOException("Cannot decode ${source.name}")
+        return LoadedPhoto(linear(bitmap).downscaled(maxEdge).oriented(orientationOf(source)), originalLongSide)
+    }
 
     /**
      * Replaces [photo] with its edited version. The original moves to [backup], from where
@@ -96,8 +113,9 @@ object PhotoEnhancer {
     /** The photo in [file] edited as [edit] says, no larger than about [maxEdge] pixels on its long side, for the screen. */
     @Throws(IOException::class)
     fun preview(file: File, edit: PhotoEdit, maxEdge: Int): Bitmap {
-        val image = load(file, maxEdge)
-        val scale = max(image.width, image.height).toFloat() / longSideOf(file).coerceAtLeast(1)
+        val loaded = loadWithLongSide(file, maxEdge)
+        val image = loaded.image
+        val scale = max(image.width, image.height).toFloat() / loaded.originalLongSide.coerceAtLeast(1)
         return renderedBitmap(edit, scale) { Developed(image.also { Healing.heal(it, edit.spots) }.framedAs(edit.framing)) }
     }
 

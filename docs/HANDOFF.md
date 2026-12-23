@@ -152,6 +152,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 |---|---|---|---|---|
 | Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
 | Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
+| Antigravity | Speed up photo loading and editor rendering (lazy parallel filter previews, tone pixel cache for detail/clipping edits, single-pass JPEG load, viewer preload and edited thumbnail placeholder) | `agy/fast-loading-and-editor-perf` | `enhance/PhotoEdit.kt`, `enhance/PhotoEnhancer.kt`, `ui/editor/EditorViewModel.kt`, `ui/editor/EditorScreen.kt`, `ui/viewer/ViewerScreen.kt`, `ui/editor/EditorPerformanceTest.kt`, `docs/HANDOFF.md` | 2026-12-23 |
 
 ## For Codex
 
