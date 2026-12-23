@@ -5,6 +5,39 @@ what was decided, why, what it means for a change, and what would open it again.
 owner decides again; then the old text stays, marked as replaced. Proposals that wait for a decision live in the
 assessments in this folder (for example [`codex-assessment.md`](codex-assessment.md)) and in `docs/TODO.md`.
 
+## 2026-12-23 · Any agent may author in any area; an area says who looks after it
+
+**Decided.** Claude Code, Codex and Antigravity are all three used to write code and to review it. Any of them may
+take an item in any area (the decoders, the seam, everything else) once it is claimed on the board. The areas in
+[`HANDOFF.md`](../HANDOFF.md) stay, as who looks after the code and keeps its queue, not as who may change it.
+Antigravity authors through Gemini 4 Hydrogen like the other two: no longer only on items the owner assigns, and its
+pull requests get to `main` by the same rules (a small change straight to `main`, the mandatory-review list through
+a reviewed pull request) in place of a deep review of every one. "Another agent's area" leaves the mandatory-review
+list of `AGENTS.md`.
+
+**Why.** The owner, 2026-12-23: the three have levelled up, and each is now good enough to implement and to review.
+Dividing authoring by area, and keeping one of the three to reviews, left work waiting for the one agent allowed to
+do it.
+
+**What it means for a change:**
+
+- A change in an area another agent looks after says so in its claim, and asks on the board before writing a second
+  implementation of something that area already has (`DEVELOPMENT_GUIDE.md`, "Reuse before new").
+- Whether a change is reviewed is decided by the rest of the mandatory-review list, which is unchanged: a decoder
+  change that touches the seam, colour, buffers or what could lose data is reviewed whoever writes it.
+- Who reviews is unchanged: one deep reviewer of another model family than the author, by the table in `AGENTS.md`;
+  Hydrogen's level as a reviewer, Neon's limits (the entry of 2026-11-19) and the minimum reasoning effort for
+  Claude Sonnet 5.5 stand. A reviewer does not patch the branch it reviews.
+
+This replaces the authoring boundaries of the
+[entry of 2026-10-22](#2026-10-22--antigravity-reviews-and-orchestrates-models-claude-code-and-codex-write-the-code),
+"on items the owner assigns, with a cross-family deep review of every pull request" in the
+[entry of 2026-11-18](#2026-11-18--one-development-guide-for-all-a-page-for-each-agent-gemini-4-hydrogen-may-author),
+and "another agent's area" in the [entry of 2026-10-21](#2026-10-21--review-only-where-it-matters).
+
+**Opens again** when an agent's changes outside the area it looks after keep needing P1 or P2 fixes found in review,
+or when the owner changes who may review what.
+
 ## 2026-11-19 · Gemini 4 Neon gives the third family's view in Argon's place
 
 **Decided.** Gemini 4 Neon takes the role the 2026-11-18 entry below gave Gemini 4 Argon: a third family's view
@@ -33,6 +66,9 @@ decoders and parsers keep their GPT or Claude reviewer.
 look at.
 
 ## 2026-11-18 · One development guide for all, a page for each agent; Gemini 4 Hydrogen may author
+
+*Replaced in part on 2026-12-23, above: Hydrogen is no longer limited to items the owner assigns, nor is every one
+of its pull requests deep-reviewed.*
 
 **Decided.** Every agent writes code by [`DEVELOPMENT_GUIDE.md`](../DEVELOPMENT_GUIDE.md) (scope, reuse, evidence,
 untrusted input, the owner's data, writing things down), and each has a page for what its own work tends to need
@@ -115,6 +151,8 @@ owner's library and anyone else's carry edits that should look tomorrow as they 
 
 ## 2026-10-22 · Antigravity reviews and orchestrates models; Claude Code and Codex write the code
 
+*Authoring boundaries replaced on 2026-12-23, above; the reviewer lists were replaced on 2026-11-18.*
+
 **Decided.** Code authoring stays strictly with **Claude Code** (editor, renderers and shaders, library, backup, sync,
 location, map, UI, CI and docs) and **Codex** (image decoders, their tests and fixtures). **Antigravity** never
 authors or modifies production code, tests, schemas, build files or CI; instead, it is dedicated to **code review,
@@ -186,6 +224,8 @@ colorimetric pipeline needs references, budgets for memory on a phone, and float
 prototype (milestone M5-A in `codex-assessment.md`) has numbers from a phone to decide by. The owner decides then.
 
 ## 2026-10-21 · Review only where it matters
+
+*"Another agent's area" left the list on 2026-12-23, above.*
 
 **Decided.** A change is reviewed by the other code agent only when it is important; small patches are not. What
 counts as important is listed in `AGENTS.md` ("Getting to main"): the seam between decoders and the rest, colour

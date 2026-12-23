@@ -269,6 +269,9 @@
     <string name="reset">リセット</string>
     <string name="copy_edit">編集をコピー</string>
     <string name="hold_for_original">押し続けるとオリジナルを表示</string>
+    <string name="split_compare">前後を分割比較</string>
+    <string name="split_compare_area">オリジナルと編集後の分割比較領域</string>
+    <string name="edited_label">編集後</string>
     <string name="full_size_view" formatted="false">100% 表示</string>
     <string name="full_size_hint" formatted="false">100% · ドラッグで移動</string>
     <string name="auto">自動</string>
@@ -282,6 +285,15 @@
     <string name="horizontal_perspective">水平方向のパース</string>
     <string name="rotate_90">90°回転</string>
     <string name="flip_horizontal">反転</string>
+    <string name="flip_vertical">上下反転</string>
+    <string name="swap_orientation">縦横切替</string>
+    <string name="reset_crop">切り抜きリセット</string>
+    <string name="crop_grid_label">ガイド: %1$s</string>
+    <string name="crop_grid_thirds">三分割</string>
+    <string name="crop_grid_golden">黄金比</string>
+    <string name="crop_grid_diagonal">対角線</string>
+    <string name="crop_grid_grid">6×6</string>
+    <string name="crop_grid_none">オフ</string>
     <string name="lens_correction">レンズ補正</string>
     <string name="curve_all">すべて</string>
     <string name="color_red">レッド</string>
@@ -293,6 +305,10 @@
     <string name="color_purple">パープル</string>
     <string name="color_magenta">マゼンタ</string>
     <string name="curve_reset">カーブをリセット</string>
+    <string name="curve_preset_linear">リニア</string>
+    <string name="curve_preset_medium">中コントラスト</string>
+    <string name="curve_preset_strong">強コントラスト</string>
+    <string name="curve_preset_matte">マット</string>
     <string name="tone_curve">トーンカーブ</string>
     <string name="mask_linear">線形 %1$d</string>
     <string name="mask_radial">円形 %1$d</string>
@@ -302,6 +318,9 @@
     <string name="add_radial">+ 円形</string>
     <string name="masks_hint">マスクを追加すると、写真の一部だけを編集できます。被写体は目立つ人・動物・物を、背景はそれ以外を、空は空をスマートフォン上で検出します。ブラシは塗った部分、線形は空のような片側、円形は人や物の周りに、カラーは空の青のように選んだ色だけに効きます。どのマスクも一つの色に限定できます。</string>
     <string name="invert">反転</string>
+    <string name="mask_overlay">オーバーレイ表示</string>
+    <string name="duplicate_mask">複製</string>
+    <string name="reset_mask">調整をリセット</string>
     <string name="delete_mask">マスクを削除</string>
     <string name="paint">塗る</string>
     <string name="erase">消す</string>
@@ -730,4 +749,14 @@
     <string name="colour_pick_down">選択位置を下に移動</string>
     <string name="colour_pick_preparing">色の選択を準備中…</string>
     <string name="colour_pick_keys">方向キーで選択位置を動かせます。Enter または D-pad の中央ボタンで適用・キャンセルに移動します。</string>
+    <string name="wb_pick_from_photo">スポイト</string>
+    <string name="wb_reset">WBリセット</string>
+    <string name="wb_pick_hint">写真の白またはグレーの無彩色部分をタップしてホワイトバランスを合わせます。</string>
+    <string name="wb_pick_value">色温度 %1$s · 色かぶり %2$s</string>
+    <string name="wb_pick_invalid">明るすぎるか暗すぎるため調整できません。中間調の無彩色部分を選んでください。</string>
+    <string name="wb_pick_kept">適用すると色温度 %1$s · 色かぶり %2$s のままです。</string>
+    <string name="wb_pick_apply">ホワイトバランスを適用</string>
+    <string name="wb_pick_cancel">ホワイトバランスをキャンセル</string>
+    <string name="wb_pick_area">写真のホワイトバランス選択領域</string>
+    <string name="wb_pick_preparing">ホワイトバランス選択を準備中…</string>
 </resources>

@@ -41,6 +41,15 @@ import com.byeonggon.latent.ui.common.keys
 import com.byeonggon.latent.ui.common.rememberWindowLayout
 import kotlin.math.roundToInt
 
+/** What the on-photo eyedropper is sampling for. */
+enum class PickerMode {
+    /** A mask's colour-range hue. */
+    HUE,
+
+    /** A neutral grey or white surface to set temperature and tint. */
+    WHITE_BALANCE,
+}
+
 /** A temporary colour choice; no edit is changed until Apply. The preview and cursor use the whole upright photo. */
 data class ColourPickerState(
     val preparing: Boolean = true,
@@ -49,7 +58,16 @@ data class ColourPickerState(
     val hue: Float? = null,
     val colour: Int? = null,
     val invalid: Boolean = false,
-)
+    val mode: PickerMode = PickerMode.HUE,
+    val temperature: Float? = null,
+    val tint: Float? = null,
+) {
+    val canApply: Boolean
+        get() = !preparing && when (mode) {
+            PickerMode.HUE -> hue != null
+            PickerMode.WHITE_BALANCE -> temperature != null && tint != null
+        }
+}
 
 /** Uses the same fitted upright image as MaskFrame, with checked inverse coordinates. */
 internal class ColourPickerLayout(canvas: Size, margin: Float, width: Float, height: Float) {
@@ -92,19 +110,36 @@ internal fun ColourPickerFrame(
     val applyFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     var dragging by remember { mutableStateOf(false) }
-    val value = state.hue?.let { stringResource(R.string.colour_hue_value, it.roundToInt()) }
-    val invalid = stringResource(R.string.colour_pick_invalid)
-    // A faint sample keeps the colour picked before it, which is what Apply would use: said beside the reason.
-    val kept = state.hue?.takeIf { state.invalid }?.let { stringResource(R.string.colour_pick_kept, it.roundToInt()) }
+    val wb = state.mode == PickerMode.WHITE_BALANCE
+    val value = if (wb) {
+        if (state.temperature != null && state.tint != null) {
+            stringResource(R.string.wb_pick_value, Control.TEMPERATURE.describe(state.temperature), Control.TINT.describe(state.tint))
+        } else {
+            null
+        }
+    } else {
+        state.hue?.let { stringResource(R.string.colour_hue_value, it.roundToInt()) }
+    }
+    val invalid = stringResource(if (wb) R.string.wb_pick_invalid else R.string.colour_pick_invalid)
+    // A faint or clipped sample keeps the choice picked before it, which is what Apply would use: said beside the reason.
+    val kept = if (wb) {
+        if (state.invalid && state.temperature != null && state.tint != null) {
+            stringResource(R.string.wb_pick_kept, Control.TEMPERATURE.describe(state.temperature), Control.TINT.describe(state.tint))
+        } else {
+            null
+        }
+    } else {
+        state.hue?.takeIf { state.invalid }?.let { stringResource(R.string.colour_pick_kept, it.roundToInt()) }
+    }
     val status = if (state.invalid) listOfNotNull(invalid, kept).joinToString(" ") else value.orEmpty()
     // Arrow-key guidance only where there are arrow keys: a keyboard or a D-pad.
     val configuration = LocalConfiguration.current
     val hasKeys = configuration.keyboard == Configuration.KEYBOARD_QWERTY || configuration.navigation == Configuration.NAVIGATION_DPAD
-    val preparing = stringResource(R.string.colour_pick_preparing)
+    val preparing = stringResource(if (wb) R.string.wb_pick_preparing else R.string.colour_pick_preparing)
     val announcement = if (state.preparing) preparing else status
     var spoken by remember { mutableStateOf(announcement) }
     LaunchedEffect(announcement, dragging) { if (!dragging) spoken = announcement }
-    val label = stringResource(R.string.colour_pick_area)
+    val label = stringResource(if (wb) R.string.wb_pick_area else R.string.colour_pick_area)
     val left = stringResource(R.string.colour_pick_left)
     val right = stringResource(R.string.colour_pick_right)
     val up = stringResource(R.string.colour_pick_up)
@@ -128,7 +163,7 @@ internal fun ColourPickerFrame(
                     }
                     .keys(onRelease = { event ->
                         if (event.key == Key.Enter || event.key == Key.DirectionCenter) {
-                            if (!state.preparing && state.hue != null) applyFocus.requestFocus() else cancelFocus.requestFocus()
+                            if (state.canApply) applyFocus.requestFocus() else cancelFocus.requestFocus()
                             true
                         } else false
                     }) { event ->
@@ -195,14 +230,14 @@ internal fun ColourPickerFrame(
                 val scroll = rememberScrollState()
                 LaunchedEffect(status) { if (status.isNotEmpty()) { withFrameNanos {}; scroll.animateScrollTo(scroll.maxValue) } }
                 Column(Modifier.weight(1f, fill = window.sidePanel).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (state.preparing) preparing else stringResource(R.string.colour_pick_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (state.preparing) preparing else stringResource(if (wb) R.string.wb_pick_hint else R.string.colour_pick_hint), style = MaterialTheme.typography.bodyMedium)
                     if (hasKeys) Text(stringResource(R.string.colour_pick_keys), style = MaterialTheme.typography.bodySmall)
                     // Two lines held for what was picked, empty or not, so that the picture above does not move when it comes.
                     Text(status, style = MaterialTheme.typography.titleSmall, minLines = 2)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Button(onClick = onApply, enabled = !state.preparing && state.hue != null, modifier = Modifier.focusProperties { canFocus = true }.focusRequester(applyFocus).heightIn(min = 48.dp)) { Text(stringResource(R.string.colour_pick_apply)) }
-                    FilledTonalButton(onClick = onCancel, modifier = Modifier.focusProperties { canFocus = true }.focusRequester(cancelFocus).heightIn(min = 48.dp)) { Text(stringResource(R.string.colour_pick_cancel)) }
+                    Button(onClick = onApply, enabled = state.canApply, modifier = Modifier.focusProperties { canFocus = true }.focusRequester(applyFocus).heightIn(min = 48.dp)) { Text(stringResource(if (wb) R.string.wb_pick_apply else R.string.colour_pick_apply)) }
+                    FilledTonalButton(onClick = onCancel, modifier = Modifier.focusProperties { canFocus = true }.focusRequester(cancelFocus).heightIn(min = 48.dp)) { Text(stringResource(if (wb) R.string.wb_pick_cancel else R.string.colour_pick_cancel)) }
                 }
             }
         }

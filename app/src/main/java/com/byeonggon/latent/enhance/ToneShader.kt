@@ -132,7 +132,7 @@ internal object ToneShader {
                 float factor = s.saturation;
                 if (s.vibrance != 0.0) {
                     float most = max(r, max(g, b));
-                    if (most > 0.0) factor *= 1.0 + s.vibrance * min(r, min(g, b)) / most;
+                    if (most > 0.0) factor *= max(0.0, 1.0 + s.vibrance * min(r, min(g, b)) / most);
                 }
                 r = luma + (r - luma) * factor;
                 g = luma + (g - luma) * factor;

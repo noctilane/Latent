@@ -295,6 +295,9 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="reset">Reset</string>
     <string name="copy_edit">Copy edit</string>
     <string name="hold_for_original">Hold to see the original</string>
+    <string name="split_compare">Split before and after</string>
+    <string name="split_compare_area">Before and after split view</string>
+    <string name="edited_label">Edited</string>
     <string name="full_size_view" formatted="false">100% view</string>
     <string name="full_size_hint" formatted="false">100% · drag to move</string>
     <string name="auto">Auto</string>
@@ -308,6 +311,15 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="horizontal_perspective">Horizontal perspective</string>
     <string name="rotate_90">Rotate 90°</string>
     <string name="flip_horizontal">Flip</string>
+    <string name="flip_vertical">Flip vertically</string>
+    <string name="swap_orientation">Swap ratio</string>
+    <string name="reset_crop">Reset crop</string>
+    <string name="crop_grid_label">Grid: %1$s</string>
+    <string name="crop_grid_thirds">Thirds</string>
+    <string name="crop_grid_golden">Golden</string>
+    <string name="crop_grid_diagonal">Diagonal</string>
+    <string name="crop_grid_grid">6×6</string>
+    <string name="crop_grid_none">Off</string>
     <string name="lens_correction">Lens correction</string>
     <string name="curve_all">All</string>
     <string name="color_red">Red</string>
@@ -319,6 +331,10 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="color_purple">Purple</string>
     <string name="color_magenta">Magenta</string>
     <string name="curve_reset">Reset curve</string>
+    <string name="curve_preset_linear">Linear</string>
+    <string name="curve_preset_medium">Medium contrast</string>
+    <string name="curve_preset_strong">Strong contrast</string>
+    <string name="curve_preset_matte">Matte</string>
     <string name="tone_curve">Tone curve</string>
     <string name="mask_linear">Linear %1$d</string>
     <string name="mask_radial">Radial %1$d</string>
@@ -328,6 +344,9 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="add_radial">+ Radial</string>
     <string name="masks_hint">Add a mask to edit only part of the photo. Subject finds the person, animal or thing that stands out, background everything else, and sky the sky, all worked out on the phone. A brush covers where you paint, linear one side such as the sky, radial the area around a person or thing, colour only what is a chosen colour, such as the blue of the sky. Any mask can also be held to one colour.</string>
     <string name="invert">Invert</string>
+    <string name="mask_overlay">Show overlay</string>
+    <string name="duplicate_mask">Duplicate</string>
+    <string name="reset_mask">Reset adjustments</string>
     <string name="delete_mask">Delete mask</string>
     <string name="paint">Paint</string>
     <string name="erase">Erase</string>
@@ -773,4 +792,14 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="colour_pick_down">Move sample down</string>
     <string name="colour_pick_preparing">Preparing colour selection…</string>
     <string name="colour_pick_keys">Arrow keys move the sample. Press Enter or the D-pad centre to reach Apply or Cancel.</string>
+    <string name="wb_pick_from_photo">Pick neutral</string>
+    <string name="wb_reset">Reset WB</string>
+    <string name="wb_pick_hint">Tap a neutral white or grey area in the photo to balance its colour.</string>
+    <string name="wb_pick_value">Temp %1$s · Tint %2$s</string>
+    <string name="wb_pick_invalid">Too bright or too dark to balance. Choose a neutral midtone area.</string>
+    <string name="wb_pick_kept">Apply keeps Temp %1$s · Tint %2$s.</string>
+    <string name="wb_pick_apply">Apply white balance</string>
+    <string name="wb_pick_cancel">Cancel white balance</string>
+    <string name="wb_pick_area">Photo white balance picker</string>
+    <string name="wb_pick_preparing">Preparing white balance picker…</string>
 </resources>

@@ -1,7 +1,8 @@
 # Antigravity Review and Model Orchestration Guidelines
 
 Established on 2026-10-22 by the owner's decision in [`decisions.md`](decisions.md), and changed by the owner on
-2026-10-29 (Gemini 3.8 Flash's part on a pull request, §3.1) and on 2026-11-18 (below). This document defines the
+2026-10-29 (Gemini 3.8 Flash's part on a pull request, §3.1), on 2026-11-18 and on 2026-12-23 (both below). This
+document defines the
 operating rules, responsibility boundaries, model-tier assignments, and review/handoff protocols for **Antigravity**
 and the models running inside it (**Gemini 4 Hydrogen**, **Gemini 4 Neon**, **Gemini 4 Argon**, and **Claude Opus 5.5**).
 
@@ -21,58 +22,74 @@ and the models running inside it (**Gemini 4 Hydrogen**, **Gemini 4 Neon**, **Ge
 > is not the one deep reviewer of a change to a decoder or to code that reads files from outside. Why: the blind
 > benchmark on three past PRs (`agy/neon-review-eval`, `e26269c`) found Neon as good as Argon at a smaller cost.
 > Where §3.2 and §3.4 name Argon for that role, read Neon.
+>
+> **2026-12-23:** the three agents are peers in authoring. Antigravity writes code, tests and their docs through
+> **Gemini 4 Hydrogen** in any area, on items claimed on the board and no longer only on those the owner assigns,
+> and its pull requests get to `main` by the rules of `AGENTS.md` like any other agent's (a deep review for the
+> mandatory-review list, not for every pull request). Claude Code and Codex may likewise author outside the area
+> each looks after, and "another agent's area" is no longer a mandatory-review trigger. Who reviews what, Hydrogen's
+> level as a reviewer and Neon's limits are unchanged. §1 and §2 below are rewritten to match.
 
 ---
 
-## 1. Core Mandate: Strict Non-Authoring Boundary
+## 1. Core Mandate: Review, Orchestration and Authoring
 
-Antigravity is dedicated exclusively to **code review, multi-model orchestration, and governance/assessment
-documentation**.
+Antigravity reviews code, orchestrates its models' reviews, keeps the governance and assessment documents, and,
+since 2026-12-23, authors code as Claude Code and Codex do. (From 2026-10-22 it authored nothing, and from
+2026-11-18 only through Gemini 4 Hydrogen on items the owner assigned.)
 
-- **Zero code authoring** (except Gemini 4 Hydrogen on owner-assigned items, see the 2026-11-18 note above):
-  Antigravity never writes, edits, or commits production code (`app/src/main/`), unit or
-  instrumentation tests (`app/src/test/`, `app/src/androidTest/`), vendored code (`third_party/`), Room schemas
-  (`app/schemas/`), Gradle build scripts, or CI workflows (`.github/workflows/`).
-- **Allowed write scope**: Antigravity writes only to its own assessment and governance files under `docs/`, to the
-  shared coordination sections of [`docs/HANDOFF.md`](../HANDOFF.md) and [`docs/TODO.md`](../TODO.md) ("Waiting for
-  the owner"), and to agent instruction files ([`AGENTS.md`](../../AGENTS.md), [`GEMINI.md`](../../GEMINI.md)) when
-  the owner asks to update governance rules.
-- **No silent fixes**: When a review uncovers a bug, missing edge-case check, contract mismatch, or missing test,
-  Antigravity never patches the branch itself. Instead, it documents the exact file, line range, failure mechanism,
-  and required regression test in the PR review and routes the follow-up to the responsible authoring agent's queue
-  in [`docs/HANDOFF.md`](../HANDOFF.md).
+- **Authoring**: through **Gemini 4 Hydrogen**, on an `agy/` branch, on an item claimed in
+  [`docs/HANDOFF.md`](../HANDOFF.md), in any area, following [`../agents/hydrogen.md`](../agents/hydrogen.md) and
+  [`../DEVELOPMENT_GUIDE.md`](../DEVELOPMENT_GUIDE.md). Its pull requests get to `main` by the rules of
+  [`AGENTS.md`](../../AGENTS.md) ("Getting to main") like any other agent's, and name the authoring model and its
+  reasoning effort (or `unverified`).
+- **Governance and coordination documents**: Antigravity keeps its own assessment and governance files under
+  `docs/` and the shared coordination sections of [`docs/HANDOFF.md`](../HANDOFF.md) and
+  [`docs/TODO.md`](../TODO.md) ("Waiting for the owner"), and writes to agent instruction files
+  ([`AGENTS.md`](../../AGENTS.md), [`GEMINI.md`](../../GEMINI.md)) when the owner asks to update governance rules.
+- **No silent fixes in a review**: When a review uncovers a bug, missing edge-case check, contract mismatch, or
+  missing test, Antigravity never patches the branch it is reviewing. Instead, it documents the exact file, line
+  range, failure mechanism, and required regression test in the PR review and routes the follow-up to the queue of
+  the agent whose change it is in [`docs/HANDOFF.md`](../HANDOFF.md).
+- **No review of its own family's code**: a pull request written by a Gemini model is deep-reviewed by Codex or
+  Claude Opus 5.5 (§3.4); a Gemini-family review of it is a candidate review only.
 
 ---
 
-## 2. Responsibility Redistribution Across Agents
+## 2. Responsibilities Across Agents
 
- Work is separated along two orthogonal axes: **Code Authoring** (strictly partitioned by subsystem) and **Code
-Review & Orchestration** (shared across agents and orchestrated across models).
+Work has two axes: **who looks after an area** (below; any agent may author in any area since 2026-12-23) and
+**Code Review & Orchestration** (shared across agents and orchestrated across models).
 
-### 2.1 Code Authoring (Claude Code & Codex; Gemini 4 Hydrogen on Assigned Items)
+### 2.1 Who Looks After What (Authoring Is Open to All Three)
 
-| Domain | Authoring Agent | Scope |
+| Domain | Looked after by | Scope |
 |---|---|---|
 | **Image decoders & raw containers** | **Codex** | `app/src/main/java/com/byeonggon/latent/raw/` (`Tiff.kt`, `SonyArw.kt` reader, `Dng.kt`, `LosslessJpeg.kt`, `JpegXl.kt`), `third_party/jxlatte/` (with `latent.patch` and README), `data/MpfPreview.kt`, decoder unit tests (`app/src/test/.../raw/` except `RawRendererTest.kt`), raw test fixtures, and `RawOnDeviceTest.kt`. |
-| **Shared decoder-to-app seam** | **Claude Code** or **Codex** (must claim first in `HANDOFF.md`) | `ArwImage` and `LensProfile` (in `raw/SonyArw.kt`), `RawDeveloper.kt`, `LensCorrection.kt`, `RawRenderer.kt`, `RawCache.kt`, and `RawRendererTest.kt`. Any change here requires a reviewed pull request and updates all callers in the same commit. |
+| **Shared decoder-to-app seam** | whoever claims it first in `HANDOFF.md` | `ArwImage` and `LensProfile` (in `raw/SonyArw.kt`), `RawDeveloper.kt`, `LensCorrection.kt`, `RawRenderer.kt`, `RawCache.kt`, and `RawRendererTest.kt`. Any change here requires a reviewed pull request and updates all callers in the same commit. |
 | **Application, editor, storage, sync, UI & CI** | **Claude Code** | Editor, GPU/CPU renderers and shaders (`enhance/`), library, backup and restore (`backup/`), MTP and card sync (`camera/`), location/Timeline/map (`location/`), Compose UI and ViewModels (`ui/`), Room database and migrations (`data/`), CI/release workflows, and general documentation. |
-| **Source code & tests** | **Antigravity** | **Only Gemini 4 Hydrogen**, on items the owner assigns, in the area the item names, on an `agy/` branch; reviewed by Codex (Claude Opus 5.5 when Codex cannot). Nothing else in Antigravity authors code or tests. |
+| **Review dispatch, model orchestration & governance documents** | **Antigravity** | This page, its own assessment files under `docs/`, the dispatch notes, and agent governance files when the owner asks. |
 
+- **Looking after an area is not owning its authoring.** Claude Code, Codex and Antigravity (through Gemini 4
+  Hydrogen) may each take an item in any row once it is claimed on the board. The agent that looks after the area
+  keeps its queue, is told by the claim, and is asked on the board before a second implementation of something the
+  area already has is written. Review is decided by the mandatory-review list and the author's model family (§3.4),
+  not by whose area it is.
 - **Claude Sonnet 5.5 authoring & reasoning-effort rules (in Claude Code)**:
-  - **Claude Sonnet 5.5** may author code and tests within Claude Code's area only when running with a **minimum
-    reasoning effort of `high` (extended thinking enabled)**—never at `low` or `medium`.
+  - **Claude Sonnet 5.5** may author code and tests only when running with a **minimum reasoning effort of `high`
+    (extended thinking enabled)**—never at `low` or `medium`.
   - For changes touching any of the **mandatory-review categories** in [`AGENTS.md`](../../AGENTS.md) (the
     decoder seam, colour/precision, buffers/locks/cancellation, Room migrations/backup format/data-loss paths,
-    privacy/permissions, signing/CI, dependencies/ABIs, another agent's area, and review governance), **Claude Opus
-    5.5** is preferred; if authored by **Claude Sonnet 5.5**, **`high` or `max` (extended thinking)** reasoning effort
-    is strictly required, and the PR description must note the authoring model and reasoning effort.
+    privacy/permissions, signing/CI, dependencies/ABIs, and review governance), **Claude Opus 5.5** is preferred;
+    if authored by **Claude Sonnet 5.5**, **`high` or `max` (extended thinking)** reasoning effort is strictly
+    required, and the PR description must note the authoring model and reasoning effort.
 
 ### 2.2 Code Review & Orchestration
 
 Reviews are conducted by **Claude Code**, **Codex**, and **Antigravity**:
 
-- **Antigravity** serves as the cross-cutting review and model-orchestration hub. Because it has no authoring stake in
-  either codebase partition, it dispatches reviews and reviews within its level through **Gemini 4 Hydrogen**, gives a third
+- **Antigravity** serves as the cross-cutting review and model-orchestration hub. Except on pull requests its own
+  Gemini models wrote, it dispatches reviews and reviews within its level through **Gemini 4 Hydrogen**, gives a third
   family's view through **Gemini 4 Neon** (Argon when Neon cannot), and reviews through **Claude Opus 5.5**, as `AGENTS.md` routes them. Antigravity keeps mechanical results, unverified candidate
   findings and deep-review conclusions distinct, and routes only confirmed actionable findings as required fixes.
 - **Codex** and **Claude Code** continue to review each other's pull requests—especially on the decoder seam,
@@ -234,7 +251,6 @@ optional follow-up proposals are recorded separately in [`flash-review-evaluatio
    - Permissions, network access, privacy, or location data
    - Signing, release/nightly workflows, or CI checks
    - New dependencies, native code, ABIs, or `third_party/` updates
-   - Cross-area changes touching another agent's partition
    - Review governance: reviewer eligibility, mandatory triggers, fallback/independence rules or merge gates,
      including changes only to docs or agent instructions. Judge the PR under the target branch's existing rules;
      the proposed change cannot relax the qualifications for its own review.
@@ -296,9 +312,9 @@ When publishing a review via `gh pr review`, always comply with these formatting
 
 When a review identifies code changes that must be made:
 
-1. **In-flight PRs**: Leave the actionable finding directly on the PR so the authoring agent (Claude Code or Codex)
-   can address it on the PR branch.
-2. **Follow-up or out-of-scope bugs**: Add an entry to `## For Codex` or `## For Claude Code` in
+1. **In-flight PRs**: Leave the actionable finding directly on the PR so the authoring agent (Claude Code, Codex or
+   Antigravity) can address it on the PR branch.
+2. **Follow-up or out-of-scope bugs**: Add an entry to `## For Codex`, `## For Claude Code` or `## For Antigravity` in
    [`docs/HANDOFF.md`](../HANDOFF.md) using the standard handover template:
    - **Why**: User-visible or data-integrity impact.
    - **Where**: Exact files and line numbers.
