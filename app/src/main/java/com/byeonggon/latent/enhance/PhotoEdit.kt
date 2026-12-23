@@ -30,12 +30,20 @@ data class Adjustments(
     val dehaze: Float = 0f,
     /** Darkens the corners below zero, lightens them above. */
     val vignette: Float = 0f,
+    /** Moves the vignette transition closer to the centre below zero, further towards the corners above. */
+    val vignetteMidpoint: Float = 0f,
+    /** Makes the vignette edge sharper below zero, softer above. */
+    val vignetteFeather: Float = 0f,
     /** From 0 to 1. */
     val grain: Float = 0f,
+    /** Finer grain flecks below zero, coarser film grain above. */
+    val grainSize: Float = 0f,
     /** From 0 to 1: a soft light that spreads from the bright parts, as from a diffusion filter. */
     val glow: Float = 0f,
     /** From 0 to 1. */
     val sharpening: Float = 0f,
+    /** From 0 to 1: holds sharpening back on smooth areas so only stronger edges are sharpened. */
+    val sharpeningMasking: Float = 0f,
     /** From 0 to 1: smooths out noise in brightness. */
     val noiseReduction: Float = 0f,
     /** From 0 to 1: smooths out speckles of false colour. */
@@ -58,9 +66,13 @@ enum class Adjustment(val key: String, val get: (Adjustments) -> Float, val set:
     CLARITY("clarity", { it.clarity }, { all, value -> all.copy(clarity = value) }),
     DEHAZE("dehaze", { it.dehaze }, { all, value -> all.copy(dehaze = value) }),
     VIGNETTE("vignette", { it.vignette }, { all, value -> all.copy(vignette = value) }),
+    VIGNETTE_MIDPOINT("vignetteMidpoint", { it.vignetteMidpoint }, { all, value -> all.copy(vignetteMidpoint = value) }),
+    VIGNETTE_FEATHER("vignetteFeather", { it.vignetteFeather }, { all, value -> all.copy(vignetteFeather = value) }),
     GRAIN("grain", { it.grain }, { all, value -> all.copy(grain = value) }),
+    GRAIN_SIZE("grainSize", { it.grainSize }, { all, value -> all.copy(grainSize = value) }),
     GLOW("glow", { it.glow }, { all, value -> all.copy(glow = value) }),
     SHARPENING("sharpening", { it.sharpening }, { all, value -> all.copy(sharpening = value) }),
+    SHARPENING_MASKING("sharpeningMasking", { it.sharpeningMasking }, { all, value -> all.copy(sharpeningMasking = value) }),
     NOISE_REDUCTION("noiseReduction", { it.noiseReduction }, { all, value -> all.copy(noiseReduction = value) }),
     COLOR_NOISE_REDUCTION("colorNoiseReduction", { it.colorNoiseReduction }, { all, value -> all.copy(colorNoiseReduction = value) }),
 }
@@ -157,6 +169,7 @@ data class PhotoEdit(
         adjustments = adjustments.copy(
             texture = 0f,
             sharpening = 0f,
+            sharpeningMasking = 0f,
             noiseReduction = 0f,
             colorNoiseReduction = 0f,
             glow = 0f,

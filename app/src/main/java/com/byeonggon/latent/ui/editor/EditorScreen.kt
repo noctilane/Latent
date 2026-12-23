@@ -108,7 +108,7 @@ import kotlin.math.roundToInt
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 
-private enum class EditorTab(@StringRes val label: Int, @DrawableRes val icon: Int, val key: Key, val controls: List<Control> = emptyList()) {
+internal enum class EditorTab(@StringRes val label: Int, @DrawableRes val icon: Int, val key: Key, val controls: List<Control> = emptyList()) {
     FILTERS(R.string.tool_filters, R.drawable.ic_tool_filters, Key.P),
     FRAMING(R.string.tool_crop, R.drawable.ic_tool_crop, Key.R),
     LIGHT(R.string.tool_light, R.drawable.ic_tool_light, Key.L, listOf(Control.EXPOSURE, Control.CONTRAST, Control.HIGHLIGHTS, Control.SHADOWS, Control.WHITES, Control.BLACKS)),
@@ -117,6 +117,30 @@ private enum class EditorTab(@StringRes val label: Int, @DrawableRes val icon: I
     LOCAL(R.string.tool_local, R.drawable.ic_tool_local, Key.M),
     SPOTS(R.string.tool_spots, R.drawable.ic_tool_spots, Key.H),
     DETAIL(R.string.tool_detail, R.drawable.ic_tool_detail, Key.D, listOf(Control.SHARPENING, Control.NOISE_REDUCTION, Control.COLOR_NOISE_REDUCTION));
+
+    /** Active controls for this tab, including contextual sub-controls when their parent effect is in use. */
+    fun controlsFor(adjustments: Adjustments): List<Control> = when (this) {
+        EFFECTS -> buildList {
+            add(Control.TEXTURE)
+            add(Control.CLARITY)
+            add(Control.DEHAZE)
+            add(Control.VIGNETTE)
+            if (adjustments.vignette != 0f || adjustments.vignetteMidpoint != 0f || adjustments.vignetteFeather != 0f) {
+                add(Control.VIGNETTE_MIDPOINT)
+                add(Control.VIGNETTE_FEATHER)
+            }
+            add(Control.GRAIN)
+            if (adjustments.grain > 0f || adjustments.grainSize != 0f) add(Control.GRAIN_SIZE)
+            add(Control.GLOW)
+        }
+        DETAIL -> buildList {
+            add(Control.SHARPENING)
+            if (adjustments.sharpening > 0f || adjustments.sharpeningMasking > 0f) add(Control.SHARPENING_MASKING)
+            add(Control.NOISE_REDUCTION)
+            add(Control.COLOR_NOISE_REDUCTION)
+        }
+        else -> controls
+    }
 
     /** What of the picture has to be on screen while this tab is open. */
     val view: EditorView
@@ -411,7 +435,7 @@ fun EditorScreen(itemId: Long, onClose: () -> Unit, viewModel: EditorViewModel =
                             )
                         else -> GestureLayer(
                             active = gestures,
-                            controls = tab.controls,
+                            controls = tab.controlsFor(state.edit.adjustments),
                             adjustments = state.edit.adjustments,
                             enabled = ready,
                             onAdjust = { control, position -> viewModel.adjust { control.setting.set(it, control.valueAt(position)) } },
@@ -843,7 +867,7 @@ private fun EditorPanel(
                             ColorTools.GRADING -> GradingPanel(edit.grading, enabled, viewModel::setGrading, viewModel::commit)
                         }
                     }
-                    EditorTab.EFFECTS -> Sliders(tab.controls, edit.adjustments, enabled, viewModel)
+                    EditorTab.EFFECTS -> Sliders(tab.controlsFor(edit.adjustments), edit.adjustments, enabled, viewModel)
                     EditorTab.LOCAL -> LocalPanel(
                         showColourSwatches = state.showColourSwatches,
                         onShowColourSwatches = viewModel::setShowColourSwatches,
@@ -879,7 +903,7 @@ private fun EditorPanel(
                         onSelect = onSelectSpot,
                     )
                     EditorTab.DETAIL -> {
-                        Sliders(tab.controls, edit.adjustments, enabled, viewModel)
+                        Sliders(tab.controlsFor(edit.adjustments), edit.adjustments, enabled, viewModel)
                         Text(
                             stringResource(R.string.detail_hint),
                             style = MaterialTheme.typography.bodySmall,

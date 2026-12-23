@@ -161,6 +161,8 @@ internal object DetailShaders {
         "sharpen" to """
             uniform float sharpening;
             uniform float faintest;
+            uniform float maskLow;
+            uniform float maskHigh;
             ${read(0, "work")}${written(1, "next")}
             float at(int x, int y) { return imageLoad(work, ivec2(clamp(x, 0, size.x - 1), clamp(y, 0, size.y - 1))).r; }
             float across(int x, int y) { return (at(x - 1, y) + 2.0 * at(x, y) + at(x + 1, y)) / 4.0; }
@@ -171,7 +173,8 @@ internal object DetailShaders {
                 float soft = (across(p.x, p.y - 1) + 2.0 * across(p.x, p.y) + across(p.x, p.y + 1)) / 4.0;
                 float apart = w.r - soft;
                 float strength = abs(apart);
-                imageStore(next, p, vec4(w.r + sharpening * apart * strength / (strength + faintest), w.g, w.b, 0.0));
+                float mask = maskHigh > 0.0 ? smoothstep(maskLow, maskHigh, strength) : 1.0;
+                imageStore(next, p, vec4(w.r + sharpening * apart * strength / (strength + faintest) * mask, w.g, w.b, 0.0));
             }
         """,
         // Back to pixels: from brightness and colour where the colour was smoothed, otherwise by the change in brightness.

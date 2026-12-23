@@ -52,12 +52,13 @@ class EditorPerformanceTest {
 
         val detailEdits = listOf(
             base.copy(adjustments = base.adjustments.copy(sharpening = 0.6f)) to false,
+            base.copy(adjustments = base.adjustments.copy(sharpening = 0.6f, sharpeningMasking = 0.75f)) to false,
             base.copy(adjustments = base.adjustments.copy(noiseReduction = 0.5f)) to false,
             base.copy(adjustments = base.adjustments.copy(colorNoiseReduction = 0.4f)) to false,
             base.copy(adjustments = base.adjustments.copy(texture = 0.35f)) to false,
             base.copy(adjustments = base.adjustments.copy(glow = 0.3f)) to false,
-            base.copy(adjustments = base.adjustments.copy(sharpening = 0.6f, texture = 0.2f)) to true,
-            base.copy(adjustments = base.adjustments.copy(sharpening = 0.6f, texture = 0.2f)) to false,
+            base.copy(adjustments = base.adjustments.copy(sharpening = 0.6f, sharpeningMasking = 0.5f, texture = 0.2f)) to true,
+            base.copy(adjustments = base.adjustments.copy(sharpening = 0.6f, sharpeningMasking = 0.5f, texture = 0.2f)) to false,
         )
         for ((edit, clipping) in detailEdits) {
             val actual = cached.render(edit, EditorView.PICTURE, 0.5f to 0.5f, clipping = clipping)

@@ -96,7 +96,9 @@ internal fun GestureLayer(
         content()
         return
     }
-    var selected by rememberSaveable(controls) { mutableIntStateOf(0) }
+    val toolKey = controls.first()
+    var selectedControl by rememberSaveable(toolKey) { mutableStateOf(toolKey) }
+    val selected = controls.indexOf(selectedControl).let { if (it >= 0) it else 0 }
     var listUp by remember { mutableStateOf(false) }
     var used by rememberSaveable { mutableStateOf(false) }
     var lastMove by remember { mutableIntStateOf(0) }
@@ -116,13 +118,14 @@ internal fun GestureLayer(
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(controls, enabled) {
+            .pointerInput(toolKey, enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var travelled = Offset.Zero
                     var vertical: Boolean? = null
                     var carry = 0f
+                    var activeControl = toolKey
                     var startValue = 0f
                     var moved = false
                     do {
@@ -135,21 +138,26 @@ internal fun GestureLayer(
                         if (vertical == null && travelled.getDistance() > slop * 2) {
                             vertical = abs(travelled.y) > abs(travelled.x)
                             val (list, values) = current.value
-                            startValue = list[selected.coerceIn(list.indices)].setting.get(values)
+                            val place = list.indexOf(selectedControl).let { if (it >= 0) it else 0 }
+                            activeControl = list[place]
+                            selectedControl = activeControl
+                            startValue = activeControl.setting.get(values)
                             used = true
                         }
                         when (vertical) {
                             true -> {
-                                val (place, left) = stepThrough(selected, carry, touch.positionChange().y, stepPx, current.value.first.size)
+                                val list = current.value.first
+                                val currentPlace = list.indexOf(selectedControl).let { if (it >= 0) it else 0 }
+                                val (place, left) = stepThrough(currentPlace, carry, touch.positionChange().y, stepPx, list.size)
                                 carry = left
-                                if (place != selected) selected = place
+                                val next = list[place]
+                                if (next != selectedControl) selectedControl = next
                                 listUp = true
                                 lastMove++
                                 touch.consume()
                             }
                             false -> {
-                                val control = current.value.first[selected.coerceIn(current.value.first.indices)]
-                                change.value(control, valueAfterDrag(startValue, travelled.x, size.width.toFloat(), control.range))
+                                change.value(activeControl, valueAfterDrag(startValue, travelled.x, size.width.toFloat(), activeControl.range))
                                 moved = true
                                 touch.consume()
                             }
@@ -161,9 +169,9 @@ internal fun GestureLayer(
             },
     ) {
         content()
-        val control = controls[selected.coerceIn(controls.indices)]
+        val control = controls[selected]
         GestureValue(control, adjustments, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
-        if (listUp) GestureList(controls, selected.coerceIn(controls.indices), adjustments, Modifier.align(Alignment.Center))
+        if (listUp) GestureList(controls, selected, adjustments, Modifier.align(Alignment.Center))
         if (!used) GestureHints(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
     }
 }

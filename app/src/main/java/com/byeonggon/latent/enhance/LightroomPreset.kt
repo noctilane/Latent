@@ -130,12 +130,29 @@ object LightroomPreset {
     /** The settings that are taken, by the keys they are under. */
     private fun Settings.toPreset(): ImportedPreset {
         val taken = HashSet<String>()
+        val neutralTaken = HashSet<String>()
         fun scaled(key: String, divisor: Float, low: Float = -1f, high: Float = 1f): Float {
             val value = number(key) ?: return 0f
             taken += key
             return (value / divisor).coerceIn(low, high)
         }
+        fun centered(key: String, neutral: Float, lowReach: Float, highReach: Float, active: Boolean): Float {
+            val value = number(key) ?: return 0f
+            if (!active || abs(value - neutral) <= 0.001f) {
+                neutralTaken += key
+                return 0f
+            }
+            taken += key
+            return if (value >= neutral) {
+                ((value - neutral) / highReach).coerceIn(0f, 1f)
+            } else {
+                ((value - neutral) / lowReach).coerceIn(-1f, 0f)
+            }
+        }
 
+        val vignetteAmount = scaled("PostCropVignetteAmount", 100f)
+        val grainAmount = scaled("GrainAmount", 100f, 0f, 1f)
+        val sharpeningAmount = scaled("Sharpness", 150f, 0f, 1f)
         val adjustments = Adjustments(
             exposure = scaled("Exposure2012", 1f, -3f, 3f),
             contrast = scaled("Contrast2012", 100f),
@@ -151,9 +168,16 @@ object LightroomPreset {
             texture = scaled("Texture", 100f),
             clarity = scaled("Clarity2012", 100f),
             dehaze = scaled("Dehaze", 100f),
-            vignette = scaled("PostCropVignetteAmount", 100f),
-            grain = scaled("GrainAmount", 100f, 0f, 1f),
-            sharpening = scaled("Sharpness", 150f, 0f, 1f),
+            vignette = vignetteAmount,
+            vignetteMidpoint = centered("PostCropVignetteMidpoint", 50f, 50f, 50f, active = vignetteAmount != 0f),
+            vignetteFeather = centered("PostCropVignetteFeather", 50f, 50f, 50f, active = vignetteAmount != 0f),
+            grain = grainAmount,
+            grainSize = centered("GrainSize", 25f, 25f, 75f, active = grainAmount > 0f),
+            sharpening = sharpeningAmount,
+            sharpeningMasking = if (sharpeningAmount > 0f) scaled("SharpenEdgeMasking", 100f, 0f, 1f) else {
+                if (number("SharpenEdgeMasking") != null) neutralTaken += "SharpenEdgeMasking"
+                0f
+            },
             noiseReduction = scaled("LuminanceSmoothing", 100f, 0f, 1f),
             colorNoiseReduction = scaled("ColorNoiseReduction", 100f, 0f, 1f),
         )
@@ -191,7 +215,7 @@ object LightroomPreset {
         val edit = PhotoEdit(adjustments = adjustments, curves = curves, mixer = mixer, grading = grading, monochrome = monochrome)
         val skipped = HashSet<Unsupported>()
         for ((key, value) in values) {
-            if (key in taken || key in ABOUT_THE_FILE || isNeutral(value)) continue
+            if (key in taken || key in neutralTaken || key in ABOUT_THE_FILE || isNeutral(value)) continue
             skipped += unsupportedGroupOf(key)
         }
         for (key in lists.keys) if (key !in taken && key !in CURVES && key !in ABOUT_THE_FILE) skipped += unsupportedGroupOf(key)

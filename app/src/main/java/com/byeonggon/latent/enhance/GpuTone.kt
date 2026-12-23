@@ -149,7 +149,11 @@ internal object GpuTone {
             grading = renderer.grading?.let { add(it.red, it.green, it.blue) } ?: -1
             lut = renderer.lut?.let { add(it.table) } ?: -1
             vignette = renderer.vignette?.let { add(it.factor) } ?: -1
-            grain = if (renderer.adjustments.grain > 0f) Grain(renderer.adjustments.grain, frameWidth, frameHeight) else null
+            grain = if (renderer.adjustments.grain > 0f) {
+                Grain(renderer.adjustments.grain, frameWidth, frameHeight, renderer.adjustments.grainSize)
+            } else {
+                null
+            }
 
             floats = ByteBuffer.allocateDirect(maxOf(1, size) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             for (array in values) floats.put(array)
@@ -234,6 +238,7 @@ internal object GpuTone {
                 GLES31.glUniform1f(location("lutIntensity"), renderer.lutIntensity)
             }
             GLES31.glUniform1i(location("vignette"), tables.vignette)
+            GLES31.glUniform1i(location("vignetteInterpolate"), if (renderer.vignette?.interpolate == true) 1 else 0)
             GLES31.glUniform1i(location("grain"), if (tables.grain != null) 1 else 0)
             GLES31.glUniform1f(location("fleckSize"), tables.grain?.pixelsPerFleck ?: 1f)
             GLES31.glUniform1f(location("grainStrength"), tables.grain?.strength ?: 0f)

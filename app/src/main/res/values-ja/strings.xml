@@ -218,9 +218,13 @@
     <string name="control_clarity">明瞭度</string>
     <string name="control_dehaze">かすみの除去</string>
     <string name="control_vignette">周辺光量補正</string>
+    <string name="control_vignette_midpoint">周辺光量 中心点</string>
+    <string name="control_vignette_feather">周辺光量 ぼかし</string>
     <string name="control_grain">粒子</string>
+    <string name="control_grain_size">粒子のサイズ</string>
     <string name="control_glow">グロー</string>
     <string name="control_sharpening">シャープ</string>
+    <string name="control_sharpening_masking">シャープのマスク</string>
     <string name="control_noise_reduction">ノイズ軽減</string>
     <string name="control_color_noise_reduction">カラーノイズ軽減</string>
     <string name="reset_setting">%1$s をリセット</string>

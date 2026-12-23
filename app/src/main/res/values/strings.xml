@@ -244,9 +244,13 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="control_clarity">Clarity</string>
     <string name="control_dehaze">Dehaze</string>
     <string name="control_vignette">Vignette</string>
+    <string name="control_vignette_midpoint">Vignette midpoint</string>
+    <string name="control_vignette_feather">Vignette feather</string>
     <string name="control_grain">Grain</string>
+    <string name="control_grain_size">Grain size</string>
     <string name="control_glow">Glow</string>
     <string name="control_sharpening">Sharpening</string>
+    <string name="control_sharpening_masking">Sharpening masking</string>
     <string name="control_noise_reduction">Noise reduction</string>
     <string name="control_color_noise_reduction">Color noise reduction</string>
     <string name="reset_setting">Reset %1$s</string>

@@ -31,7 +31,11 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
     internal val monochrome = edit.monochrome
     internal val mixer = if (edit.mixer != ColorMixer()) MixerTable(edit.mixer) else null
     internal val grading = if (edit.grading.copy(balance = 0f) != ColorGrading()) GradingTable(edit.grading) else null
-    internal val vignette = if (adjustments.vignette != 0f) Vignette(adjustments.vignette) else null
+    internal val vignette = if (adjustments.vignette != 0f) {
+        Vignette(adjustments.vignette, adjustments.vignetteMidpoint, adjustments.vignetteFeather)
+    } else {
+        null
+    }
 
     /** The edit's LUT, unless it is taken at no strength or its table is gone, and how much of it to take. */
     internal val lut: ColorLut? = edit.lut?.takeIf { it.intensity > 0f }?.let { LutStore.load(it.id) }
@@ -138,7 +142,7 @@ class ToneRenderer(internal val edit: PhotoEdit, overview: LinearImage) {
         val lut = lut
         val lutIntensity = lutIntensity
         val vignette = vignette
-        val grain = if (adjustments.grain > 0f) Grain(adjustments.grain, frameWidth, frameHeight) else null
+        val grain = if (adjustments.grain > 0f) Grain(adjustments.grain, frameWidth, frameHeight, adjustments.grainSize) else null
         val columns = if (everywhere.usesSurroundings || locals.any { it.usesSurroundings }) {
             GuidedMap.columns(overviewWidth, frameWidth, left, width)
         } else {

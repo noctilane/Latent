@@ -155,6 +155,8 @@ internal class GpuDetail private constructor() {
             dispatch("sharpen", width, rows, listOf(work to read, next to written)) {
                 uniform("sharpening", filter.sharpening)
                 uniform("faintest", DetailFilter.FAINTEST_EDGE)
+                uniform("maskLow", filter.maskLow)
+                uniform("maskHigh", filter.maskHigh)
             }
             work = next
         }
