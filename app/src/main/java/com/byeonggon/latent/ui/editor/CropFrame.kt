@@ -31,8 +31,20 @@ import com.byeonggon.latent.enhance.Framing
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.byeonggon.latent.R
+
+/** Composition overlay drawn inside the kept crop rectangle. */
+internal enum class CropGrid(@StringRes val label: Int) {
+    THIRDS(R.string.crop_grid_thirds),
+    GOLDEN(R.string.crop_grid_golden),
+    DIAGONAL(R.string.crop_grid_diagonal),
+    GRID(R.string.crop_grid_grid),
+    NONE(R.string.crop_grid_none);
+
+    fun next(): CropGrid = entries[(ordinal + 1) % entries.size]
+}
 
 /** Which sides of the kept rectangle a finger has hold of. All four move the rectangle as a whole. */
 internal data class Grip(val left: Boolean, val top: Boolean, val right: Boolean, val bottom: Boolean) {
@@ -165,6 +177,7 @@ internal fun CropFrame(
     onChange: (Framing) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    grid: CropGrid = CropGrid.THIRDS,
 ) {
     val areaLabel = stringResource(R.string.crop_area)
     val current by rememberUpdatedState(framing)
@@ -209,24 +222,56 @@ internal fun CropFrame(
         val height = picture.height.toFloat()
         val placed = Matrix().apply { setPolyToPoly(floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height), 0, layout.corners, 0, 4) }
         drawIntoCanvas { it.nativeCanvas.drawBitmap(bitmap, placed, smooth) }
-        drawKeptRectangle(layout.kept)
+        drawKeptRectangle(layout.kept, grid)
     }
 }
 
-/** Darkens everything outside [kept] and draws its outline, a grid of thirds and corners to hold it by. */
-private fun DrawScope.drawKeptRectangle(kept: Rect) {
+/** Darkens everything outside [kept] and draws its outline, composition [grid] and corners to hold it by. */
+private fun DrawScope.drawKeptRectangle(kept: Rect, grid: CropGrid) {
     val shade = Color.Black.copy(alpha = 0.6f)
     drawRect(shade, Offset.Zero, Size(size.width, kept.top))
     drawRect(shade, Offset(0f, kept.bottom), Size(size.width, size.height - kept.bottom))
     drawRect(shade, Offset(0f, kept.top), Size(kept.left, kept.height))
     drawRect(shade, Offset(kept.right, kept.top), Size(size.width - kept.right, kept.height))
 
-    val thirds = Color.White.copy(alpha = 0.45f)
-    for (part in 1..2) {
-        val x = kept.left + kept.width * part / 3
-        val y = kept.top + kept.height * part / 3
-        drawLine(thirds, Offset(x, kept.top), Offset(x, kept.bottom), strokeWidth = 1.dp.toPx())
-        drawLine(thirds, Offset(kept.left, y), Offset(kept.right, y), strokeWidth = 1.dp.toPx())
+    val guide = Color.White.copy(alpha = 0.45f)
+    val guideStroke = 1.dp.toPx()
+    when (grid) {
+        CropGrid.THIRDS -> for (part in 1..2) {
+            val x = kept.left + kept.width * part / 3f
+            val y = kept.top + kept.height * part / 3f
+            drawLine(guide, Offset(x, kept.top), Offset(x, kept.bottom), strokeWidth = guideStroke)
+            drawLine(guide, Offset(kept.left, y), Offset(kept.right, y), strokeWidth = guideStroke)
+        }
+        CropGrid.GOLDEN -> for (ratio in floatArrayOf(PHI_MINOR, PHI_MAJOR)) {
+            val x = kept.left + kept.width * ratio
+            val y = kept.top + kept.height * ratio
+            drawLine(guide, Offset(x, kept.top), Offset(x, kept.bottom), strokeWidth = guideStroke)
+            drawLine(guide, Offset(kept.left, y), Offset(kept.right, y), strokeWidth = guideStroke)
+        }
+        CropGrid.DIAGONAL -> {
+            drawLine(guide, kept.topLeft, kept.bottomRight, strokeWidth = guideStroke)
+            drawLine(guide, Offset(kept.right, kept.top), Offset(kept.left, kept.bottom), strokeWidth = guideStroke)
+            val step = min(kept.width, kept.height)
+            if (kept.width > kept.height) {
+                drawLine(guide, kept.topLeft, Offset(kept.left + step, kept.bottom), strokeWidth = guideStroke)
+                drawLine(guide, Offset(kept.right, kept.top), Offset(kept.right - step, kept.bottom), strokeWidth = guideStroke)
+                drawLine(guide, Offset(kept.left, kept.bottom), Offset(kept.left + step, kept.top), strokeWidth = guideStroke)
+                drawLine(guide, kept.bottomRight, Offset(kept.right - step, kept.top), strokeWidth = guideStroke)
+            } else if (kept.height > kept.width) {
+                drawLine(guide, kept.topLeft, Offset(kept.right, kept.top + step), strokeWidth = guideStroke)
+                drawLine(guide, Offset(kept.right, kept.top), Offset(kept.left, kept.top + step), strokeWidth = guideStroke)
+                drawLine(guide, Offset(kept.left, kept.bottom), Offset(kept.right, kept.bottom - step), strokeWidth = guideStroke)
+                drawLine(guide, kept.bottomRight, Offset(kept.left, kept.bottom - step), strokeWidth = guideStroke)
+            }
+        }
+        CropGrid.GRID -> for (part in 1..5) {
+            val x = kept.left + kept.width * part / 6f
+            val y = kept.top + kept.height * part / 6f
+            drawLine(guide, Offset(x, kept.top), Offset(x, kept.bottom), strokeWidth = guideStroke)
+            drawLine(guide, Offset(kept.left, y), Offset(kept.right, y), strokeWidth = guideStroke)
+        }
+        CropGrid.NONE -> Unit
     }
     drawRect(Color.White, kept.topLeft, kept.size, style = Stroke(1.5.dp.toPx()))
 
@@ -240,5 +285,7 @@ private fun DrawScope.drawKeptRectangle(kept: Rect) {
     }
 }
 
+private const val PHI_MINOR = 0.381966f
+private const val PHI_MAJOR = 0.618034f
 private val MARGIN = 20.dp
 private val REACH = 28.dp

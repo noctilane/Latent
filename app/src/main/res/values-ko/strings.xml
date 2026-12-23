@@ -265,6 +265,9 @@
     <string name="reset">초기화</string>
     <string name="copy_edit">보정 값 복사</string>
     <string name="hold_for_original">누르고 있으면 원본</string>
+    <string name="split_compare">전후 분할 비교</string>
+    <string name="split_compare_area">원본과 보정본 분할 비교 영역</string>
+    <string name="edited_label">보정본</string>
     <string name="full_size_view" formatted="false">100% 보기</string>
     <string name="full_size_hint" formatted="false">100% · 끌어서 이동</string>
     <string name="auto">자동</string>
@@ -278,6 +281,15 @@
     <string name="horizontal_perspective">수평 원근</string>
     <string name="rotate_90">90° 회전</string>
     <string name="flip_horizontal">좌우 반전</string>
+    <string name="flip_vertical">상하 반전</string>
+    <string name="swap_orientation">비율 전환</string>
+    <string name="reset_crop">자르기 초기화</string>
+    <string name="crop_grid_label">안내선: %1$s</string>
+    <string name="crop_grid_thirds">3분할</string>
+    <string name="crop_grid_golden">황금비</string>
+    <string name="crop_grid_diagonal">대각선</string>
+    <string name="crop_grid_grid">6×6</string>
+    <string name="crop_grid_none">끄기</string>
     <string name="lens_correction">렌즈 보정</string>
     <string name="curve_all">전체</string>
     <string name="color_red">빨강</string>
@@ -289,6 +301,10 @@
     <string name="color_purple">보라</string>
     <string name="color_magenta">자홍</string>
     <string name="curve_reset">곡선 초기화</string>
+    <string name="curve_preset_linear">기본</string>
+    <string name="curve_preset_medium">중간 대비</string>
+    <string name="curve_preset_strong">강한 대비</string>
+    <string name="curve_preset_matte">매트</string>
     <string name="tone_curve">톤 곡선</string>
     <string name="mask_linear">선형 %1$d</string>
     <string name="mask_radial">원형 %1$d</string>
@@ -298,6 +314,9 @@
     <string name="add_radial">+ 원형</string>
     <string name="masks_hint">사진의 일부분만 보정하려면 마스크를 추가하세요. 피사체는 눈에 띄는 사람·동물·사물을, 배경은 그 나머지를, 하늘은 하늘을 휴대전화 안에서 찾아 줍니다. 브러시는 칠한 곳에, 선형은 하늘처럼 한쪽 전체에, 원형은 인물이나 사물 주변에, 색상은 하늘의 파랑처럼 고른 색에만 씁니다. 어떤 마스크든 한 가지 색으로 한정할 수 있습니다.</string>
     <string name="invert">반전</string>
+    <string name="mask_overlay">오버레이 표시</string>
+    <string name="duplicate_mask">복제</string>
+    <string name="reset_mask">보정 초기화</string>
     <string name="delete_mask">마스크 삭제</string>
     <string name="paint">칠하기</string>
     <string name="erase">지우개</string>

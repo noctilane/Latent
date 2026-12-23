@@ -123,15 +123,18 @@ internal fun MaskFrame(
     modifier: Modifier = Modifier,
     brushRadius: Float = DEFAULT_BRUSH_RADIUS,
     erasing: Boolean = false,
+    overlay: ImageBitmap? = null,
+    showOverlay: Boolean = true,
 ) {
     val areaLabel = stringResource(R.string.mask_area)
     val brush by rememberUpdatedState(brushRadius)
     val wiping by rememberUpdatedState(erasing)
     val aspect = picture.width.toFloat() / picture.height
-    // What a painted or detected mask covers, shown in red over the picture.
+    // What a mask covers, shown in red over the picture; falls back to the raster veil until the full range overlay arrives.
     val selectedMask = locals.getOrNull(selected)?.mask
-    val painted = remember(selectedMask, aspect) {
-        selectedMask?.takeIf { it.isRaster }?.let { paintedOverlay(it, aspect) }
+    val painted = remember(selectedMask, aspect, overlay, showOverlay) {
+        if (!showOverlay) null
+        else overlay ?: selectedMask?.takeIf { it.isRaster }?.let { paintedOverlay(it, aspect) }
     }
     val current by rememberUpdatedState(locals)
     val chosen by rememberUpdatedState(selected)

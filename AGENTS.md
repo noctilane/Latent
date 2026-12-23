@@ -9,26 +9,31 @@ you start it, and log it there when it is done.
 
 ### Who does what
 
-- **Claude Code** (code authoring & review): authors everything but the image decoders—editor, renderers and
-  shaders, library, backup, sync, location, map, UI, CI and docs—and reviews changes in Codex's area and the shared
-  seam. It may run on the owner's computer and in cloud sessions at the same time. **Claude Sonnet 5.5** may author
-  code and tests in Claude Code's area at a minimum reasoning effort of `high` (extended thinking); for changes on
-  the mandatory-review list below, **Claude Opus 5.5** is preferred and **Sonnet 5.5** requires `high` or `max`
-  extended thinking.
-- **Codex** (code authoring & review): authors the image decoders (TIFF, Sony ARW, DNG, lossless JPEG, JPEG XL with
-  `third_party/jxlatte`, the MPF preview), their tests and fixtures, and reviews changes in Claude Code's area and
-  the shared seam.
-- **Antigravity** (code review, dispatch & documentation; authors code only through Gemini 4 Hydrogen, on what the
-  owner assigns): dispatches reviews and reviews within its level through **Gemini 4 Hydrogen**, and gives a third
-  family's view through **Gemini 4 Neon** (**Gemini 4 Argon** when Neon cannot) or reviews through **Claude Opus 5.5** as the
-  routing below says, following
+Since 2026-12-23 the three agents are peers: each may author and review code, tests and docs anywhere in the
+repository, once the item is claimed on the board. Before that, authoring was divided by area and Antigravity wrote
+code only on items the owner assigned. What each one *looks after* below says who knows that code best and keeps
+its queue in [`docs/HANDOFF.md`](docs/HANDOFF.md), not who may change it.
+
+- **Claude Code** (code authoring & review): looks after everything but the image decoders—editor, renderers and
+  shaders, library, backup, sync, location, map, UI, CI and docs. It may run on the owner's computer and in cloud
+  sessions at the same time. **Claude Sonnet 5.5** may author code and tests at a minimum reasoning effort of `high`
+  (extended thinking); for changes on the mandatory-review list below, **Claude Opus 5.5** is preferred and
+  **Sonnet 5.5** requires `high` or `max` extended thinking.
+- **Codex** (code authoring & review): looks after the image decoders (TIFF, Sony ARW, DNG, lossless JPEG, JPEG XL
+  with `third_party/jxlatte`, the MPF preview), their tests and fixtures.
+- **Antigravity** (code authoring, review & dispatch): authors code, tests and their docs through **Gemini 4
+  Hydrogen**, on an `agy/` branch, following [`docs/agents/hydrogen.md`](docs/agents/hydrogen.md), and gets them to
+  `main` by the same rules as the other two. It dispatches reviews and reviews within its level through **Gemini 4
+  Hydrogen**, and gives a third family's view through **Gemini 4 Neon** (**Gemini 4 Argon** when Neon cannot) or
+  reviews through **Claude Opus 5.5** as the routing below says, following
   [`docs/architecture/antigravity-review-orchestration.md`](docs/architecture/antigravity-review-orchestration.md).
-  **Gemini 4 Hydrogen** may author code, tests and their docs for items the owner assigns to it, on an `agy/`
-  branch, following [`docs/agents/hydrogen.md`](docs/agents/hydrogen.md); every such pull request gets a
-  cross-family deep review, whatever its size. Otherwise Antigravity never changes source, tests, build files,
-  schemas or CI: it writes only under `docs/` (its own files, `docs/HANDOFF.md`, and owner-decision queues in
-  `docs/TODO.md`) and to agent governance files when asked by the owner. What it finds that needs code goes into the
-  PR review or the queue of the authoring agent whose area it is.
+  It also looks after the review and governance documents, and writes to agent governance files when asked by the
+  owner. What it finds while reviewing goes into the PR review or the queue of the agent whose change it is: it does
+  not patch a branch it is reviewing.
+- **A change in an area another agent looks after** says so in its claim, and reuses what that area already has:
+  ask on the board before writing a second parser, validator or path rule
+  ([`docs/DEVELOPMENT_GUIDE.md`](docs/DEVELOPMENT_GUIDE.md)). Whether it needs review, and who reviews it, is decided
+  as for any other change: by the mandatory-review list and the author's model family below.
 - **How code is written**, by every agent: [`docs/DEVELOPMENT_GUIDE.md`](docs/DEVELOPMENT_GUIDE.md), with a page
   for each agent's own work under [`docs/agents/`](docs/agents/) ([`claude-code.md`](docs/agents/claude-code.md),
   [`codex.md`](docs/agents/codex.md), [`hydrogen.md`](docs/agents/hydrogen.md)).
@@ -52,7 +57,7 @@ you start it, and log it there when it is done.
 
 ### Getting to main
 
-- **Small changes go straight to `main`**: documentation, tests, a small fix inside your own area with its test.
+- **Small changes go straight to `main`**: documentation, tests, a small fix with its test, in any area.
   Before pushing, bring `origin/main` in, run what CI runs as far as your setup can (`testDebugUnitTest lintDebug
   lintRelease assembleDebugAndroidTest`, then `git diff --exit-code -- app/schemas`), and push a fast-forward. An
   agent without the Android SDK (a cloud session) cannot prove a change itself, so it always opens a pull request.
@@ -89,7 +94,6 @@ you start it, and log it there when it is done.
   - permissions, network access, privacy or location data;
   - signing, the release and nightly workflows, or what CI checks;
   - a new dependency, native code, the ABIs, or an update of `third_party/`;
-  - another agent's area;
   - review governance: reviewer eligibility, mandatory-review triggers, fallback or independence rules, and merge
     gates, even when changed only in documentation or agent instructions. Apply the target branch's existing rules
     when assessing the PR; a proposed relaxation cannot qualify its own review.
