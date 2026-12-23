@@ -135,19 +135,6 @@ internal object WhiteEstimate {
         return temperature to tint
     }
 
-    /**
-     * An automatic white balance estimate taking the median of gray-world, gray-edge and white-patch so that
-     * a single misleading cue cannot skew the picture, capped to natural adjustment bounds.
-     */
-    fun auto(image: LinearImage): Pair<Float, Float> {
-        val estimates = of(image)?.all?.filter { light -> light.all { it > 0.0 } }?.takeIf { it.isNotEmpty() } ?: return 0f to 0f
-        val temps = estimates.map(::temperatureFor).sorted()
-        val tints = estimates.map(::tintFor).sorted()
-        val temp = temps[temps.size / 2].coerceIn(-AUTO_MAX_TEMPERATURE, AUTO_MAX_TEMPERATURE)
-        val tint = tints[tints.size / 2].coerceIn(-AUTO_MAX_TINT, AUTO_MAX_TINT)
-        return step(temp) to step(tint)
-    }
-
     private fun step(value: Float): Float = (value * 100f).roundToInt() / 100f
 
     private fun agreed(asked: List<Float>, most: Float): Float {
@@ -157,6 +144,4 @@ internal object WhiteEstimate {
     }
 
     private const val PATCH_RADIUS = 2
-    private const val AUTO_MAX_TEMPERATURE = 0.6f
-    private const val AUTO_MAX_TINT = 0.35f
 }

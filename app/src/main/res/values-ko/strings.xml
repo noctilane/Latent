@@ -727,13 +727,7 @@
     <string name="colour_pick_preparing">색상 선택 준비 중…</string>
     <string name="colour_pick_keys">방향키로 선택 위치를 옮기세요. Enter 또는 D-pad 가운데 버튼을 누르면 적용·취소로 이동합니다.</string>
     <string name="wb_pick_from_photo">스포이드</string>
-    <string name="wb_auto">자동 WB</string>
     <string name="wb_reset">WB 초기화</string>
-    <string name="wb_daylight">태양광</string>
-    <string name="wb_cloudy">흐림</string>
-    <string name="wb_shade">그늘</string>
-    <string name="wb_tungsten">백열등</string>
-    <string name="wb_fluorescent">형광등</string>
     <string name="wb_pick_hint">사진에서 흰색이나 회색의 무채색 영역을 선택해 화이트 밸런스를 맞추세요.</string>
     <string name="wb_pick_value">색온도 %1$s · 색조 %2$s</string>
     <string name="wb_pick_invalid">너무 밝거나 어두워 기준을 잡을 수 없습니다. 중간 톤의 무채색 영역을 선택하세요.</string>

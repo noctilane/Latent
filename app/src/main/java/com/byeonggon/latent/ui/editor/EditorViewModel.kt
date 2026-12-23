@@ -394,20 +394,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Sets white balance temperature and tint in one undo step (used by WB presets). */
+    /** Sets white balance temperature and tint in one undo step. */
     fun applyWhiteBalance(temperature: Float, tint: Float) = changeOnce { edit ->
         edit.copy(adjustments = edit.adjustments.copy(temperature = temperature, tint = tint))
-    }
-
-    /** Estimates a balanced temperature and tint from the picture's linear light. */
-    fun autoWhiteBalance() {
-        val current = source.value ?: return
-        viewModelScope.launch {
-            val (temperature, tint) = withContext(Dispatchers.Default) {
-                WhiteEstimate.auto(current.image.downscaled(ToneRenderer.OVERVIEW_EDGE))
-            }
-            applyWhiteBalance(temperature, tint)
-        }
     }
 
     private fun isCurrent(session: ColourPickSession): Boolean = picker === session &&

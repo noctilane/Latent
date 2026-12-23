@@ -754,6 +754,11 @@ private fun EditorPanel(
                                 FilledTonalButton(onClick = viewModel::beginWhiteBalancePick, enabled = enabled) {
                                     Text(stringResource(R.string.wb_pick_from_photo))
                                 }
+                                if (edit.adjustments.temperature != 0f || edit.adjustments.tint != 0f) {
+                                    TextButton(onClick = { viewModel.applyWhiteBalance(0f, 0f) }, enabled = enabled) {
+                                        Text(stringResource(R.string.wb_reset))
+                                    }
+                                }
                             }
                             FilterChip(
                                 selected = edit.monochrome,
@@ -763,16 +768,7 @@ private fun EditorPanel(
                             )
                         }
                         when (colorTools) {
-                            ColorTools.SLIDERS -> {
-                                Sliders(tab.controls, edit.adjustments, enabled, viewModel)
-                                WhiteBalanceRow(
-                                    temperature = edit.adjustments.temperature,
-                                    tint = edit.adjustments.tint,
-                                    enabled = enabled,
-                                    onAuto = viewModel::autoWhiteBalance,
-                                    onPreset = { viewModel.applyWhiteBalance(it.temperature, it.tint) },
-                                )
-                            }
+                            ColorTools.SLIDERS -> Sliders(tab.controls, edit.adjustments, enabled, viewModel)
                             ColorTools.MIXER -> MixerPanel(edit.mixer, enabled, viewModel::setMixer, viewModel::commit)
                             ColorTools.GRADING -> GradingPanel(edit.grading, enabled, viewModel::setGrading, viewModel::commit)
                         }

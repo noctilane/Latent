@@ -1,13 +1,6 @@
 package com.byeonggon.latent.ui.editor
 
 import android.graphics.Bitmap
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.byeonggon.latent.appContainer
 import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
@@ -25,7 +18,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,9 +33,6 @@ import kotlin.math.abs
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WhiteBalanceTest {
-    @get:Rule
-    val compose = createComposeRule()
-
     @Before
     fun resetApp() {
         forgetTheApplicationOfEarlierTests()
@@ -85,25 +74,7 @@ class WhiteBalanceTest {
     }
 
     @Test
-    fun autoWhiteBalanceCorrectsWarmSceneWithinBounds() {
-        val width = 40
-        val height = 40
-        val image = LinearImage(width, height)
-        for (y in 0 until height) for (x in 0 until width) {
-            val base = if ((x / 4 + y / 4) % 2 == 0) 0.35f else 0.65f
-            val i = y * width + x
-            image.red[i] = (base * 1.25f * LinearImage.MAX_LEVEL).toInt().toShort()
-            image.green[i] = (base * 1.00f * LinearImage.MAX_LEVEL).toInt().toShort()
-            image.blue[i] = (base * 0.75f * LinearImage.MAX_LEVEL).toInt().toShort()
-        }
-        val (temperature, tint) = WhiteEstimate.auto(image)
-        assertTrue("Expected negative temperature for warm scene, got $temperature", temperature < -0.15f)
-        assertTrue(temperature in -0.6f..0.6f)
-        assertTrue(tint in -0.35f..0.35f)
-    }
-
-    @Test
-    fun viewModelWhiteBalanceEyedropperAppliesAndCancelsCleanly() {
+    fun viewModelWhiteBalanceEyedropperAppliesResetsAndCancelsCleanly() {
         val app = RuntimeEnvironment.getApplication()
         val container = app.appContainer
         val folder = File(container.storage.root, "2026/2026-12-23").apply { mkdirs() }
@@ -156,10 +127,16 @@ class WhiteBalanceTest {
         assertEquals(picked.tint, vm.state.value.edit.adjustments.tint)
         assertTrue(vm.state.value.canUndo)
 
-        // Undo returns to As Shot (0, 0).
-        vm.undo()
+        // Reset WB clears both in one undo step.
+        vm.applyWhiteBalance(0f, 0f)
         assertEquals(0f, vm.state.value.edit.adjustments.temperature)
         assertEquals(0f, vm.state.value.edit.adjustments.tint)
+
+        // Undo returns to the picked values, and another undo returns to As Shot.
+        vm.undo()
+        assertEquals(picked.temperature, vm.state.value.edit.adjustments.temperature)
+        vm.undo()
+        assertEquals(0f, vm.state.value.edit.adjustments.temperature)
 
         // Cancel leaves edit untouched.
         vm.beginWhiteBalancePick()
@@ -169,37 +146,6 @@ class WhiteBalanceTest {
         assertNull(vm.state.value.colourPicker)
         assertEquals(0f, vm.state.value.edit.adjustments.temperature)
         vm.close()
-    }
-
-    @Test
-    fun whiteBalanceRowInvokesAutoAndPresets() {
-        var temperature by mutableFloatStateOf(0f)
-        var tint by mutableFloatStateOf(0f)
-        var autoClicks = 0
-
-        compose.setContent {
-            WhiteBalanceRow(
-                temperature = temperature,
-                tint = tint,
-                enabled = true,
-                onAuto = { autoClicks++ },
-                onPreset = { preset ->
-                    temperature = preset.temperature
-                    tint = preset.tint
-                },
-            )
-        }
-
-        compose.onNodeWithText("Auto WB").performClick()
-        assertEquals(1, autoClicks)
-
-        compose.onNodeWithText("Tungsten").performScrollTo().performClick()
-        assertEquals(WhiteBalancePreset.TUNGSTEN.temperature, temperature)
-        assertEquals(WhiteBalancePreset.TUNGSTEN.tint, tint)
-
-        compose.onNodeWithText("Reset WB").performScrollTo().performClick()
-        assertEquals(0f, temperature)
-        assertEquals(0f, tint)
     }
 
     private fun solidImage(width: Int, height: Int, red: Int, green: Int, blue: Int): LinearImage {
