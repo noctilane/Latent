@@ -16,16 +16,16 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 
 | # | What | Who | Size | Review |
 |---|---|---|---|---|
-| 1 | In review: auto colour for a raw, start from the camera's as-shot white balance and move only a little from it; try gray-edge and white-patch against gray-world on the same photos, scenes with a meant colour (a sunset, a tungsten room) included; no learned model or automatic grading | Claude Code | M | Codex (colour) |
+| 1 | Done ([PR #56](https://github.com/noctilane/Latent/pull/56)): auto colour for a raw, start from the camera's as-shot white balance and move only a little from it; try gray-edge and white-patch against gray-world on the same photos, scenes with a meant colour (a sunset, a tungsten room) included; no learned model or automatic grading | Claude Code | M | Codex (colour) |
 | 2 | Moved to 0.3.0 (owner, 2026-12-01; the CPU fallback works meanwhile). Sky mask on the GPU: convert the model again without `BROADCAST_TO` and `GATHER_ND`, which LiteRT's GPU delegate refuses (S24 report); CPU fallback and the numerical tests stay | Codex | S–M | Claude Code |
-| 3 | Sliders (UI guide task 3, §8.6): the fill runs from the reference (*Feather* at 0 fills from the middle today), "As Shot" at the centre of temperature and tint, a dot on a changed slider | Claude Code | S | – |
-| 4 | Filter panel: the Log LUT note only by the LUT row, not under every look | Claude Code | S | – |
-| 5 | Choices (UI guide task 4, §8.3): segmented buttons for theme and tab position; one selected style for filter chips (the library's kind chips are black today) | Claude Code | S | – |
-| 6 | One icon family (§7): the eight filled Material icons (close, more, delete, place, play, arrows, add) replaced by outline ones | Claude Code | S | – |
-| 7 | Empty states, the map's off card and button hierarchy (§8.2, §8.11, §8.14) checked screen by screen | Claude Code | S | – |
+| 3 | Done (`4c07d56`): sliders (UI guide task 3, §8.6): the fill runs from the reference (*Feather* at 0 fills from the middle today), "As Shot" at the centre of temperature and tint, a dot on a changed slider | Claude Code | S | – |
+| 4 | Done (`c281ea3`): filter panel: the Log LUT note only by the LUT row, not under every look | Claude Code | S | – |
+| 5 | Done (`7e81b2a`): choices (UI guide task 4, §8.3): segmented buttons for theme and tab position; one selected style for filter chips (the library's kind chips are black today) | Claude Code | S | – |
+| 6 | Done (`36579f2`): one icon family (§7): the eight filled Material icons (close, more, delete, place, play, arrows, add) replaced by outline ones | Claude Code | S | – |
+| 7 | Done (`c782cc6`): empty states, the map's off card and button hierarchy (§8.2, §8.11, §8.14) checked screen by screen | Claude Code | S | – |
 | 8 | Done: find by a range of dates picked on a calendar. Shutter speed and aperture need new columns in the Exif index (a Room migration, so a review) and wait | Claude Code | S | – |
 | 9 | Done (PR #68): share at a long side typed in, beside the fixed sizes (taken by Claude Code on the owner's word, 2026-12-01); the dialog is still to be tried on a phone | Claude Code | S | – |
-| 10 | Implemented in PR #58, Opus LGTM; CI/merge pending: rediscover intact trash bundles after reinstall; recovered entries do not expire, restore into capture-date folders, and retain originals/XMP | Codex | S–M | Claude Code |
+| 10 | Done ([PR #58](https://github.com/noctilane/Latent/pull/58)): rediscover intact trash bundles after reinstall; recovered entries do not expire, restore into capture-date folders, and retain originals/XMP | Codex | S–M | Claude Code |
 | 11 | Done: after an import, "N photos without a place" with a way to the Location screen (UX guide §10) | Claude Code | S | – |
 | 12 | Done: EOS 7D full-resolution 14-bit Canon CR2 (PR #51); other bodies and sRAW/mRAW development unsupported, CR3 waits for 0.3.0 | Codex | M | Claude Code |
 | 13 | Store: English screenshots, the new short descriptions, the closed test | Claude Code, owner | S | – |
@@ -33,7 +33,7 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 | 15 | Phone-made DNGs: Open Camera's and MotionCam's open as the phone took them (orientation, white balance, crop, opcode lists); Latent takes no photos itself, so these apps are how a phone without a raw mode of its own shoots one | Codex | S | Claude Code |
 | 16 | Done (PR #53): render version, before the release ([decision of 2026-10-29](architecture/decisions.md)): each saved edit, kept version and backup records the render version it was made with, 1 for 0.2.0; an edit without one is 0.1.0's and renders as today | Claude Code | S | Codex (edits and backups) |
 
-Order of Claude Code's items left (owner, 2026-10-29): 16 first, as the release needs it (done, PR #53), then 8 (done), 11 (done) and 1 (in review; [evaluation](auto-colour-evaluation.md)). Item 12
+Order of Claude Code's items left (owner, 2026-10-29): 16 first, as the release needs it (done, PR #53), then 8 (done), 11 (done) and 1 (done, PR #56; [evaluation](auto-colour-evaluation.md)). Of Claude Code's items only 13, the store, is open (2026-12-24). Item 12
 ([PR #51](https://github.com/noctilane/Latent/pull/51)) is merged at `f24232e`, including the reviewed
 Adobe two-illuminant profile and PR #55's tone correction (blue-to-black P2 resolved). Build and licence CI pass
 on integrated head `54dd6a7`; its tree matches the reviewed `4c1a183`. The owner judged both samples beside their
@@ -203,7 +203,7 @@ Each is small or medium, works offline, and needs no new permission.
 
 - ~~**Backup and restore**~~ of what lives only in the database, into one file the person keeps. *Done 2026-10-20, to be
   tried on the phones:* the way across a reinstall, a new phone, the release key and the package name
-  ([`BACKUP_FORMAT.md`](BACKUP_FORMAT.md)). Trash rediscovery is implemented in PR #58 (Opus LGTM; CI/merge pending); it cannot reconstruct lost database-only edits or the original restore path. Not done: a backup made by itself now and then into a folder the person chose, a file with a password.
+  ([`BACKUP_FORMAT.md`](BACKUP_FORMAT.md)). Trash rediscovery came with PR #58; it cannot reconstruct lost database-only edits or the original restore path. Not done: a backup made by itself now and then into a folder the person chose, a file with a password.
 
 ## How the work is split
 
