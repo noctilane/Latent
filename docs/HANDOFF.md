@@ -181,13 +181,14 @@ are on the mandatory-review list; the pull request's description keeps the list 
 
 - **`3172694`, find by aperture and shutter speed** (the Room schema and a migration). Schema 14 adds `aperture` and
   `exposureTime` to `media_items`, and `MIGRATION_13_14` sets `exifRead = 0` on every row so that `ExifIndex` reads
-  each file once more for the two. Please check: that nothing but `withoutExif` reads `exifRead`; what the one-time
-  second read costs in `LibraryViewModel.refresh()` (it runs before the trash is emptied and thumbnails are made);
-  that a file which read before and now throws leaves what was known (`ExifSummary.read` returns `NONE` for a
-  `RuntimeException`, as before); and the two ranges' arithmetic at their edges (`ApertureBand`, `ShutterBand`:
-  thirds of a stop on the APEX scale). Checks run here, fresh: `testDebugUnitTest` (977 cases, none failed, 33
-  skipped), `lintDebug lintRelease assembleDebugAndroidTest`, and `CommittedSchemaTest` brings a database made from
-  `13.json` to `14.json` with what it held. Not run: a phone.
+  each file once more for the two. Please check: that nothing but `withoutExif` reads `exifRead`; that the second
+  read cannot cost what the first found (`setExif` keeps a value the read does not find, since `fd146c5`:
+  `ExifInterface` swallows a read that fails part way and reports no tags, which would have erased camera, lens,
+  ISO and focal length for good); what the one-time second read costs (it is the last step of
+  `LibraryViewModel.refresh()` since `fd146c5`, but a refresh asked for meanwhile is still dropped until it ends);
+  and the two ranges' arithmetic at their edges (`ApertureBand`, `ShutterBand`: thirds of a stop on the APEX
+  scale). `CommittedSchemaTest` brings a database made from `13.json` to `14.json` with what it held;
+  `ExifIndexTest` reads a file again that has been cut short since. Not run: a phone.
 - **Automatic backups** (privacy and location data; deleting files from a folder of the person's). `AutomaticBackup`
   writes the existing backup file into a folder picked once (`OpenDocumentTree`, persisted read and write), when
   `LibraryViewModel.refresh()` finds the last a week old, as `latent-backup-auto-….zip.part` renamed once whole, and
