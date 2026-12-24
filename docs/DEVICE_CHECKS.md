@@ -109,6 +109,14 @@ a build from the computer".
 - [ ] **New.** Take the card out: the section says the folder cannot be read and offers another; an import started
       without the card fails with a message, and nothing half-copied is left in the library.
 - [ ] **New.** A card with thousands of files: note how long the listing takes compared with MTP.
+- [ ] **New (2026-12-24).** Take the card out while an import from it is copying: the import ends with a message
+      and what it had copied, and the app stays open (the reader's provider throws something of its own then,
+      which only a phone shows).
+- [ ] **New (2026-12-24).** Photos on this phone → choose a folder on a card in a reader, edit one of its photos
+      and give it a star. Take the card out and open the library: the photo is still listed (without its picture)
+      with its star; put the card back: the edit shows again. Then delete the photo from the card elsewhere and
+      come back: it is gone from the library. Not known without a phone: whether the system still calls the card's
+      volume mounted for a moment after it is out.
 
 ### Times
 

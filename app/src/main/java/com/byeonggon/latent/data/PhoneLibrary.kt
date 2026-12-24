@@ -54,7 +54,8 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
     private suspend fun listFrom(chosen: Set<String>): Int = coroutineScope {
         val dao = database.mediaDao()
         val known = dao.fromPhone()
-        val gone = known.filter { !File(it.path).exists() || (folderOf(it.path) !in chosen && it.edit == null) }
+        // A card that is out takes its files with it for now: they are away, not gone, and keep what was done to them.
+        val gone = known.filter { !File(it.path).exists() && !isAway(it.path) || (folderOf(it.path) !in chosen && it.edit == null) }
         gone.map { it.id }.chunked(500).forEach { dao.deleteByIds(it) }
         if (chosen.isEmpty()) return@coroutineScope 0
 
@@ -82,6 +83,15 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
             database.withTransaction { items.forEach { dao.insertUnlessKnown(it) } }
         }
         fresh.size
+    }
+
+    /**
+     * Whether the volume that held [path] is out: the system knows it in another state than mounted, or (a card
+     * taken out of its reader) no longer at all. What the phone itself holds is always mounted while the app runs.
+     */
+    private fun isAway(path: String): Boolean = when (Environment.getExternalStorageState(File(path))) {
+        Environment.MEDIA_MOUNTED, Environment.MEDIA_MOUNTED_READ_ONLY, null -> false
+        else -> true
     }
 
     /** The address by which the system knows the file at [path], for asking it to delete the file; null if it does not know it. */

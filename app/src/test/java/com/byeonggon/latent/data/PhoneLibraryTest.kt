@@ -173,6 +173,34 @@ class PhoneLibraryTest {
         assertEquals(setOf(kept.path, edited.path), dao.all().map { it.path }.toSet())
     }
 
+    /** A card in a reader is out more often than in: its photos are away then, not deleted, and keep what was done to them. */
+    @Test
+    fun keepsWhatIsOnACardThatIsOutForNow() = runBlocking {
+        val card = File(Environment.getExternalStorageDirectory().parentFile, "1234-5678/DCIM/100MSDCF").apply { mkdirs() }
+        val onCard = photo(card, "C.jpg")
+        val onPhone = photo(camera, "A.jpg")
+        rows.clear()
+        rows += arrayOf<Any?>(onCard.path, "DCIM/100MSDCF/", onCard.name, onCard.length(), 0L, 1)
+        rows += arrayOf<Any?>(onPhone.path, "DCIM/Camera/", onPhone.name, onPhone.length(), 0L, 1)
+        container.phoneLibrary.refresh(setOf("DCIM/100MSDCF/", "DCIM/Camera/"))
+        val edit = PhotoEdit(Adjustments(exposure = 1f)).toJson()
+        dao.all().single { it.path == onCard.path }.let { dao.setEdit(it.id, edit) }
+
+        // Pulled out: the files are not there, and the system lists and knows the card no more.
+        onCard.delete()
+        ShadowEnvironment.setExternalStorageState(card.parentFile!!.parentFile!!, Environment.MEDIA_UNKNOWN)
+        list(onPhone)
+        container.phoneLibrary.refresh(setOf("DCIM/100MSDCF/", "DCIM/Camera/"))
+
+        assertEquals(setOf(onCard.path, onPhone.path), dao.all().map { it.path }.toSet())
+        assertEquals(edit, dao.all().single { it.path == onCard.path }.edit)
+
+        // Back in with the photo deleted from it meanwhile: now it is gone.
+        ShadowEnvironment.setExternalStorageState(card.parentFile!!.parentFile!!, Environment.MEDIA_MOUNTED)
+        container.phoneLibrary.refresh(setOf("DCIM/100MSDCF/", "DCIM/Camera/"))
+        assertEquals(setOf(onPhone.path), dao.all().map { it.path }.toSet())
+    }
+
     @Test
     fun keepsAnEditAsSettingsAndNeverChangesThePhoto() = runBlocking {
         val original = photo(camera, "A.jpg", color = 0xFF606060.toInt())

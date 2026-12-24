@@ -430,29 +430,36 @@ request of its own; whoever is free takes one by claiming it under *In progress*
   JPEG with a new head over an old tail, and an unedited photo has no other copy. To check first on a phone:
   whether a library file of an earlier installation really reads as not writable; then write into a copy made
   through the provider and rename, as for the app's own files.
-- **SA-03, P2: `Trash.throwAway` does not put back what it moved**, as `Trash.restore` does since PR #58. A sidecar
-  or original that cannot be moved after the photo has gone leaves the row at the old path; the next refresh drops
-  it with a raw file's settings-only edit, its stars and albums, and the raw comes back as a recovered item apart
-  from its `.xmp`. The process dying in `restore` after the photo has moved strands `original-NAME` alone in its
-  bundle, which `rediscover` skips.
+- **SA-03, P2: what is left of it.** `Trash.throwAway` now puts back what it moved when a later move or the entry
+  fails (PR #77, below). Still open: the process dying in `restore` after the photo has moved strands
+  `original-NAME` alone in its bundle, which `rediscover` skips.
 - **SA-04, P2, needs a phone: trashing a phone photo may fail every time.** `PhoneLibrary.uriOf` builds
   `MediaStore.Files` URIs, which go to `MediaStore.createTrashRequest` in `ViewerViewModel` (no `try`) and
   `LibraryViewModel` (inside `whileBusy`, which catches `IOException` only). If the system's provider takes only
   image, video and audio item URIs there, as recalled from its source and not checked, the call throws
   `IllegalArgumentException`. `PhoneDeletionTest`'s provider takes anything; DEVICE_CHECKS' line for it is unticked.
-- **SA-05, P2 on phones with a card: phone photos' rows are dropped while their volume is out.**
-  `PhoneLibrary` takes `!File(path).exists()` as gone, guarded by the permission only, not by whether the volume is
-  mounted (`LibraryIndex` has that guard): photos listed from an SD card lose edits kept as settings, stars and
-  albums when the library is refreshed with the card out.
+- **SA-05: done in PR #77**, below; whether a card in a reader really reads as not mounted to
+  `Environment.getExternalStorageState(File)` once it is out waits for a phone.
 - **SA-06, P3: leftovers and a result not looked at.** `SyncEngine` ignores `writeExif`'s `false` (a file damaged
   by a failed write of its place would still be recorded as imported); `PhotoEnhancer.saveEdited` leaves a partial
   `.NAME-edited.jpg` when its write fails; an `.xmp` made but not written makes `Geotagger.writeSidecar` skip that
   file from then on. Each needs a second fault. `LocationViewModel.tagPending` and the callers of
   `TimelineImporter.import` do not catch everything a provider can throw.
 
-Done in PR #77, with tests seen failing first: a card pulled out between two files of a folder import
-(`FolderCameraSource.download` let the provider's exception through to a scope with no handler), and
-`GrantedFolder`'s three ways of opening a file, which now give the `IOException` their callers catch.
+Done in PR #77, with tests seen failing first, **for Codex's review with the rest of it**:
+
+- A card pulled out between two files of a folder import (`FolderCameraSource.download` let the provider's
+  exception through to a scope with no handler), and `GrantedFolder`'s three ways of opening a file, which now give
+  the `IOException` their callers catch.
+- `Trash.throwAway` puts back the photo and its sidecar when the original cannot go along or the entry cannot be
+  written, by the steps `Trash.restore` already took (now one `putBack` for both), without stopping for a cancel
+  between the moves. The test uses a name of 250 bytes, for which `original-` plus the name is one no file can
+  have: such a photo with a kept original could not be thrown away before either, and lost its place in the
+  library trying.
+- `PhoneLibrary` keeps the rows of photos whose volume is out (`Environment.getExternalStorageState(File)` says
+  anything but mounted), and drops them as before once the volume is back without them. To look at: a state of
+  `null`, which the system does not give and Robolectric does for a folder it was not told about, counts as
+  mounted, so that every other test's phone storage needs no word.
 
 ### 0.2.0: Claude Code's part (set by the owner, 2026-10-28)
 
