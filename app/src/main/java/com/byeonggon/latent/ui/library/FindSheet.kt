@@ -32,7 +32,7 @@ import com.byeonggon.latent.ui.common.DatesDialog
 import com.byeonggon.latent.ui.common.label
 import java.text.NumberFormat
 
-/** Searching the library: by name, camera, lens, ISO, focal length, when (up to days picked on a calendar), with a place, edited. Every change takes effect at once. */
+/** Searching the library: by name, camera, lens, ISO, focal length, aperture, shutter speed, when (up to days picked on a calendar), with a place, edited. Every change takes effect at once. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun FindSheet(state: LibraryUiState, viewModel: LibraryViewModel, onDismiss: () -> Unit) {
@@ -89,6 +89,24 @@ internal fun FindSheet(state: LibraryUiState, viewModel: LibraryViewModel, onDis
                     FilterChip(
                         selected = band in query.focal,
                         onClick = { viewModel.updateQuery { it.copy(focal = it.focal.toggled(band)) } },
+                        label = { Text(stringResource(band.label)) },
+                    )
+                }
+            }
+            Group(R.string.find_aperture) {
+                ApertureBand.entries.forEach { band ->
+                    FilterChip(
+                        selected = band in query.aperture,
+                        onClick = { viewModel.updateQuery { it.copy(aperture = it.aperture.toggled(band)) } },
+                        label = { Text(stringResource(band.label)) },
+                    )
+                }
+            }
+            Group(R.string.find_shutter) {
+                ShutterBand.entries.forEach { band ->
+                    FilterChip(
+                        selected = band in query.shutter,
+                        onClick = { viewModel.updateQuery { it.copy(shutter = it.shutter.toggled(band)) } },
                         label = { Text(stringResource(band.label)) },
                     )
                 }

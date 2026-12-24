@@ -648,6 +648,15 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="focal_wide">Wide, under 24 mm</string>
     <string name="focal_standard">24–70 mm</string>
     <string name="focal_tele">Long, over 70 mm</string>
+    <string name="find_aperture">Aperture</string>
+    <string name="aperture_wide">Wider than f/2.8</string>
+    <string name="aperture_middle">f/2.8–8</string>
+    <string name="aperture_narrow">Narrower than f/8</string>
+    <string name="find_shutter">Shutter speed</string>
+    <string name="shutter_long">1 s or longer</string>
+    <string name="shutter_slow">Slower than 1/60 s</string>
+    <string name="shutter_middle">1/60–1/500 s</string>
+    <string name="shutter_fast">Faster than 1/500 s</string>
     <string name="find_when">When</string>
     <string name="period_any">Any time</string>
     <string name="period_week">Last 7 days</string>

@@ -18,7 +18,16 @@ import java.io.File
 import java.io.IOException
 
 /** How a photo was taken, as far as it is searched by. */
-data class ExifSummary(val camera: String?, val lens: String?, val iso: Int?, val focalLength: Double?) {
+data class ExifSummary(
+    val camera: String?,
+    val lens: String?,
+    val iso: Int?,
+    val focalLength: Double?,
+    /** The f-number. */
+    val aperture: Double? = null,
+    /** In seconds. */
+    val exposureTime: Double? = null,
+) {
     companion object {
         val NONE = ExifSummary(null, null, null, null)
 
@@ -37,13 +46,16 @@ data class ExifSummary(val camera: String?, val lens: String?, val iso: Int?, va
                 lens = exif.getAttribute(ExifInterface.TAG_LENS_MODEL)?.trim()?.takeIf { it.isNotEmpty() },
                 iso = exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 },
                 focalLength = (if (equivalent > 0) equivalent.toDouble() else exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0.0)).takeIf { it > 0 },
+                // The two the viewer's line of details shows. A fraction over zero reads as infinite or as no number.
+                aperture = exif.getAttributeDouble(ExifInterface.TAG_F_NUMBER, 0.0).takeIf { it.isFinite() && it > 0 },
+                exposureTime = exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0).takeIf { it.isFinite() && it > 0 },
             )
         }
     }
 }
 
 /**
- * Reads the Exif that the library is searched by (camera, lens, ISO, focal length) from each file the
+ * Reads the Exif that the library is searched by (camera, lens, ISO, focal length, aperture, exposure time) from each file the
  * first time, in the background, and keeps it in the database. A file that cannot be read now is left
  * for the next time.
  */
@@ -71,7 +83,7 @@ class ExifIndex(private val storage: LibraryStorage, private val database: AppDa
             database.withTransaction {
                 for ((item, summary) in read) {
                     if (summary == null) continue
-                    dao.setExif(item.id, summary.camera, summary.lens, summary.iso, summary.focalLength)
+                    dao.setExif(item.id, summary.camera, summary.lens, summary.iso, summary.focalLength, summary.aperture, summary.exposureTime)
                     filled++
                 }
             }

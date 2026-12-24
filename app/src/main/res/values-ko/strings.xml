@@ -609,6 +609,15 @@
     <string name="focal_wide">광각, 24mm 미만</string>
     <string name="focal_standard">24–70mm</string>
     <string name="focal_tele">망원, 70mm 초과</string>
+    <string name="find_aperture">조리개</string>
+    <string name="aperture_wide">f/2.8보다 개방</string>
+    <string name="aperture_middle">f/2.8–8</string>
+    <string name="aperture_narrow">f/8보다 조임</string>
+    <string name="find_shutter">셔터 속도</string>
+    <string name="shutter_long">1초 이상</string>
+    <string name="shutter_slow">1/60초보다 느림</string>
+    <string name="shutter_middle">1/60–1/500초</string>
+    <string name="shutter_fast">1/500초보다 빠름</string>
     <string name="find_when">기간</string>
     <string name="period_any">전체</string>
     <string name="period_week">최근 7일</string>

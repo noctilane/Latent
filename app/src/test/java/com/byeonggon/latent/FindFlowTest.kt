@@ -43,7 +43,7 @@ class FindFlowTest {
             ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
             grantLibraryAccess()
             val folder = File(container.storage.root, "2026/2026-10-08").apply { mkdirs() }
-            // Two by the camera at low ISO, one by a phone at a high one.
+            // Two by the camera at low ISO, one by a phone at a high one: wide open and fast, in the middle, stopped down and long.
             for (number in 1..3) {
                 val photo = File(folder, "DSC0000$number.JPG")
                 val bitmap = Bitmap.createBitmap(48, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF405060.toInt() + number * 0x101010) }
@@ -51,6 +51,8 @@ class FindFlowTest {
                 ExifInterface(photo).apply {
                     setAttribute(ExifInterface.TAG_MODEL, if (number < 3) "ZV-E10" else "SM-S928N")
                     setAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, if (number < 3) "100" else "3200")
+                    setAttribute(ExifInterface.TAG_F_NUMBER, listOf("2/1", "4/1", "11/1")[number - 1])
+                    setAttribute(ExifInterface.TAG_EXPOSURE_TIME, listOf("1/1000", "1/125", "2/1")[number - 1])
                     saveAttributes()
                 }
                 val item = MediaItemEntity(path = photo.absolutePath, fileName = photo.name, kind = MediaKind.PHOTO, sizeBytes = photo.length(), capturedAt = 10_000L - number, importedAt = 1)
@@ -104,6 +106,28 @@ class FindFlowTest {
         // The search is still up, and the empty library has a clear button of its own: either takes the conditions off.
         compose.onAllNodesWithText("지우기")[0].performClick()
         waitForPhotos("DSC00001.JPG", "DSC00002.JPG", "DSC00003.JPG")
+    }
+
+    @Test
+    fun narrowsTheLibraryByApertureAndShutterSpeed() {
+        waitForPhotos("DSC00001.JPG", "DSC00002.JPG", "DSC00003.JPG")
+        openFind()
+        // Offered once every file has been read.
+        waitUntilShown("ZV-E10 (2)")
+        waitUntilShown("SM-S928N (1)")
+
+        compose.onNodeWithText("f/2.8보다 개방").performScrollTo().performClick()
+        waitForPhotos("DSC00001.JPG")
+        // Either range of a row will do.
+        compose.onNodeWithText("f/8보다 조임").performScrollTo().performClick()
+        waitForPhotos("DSC00001.JPG", "DSC00003.JPG")
+        // And the rows hold together.
+        compose.onNodeWithText("1초 이상").performScrollTo().performClick()
+        waitForPhotos("DSC00003.JPG")
+        compose.onNodeWithText("1초 이상").performScrollTo().performClick()
+        compose.onNodeWithText("1/60–1/500초").performScrollTo().performClick()
+        waitUntilShown("조건에 맞는 사진이 없습니다.")
+        assertTrue(photosShown().isEmpty())
     }
 
     @Test

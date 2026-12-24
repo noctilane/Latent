@@ -609,6 +609,15 @@
     <string name="focal_wide">広角、24mm 未満</string>
     <string name="focal_standard">24–70mm</string>
     <string name="focal_tele">望遠、70mm 超</string>
+    <string name="find_aperture">絞り</string>
+    <string name="aperture_wide">f/2.8 より開放</string>
+    <string name="aperture_middle">f/2.8–8</string>
+    <string name="aperture_narrow">f/8 より絞り込み</string>
+    <string name="find_shutter">シャッター速度</string>
+    <string name="shutter_long">1 秒以上</string>
+    <string name="shutter_slow">1/60 秒より遅い</string>
+    <string name="shutter_middle">1/60–1/500 秒</string>
+    <string name="shutter_fast">1/500 秒より速い</string>
     <string name="find_when">期間</string>
     <string name="period_any">すべて</string>
     <string name="period_week">最近 7 日</string>

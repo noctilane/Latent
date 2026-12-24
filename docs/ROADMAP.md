@@ -23,7 +23,7 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 | 5 | Done (`7e81b2a`): choices (UI guide task 4, §8.3): segmented buttons for theme and tab position; one selected style for filter chips (the library's kind chips are black today) | Claude Code | S | – |
 | 6 | Done (`36579f2`): one icon family (§7): the eight filled Material icons (close, more, delete, place, play, arrows, add) replaced by outline ones | Claude Code | S | – |
 | 7 | Done (`c782cc6`): empty states, the map's off card and button hierarchy (§8.2, §8.11, §8.14) checked screen by screen | Claude Code | S | – |
-| 8 | Done: find by a range of dates picked on a calendar. Shutter speed and aperture need new columns in the Exif index (a Room migration, so a review) and wait | Claude Code | S | – |
+| 8 | Done: find by a range of dates picked on a calendar. Shutter speed and aperture, which needed new columns in the Exif index (a Room migration, so a review), are in [PR #77](https://github.com/noctilane/Latent/pull/77), waiting for that review | Claude Code | S | Codex (the migration) |
 | 9 | Done (PR #68): share at a long side typed in, beside the fixed sizes (taken by Claude Code on the owner's word, 2026-12-01); the dialog is still to be tried on a phone | Claude Code | S | – |
 | 10 | Done ([PR #58](https://github.com/noctilane/Latent/pull/58)): rediscover intact trash bundles after reinstall; recovered entries do not expire, restore into capture-date folders, and retain originals/XMP | Codex | S–M | Claude Code |
 | 11 | Done: after an import, "N photos without a place" with a way to the Location screen (UX guide §10) | Claude Code | S | – |
@@ -44,7 +44,7 @@ four public phone samples and emulator exports pass; a real nonempty distortion 
 checks remain outstanding.
 
 Not in 0.2.0: the sky mask on the GPU (item 2, to 0.3.0), the colour-pipeline stages (item 13 below), backups made by themselves, carrying an Ultra HDR gain map through an edit, tap to select, video trim
-and LUTs, CR3, searching by shutter speed and aperture. The UI guide's tasks 4–7, handed to Codex before 0.1.0, are
+and LUTs, CR3. Searching by shutter speed and aperture was left out of the plan and came all the same (PR #77, 2026-12-24). The UI guide's tasks 4–7, handed to Codex before 0.1.0, are
 items 5–7 here and come back to Claude Code; Codex does not do them.
 
 ## Where the app stands, by stage of a typical edit
@@ -76,7 +76,8 @@ Each is small or medium, works offline, and needs no new permission.
 3. ~~**Find photos.**~~ *Done 2026-10-15:* by file name, camera, lens, ISO range, focal length (35 mm terms), when (7 and 30
    days, a year), with or without a place, edited or not; flags, stars, kinds and albums are filters of their own.
    The Exif is read once per file in the background into the database (`ExifIndex`). A range of dates picked on a
-   calendar came with 0.2.0. Not done: place names (a network service), shutter speed and aperture.
+   calendar came with 0.2.0, ranges of aperture and shutter speed after it (PR #77). Not done: place names (a
+   network service).
 4. ~~**Colour range mask.**~~ *Done 2026-10-15, to be judged on a phone:* "+ Colour" is a mask of the whole picture held to a
    hue (eight swatches, the mixer's) with a range slider; any mask can be held to one colour the same way, like the
    tone range. *Updated 2026-10-27:* pick from the photo with a crosshair/magnifier and explicit Apply/Cancel;

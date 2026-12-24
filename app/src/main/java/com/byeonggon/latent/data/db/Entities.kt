@@ -112,6 +112,10 @@ data class MediaItemEntity(
     val iso: Int? = null,
     /** In 35 mm terms where the file says, the lens's own otherwise. */
     val focalLength: Double? = null,
+    /** The f-number. */
+    val aperture: Double? = null,
+    /** In seconds. */
+    val exposureTime: Double? = null,
     @ColumnInfo(defaultValue = "0") val exifRead: Boolean = false,
 ) {
     /**

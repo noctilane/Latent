@@ -16,6 +16,9 @@ Smaller improvements after the first release: editing, consistency of the interf
   sRAW/mRAW files can be imported but cannot yet be developed. CR3 is not supported.
 - **Find by dates:** besides the last 7 or 30 days and a year, the library can be searched for the days picked on a
   calendar, from one day to any range.
+- **Find by aperture and shutter speed:** the search has a row for each beside ISO and focal length: wider than
+  f/2.8, f/2.8 to f/8 or narrower, and exposures of a second or longer, slower than 1/60 s, 1/60 to 1/500 s or
+  faster. After the update the app reads each photo's details once more, in the background, to learn the two.
 - **Photos without a place after an import:** the import's result says how many files came in without a location,
   with a way to the Location screen, where a Google Timeline export or the camera clock set right can still place
   them.

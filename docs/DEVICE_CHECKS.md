@@ -139,6 +139,11 @@ a build from the computer".
       the file name; the chip "Find · n conditions" beside the filters takes them off. A photo whose file says nothing
       (screenshots, downloads) is never found by a condition on it. Raw files are found by what their JPEG says;
       compare whether Sony ARW's lens names read the same way as the JPEG's.
+- [ ] **New (2026-12-24).** Find by aperture and shutter speed: after the update to the build that has them, every
+      file is read once more in the background (how long on the S24's 9,000 phone photos, and whether thumbnails of
+      newly added photos wait behind it); camera and ISO find photos meanwhile as before. Then the ranges find what
+      the viewer's line of details says: a phone's f/1.7 under "Wider than f/2.8", a kit lens at f/8 in the middle,
+      a tripod shot of some seconds under "1 s or longer", and whether an ARW says the same as its JPEG.
 - [ ] HEIF (a newer Sony in HEIF mode, or a phone set to HEIC): `.HIF`/`.HEIC` files show in the library with
       thumbnails, open in the viewer, edit in the editor, and "Save a copy" makes an `_edited.jpg` with the camera's
       Exif; the HEIF file itself is never changed (size and date the same), and a place found for it goes in a `.xmp`

@@ -73,6 +73,8 @@ class ExifIndexTest {
                 ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY to "1600",
                 ExifInterface.TAG_FOCAL_LENGTH to "23/1",
                 ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM to "35",
+                ExifInterface.TAG_F_NUMBER to "28/10",
+                ExifInterface.TAG_EXPOSURE_TIME to "1/60",
             ),
         )
         val plain = add("DSC00002.JPG", tags = mapOf(ExifInterface.TAG_FOCAL_LENGTH to "6/1"))
@@ -84,15 +86,38 @@ class ExifIndexTest {
         assertEquals("E PZ 18-105mm F4 G OSS", photo.lens)
         assertEquals(1600, photo.iso)
         assertEquals(35.0, photo.focalLength!!, 0.0)
+        assertEquals(2.8, photo.aperture!!, 1e-9)
+        assertEquals(1.0 / 60, photo.exposureTime!!, 1e-9)
         assertTrue(photo.exifRead)
         // Without the 35 mm figure the lens's own is taken; what the file does not say stays empty.
         val other = database.mediaDao().byId(plain)!!
         assertEquals(6.0, other.focalLength!!, 0.01)
         assertNull(other.camera)
         assertNull(other.iso)
+        assertNull(other.aperture)
+        assertNull(other.exposureTime)
         // Read once: nothing is left for the next time.
         assertEquals(0, index.run())
         assertEquals(listOf("ZV-E10"), database.mediaDao().observeCameras().first().map { it.name })
+    }
+
+    /** A hand-made file can put zero under a fraction: that is no aperture and no exposure time, not an endless one. */
+    @Test
+    fun takesAFractionOverZeroOrANegativeOneAsNothing() = runBlocking {
+        val overZero = add("DSC00003.JPG", tags = mapOf(ExifInterface.TAG_F_NUMBER to "28/0", ExifInterface.TAG_EXPOSURE_TIME to "1/0"))
+        val nothing = add("DSC00004.JPG", tags = mapOf(ExifInterface.TAG_F_NUMBER to "0/0", ExifInterface.TAG_EXPOSURE_TIME to "0/1"))
+        val long = add("DSC00005.JPG", tags = mapOf(ExifInterface.TAG_F_NUMBER to "16/1", ExifInterface.TAG_EXPOSURE_TIME to "30/1"))
+
+        assertEquals(3, index.run())
+
+        for (id in listOf(overZero, nothing)) {
+            val photo = database.mediaDao().byId(id)!!
+            assertNull(photo.aperture)
+            assertNull(photo.exposureTime)
+            assertTrue(photo.exifRead)
+        }
+        assertEquals(16.0, database.mediaDao().byId(long)!!.aperture!!, 0.0)
+        assertEquals(30.0, database.mediaDao().byId(long)!!.exposureTime!!, 0.0)
     }
 
     @Test

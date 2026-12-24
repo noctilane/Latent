@@ -20,12 +20,14 @@ class LibraryQueryTest {
         lens: String? = "E PZ 18-105mm F4 G OSS",
         iso: Int? = 100,
         focal: Double? = 35.0,
+        aperture: Double? = 4.0,
+        seconds: Double? = 1.0 / 125,
         at: String = "2026-10-14T03:00:00Z",
         located: Boolean = true,
     ) = MediaItemEntity(
         path = "/p/$name", fileName = name, kind = MediaKind.PHOTO, sizeBytes = 1, capturedAt = Instant.parse(at).toEpochMilli(), importedAt = 1,
         latitude = if (located) 37.5 else null, longitude = if (located) 127.0 else null,
-        camera = camera, lens = lens, iso = iso, focalLength = focal, exifRead = true,
+        camera = camera, lens = lens, iso = iso, focalLength = focal, aperture = aperture, exposureTime = seconds, exifRead = true,
     )
 
     private fun LibraryQuery.finds(item: MediaItemEntity, edited: Boolean = false) = accepts(item, now, zone) { edited }
@@ -52,6 +54,61 @@ class LibraryQueryTest {
         assertFalse(LibraryQuery(cameras = setOf("ZV-E10")).finds(shot(camera = null)))
         assertTrue(LibraryQuery(lenses = setOf("E PZ 18-105mm F4 G OSS")).finds(shot()))
         assertFalse(LibraryQuery(lenses = setOf("other")).finds(shot(lens = null)))
+    }
+
+    @Test
+    fun findsByTheRangesOfAperture() {
+        fun found(band: ApertureBand, fNumber: Double?) = LibraryQuery(aperture = setOf(band)).finds(shot(aperture = fNumber))
+        // A phone's f/1.7 and a fast lens's f/2.5 are wide; f/2.8 is the first of the middle range, as the name or as the number it stands for.
+        assertTrue(found(ApertureBand.WIDE, 1.7))
+        assertTrue(found(ApertureBand.WIDE, 2.5))
+        assertFalse(found(ApertureBand.WIDE, 2.8))
+        assertTrue(found(ApertureBand.MIDDLE, 2.8))
+        assertTrue(found(ApertureBand.MIDDLE, 2.8284))
+        assertTrue(found(ApertureBand.MIDDLE, 5.6))
+        assertTrue(found(ApertureBand.MIDDLE, 8.0))
+        assertFalse(found(ApertureBand.NARROW, 8.0))
+        assertTrue(found(ApertureBand.NARROW, 9.0))
+        assertTrue(found(ApertureBand.NARROW, 22.0))
+        // Each aperture a camera offers is in one range and no other.
+        for (fNumber in listOf(1.0, 1.2, 1.4, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6, 6.3, 7.1, 8.0, 9.0, 10.0, 11.0, 13.0, 16.0, 22.0, 32.0)) {
+            assertEquals("f/$fNumber", 1, ApertureBand.entries.count { it.accepts(fNumber) })
+        }
+        assertTrue(LibraryQuery(aperture = setOf(ApertureBand.WIDE, ApertureBand.NARROW)).finds(shot(aperture = 11.0)))
+        // No number a database could hold is taken for an aperture it is not.
+        for (fNumber in listOf(0.0, -2.8, Double.NaN, Double.POSITIVE_INFINITY)) assertEquals("f/$fNumber", 0, ApertureBand.entries.count { it.accepts(fNumber) })
+        assertTrue(found(ApertureBand.WIDE, Double.MIN_VALUE))
+        assertTrue(found(ApertureBand.NARROW, Double.MAX_VALUE))
+        assertFalse(found(ApertureBand.MIDDLE, null))
+        assertEquals(1, LibraryQuery(aperture = setOf(ApertureBand.WIDE, ApertureBand.NARROW)).count)
+    }
+
+    @Test
+    fun findsByTheRangesOfExposureTime() {
+        fun found(band: ShutterBand, seconds: Double?) = LibraryQuery(shutter = setOf(band)).finds(shot(seconds = seconds))
+        assertTrue(found(ShutterBand.LONG, 30.0))
+        assertTrue(found(ShutterBand.LONG, 1.0))
+        assertFalse(found(ShutterBand.LONG, 0.8))
+        assertTrue(found(ShutterBand.SLOW, 0.8))
+        assertTrue(found(ShutterBand.SLOW, 1.0 / 50))
+        assertFalse(found(ShutterBand.SLOW, 1.0 / 60))
+        // 1/60 s, also as a phone writes it, a little off.
+        assertTrue(found(ShutterBand.MIDDLE, 1.0 / 60))
+        assertTrue(found(ShutterBand.MIDDLE, 0.016667))
+        assertTrue(found(ShutterBand.MIDDLE, 1.0 / 64))
+        assertTrue(found(ShutterBand.MIDDLE, 1.0 / 500))
+        assertFalse(found(ShutterBand.FAST, 1.0 / 500))
+        assertTrue(found(ShutterBand.FAST, 1.0 / 640))
+        assertTrue(found(ShutterBand.FAST, 1.0 / 32000))
+        for (seconds in listOf(30.0, 4.0, 1.3, 1.0, 0.8, 0.5, 1.0 / 4, 1.0 / 15, 1.0 / 30, 1.0 / 50, 1.0 / 60, 1.0 / 80, 1.0 / 125, 1.0 / 250, 1.0 / 400, 1.0 / 500, 1.0 / 640, 1.0 / 1000, 1.0 / 4000)) {
+            assertEquals("$seconds s", 1, ShutterBand.entries.count { it.accepts(seconds) })
+        }
+        assertTrue(LibraryQuery(shutter = setOf(ShutterBand.LONG, ShutterBand.FAST)).finds(shot(seconds = 1.0 / 2000)))
+        for (seconds in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) assertEquals("$seconds s", 0, ShutterBand.entries.count { it.accepts(seconds) })
+        assertTrue(found(ShutterBand.FAST, Double.MIN_VALUE))
+        assertTrue(found(ShutterBand.LONG, Double.MAX_VALUE))
+        assertFalse(found(ShutterBand.MIDDLE, null))
+        assertEquals(1, LibraryQuery(shutter = setOf(ShutterBand.LONG)).count)
     }
 
     @Test

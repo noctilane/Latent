@@ -153,7 +153,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
-| Claude Code (cloud) | After the six editor pull requests of 2026-12-23 (#70 to #75): their changelog entries and phone checks, Korean and Japanese wording of their strings, the 0.2.0 table brought up to date, on-device parity cases for the new settings, and small follow-ups found on the way, a commit each (the owner's word, 2026-12-24: push on with what is open) | `claude/kind-turing-j6vfzj` | `CHANGELOG.md`, `docs/`, `app/src/main/res/values-ko/`, `app/src/main/res/values-ja/`, `app/src/androidTest/`, editor files as each commit says | 2026-12-24 |
+| Claude Code (cloud) | After the six editor pull requests of 2026-12-23 (#70 to #75): their changelog entries and phone checks, Korean and Japanese wording of their strings, the 0.2.0 table brought up to date, on-device parity cases for the new settings, and small follow-ups found on the way, a commit each (the owner's word, 2026-12-24: push on with what is open). Grown since by what the roadmap had left open, each a commit of its own that says whether it needs review: finding photos by aperture and shutter speed (a Room migration, 13 to 14: for Codex). It can be split into pull requests of their own if the owner allows this session more branches | `claude/kind-turing-j6vfzj` | `CHANGELOG.md`, `docs/`, `app/src/main/res/`, `app/src/androidTest/`, `data/db/`, `data/ExifIndex.kt`, `ui/library/` and their tests, `app/schemas/` | 2026-12-24 |
 
 ## For Codex
 
