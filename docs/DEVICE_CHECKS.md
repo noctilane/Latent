@@ -1,7 +1,7 @@
 # Checks that need a real phone
 
 Everything here passes on the JVM (Robolectric), but only a phone can say how it feels, looks and
-performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-10-23.
+performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-24.
 
 The sections run in the order of a pass on the phone after a nightly is installed: install or upgrade, import,
 library, editor (masks, HDR and phone raw files included), backup and restore, location and the map, sharing, then
@@ -263,6 +263,38 @@ a build from the computer".
       about 4 s, a raw exported in about 6 s on the S24 Ultra (measured); the S26 not yet.
 - [ ] Open a raw file in the editor and close it at once, then export it: the export starts without waiting for the
       editor's development to finish.
+- [ ] **New (2026-12-23, PRs #70 to #75).** Opening: an edited raw file or phone photo in the viewer shows its
+      edit from the first frame (the library's thumbnail, then the full rendering), never the unedited file for a
+      moment, also on the photos to either side while swiping; one whose stored edit cannot be read shows the file.
+      Note the time until the editor's first preview on a large raw file and a 50-megapixel JPEG, and until the
+      Filters tool's tiles are filled the first time it is opened.
+- [ ] **New.** White balance from the photo (Colour → *Pick neutral*, or `W`): on an ARW, a phone DNG and a JPEG,
+      tap a grey card or a white wall in shade: it comes out neutral and the rest plausible; a blown window and a
+      black shadow are refused with the reason and the last good sample is kept; Apply is one step of undo, Cancel
+      and Back none; *Reset WB* shows only once temperature or tint has moved.
+- [ ] **New.** Split before and after (the button on the picture, or `Y`): the divider follows the finger without
+      lag, both halves keep the crop and line up to the pixel, a slider moved meanwhile changes only the edited
+      half, and undoing back to an edit that changes no colour ends the split by itself. TalkBack reads the divider
+      and can move it.
+- [ ] **New.** Curves: the histogram behind the curve is readable without hiding the curve; the four presets and
+      two taps on a point (kept apart by more than a third of a second: nothing) behave as said.
+- [ ] **New.** Crop: 5:4 and 7:5, *Swap ratio*, *Flip vertically* (also on a photo already turned or mirrored by its
+      Exif), *Reset crop* keeping turns and straightening, and the guides (thirds, golden, diagonals, 6×6): whether
+      the diagonals and the 6×6 lines can be told from the picture, and whether the row of buttons wraps or scrolls
+      on a narrow phone at 200% text.
+- [ ] **New.** Mask overlay (Masks → *Show overlay*, or `O`): the red veil covers exactly what the mask changes,
+      tone and colour range included, on a subject, a sky, a brush, a linear and a radial mask; it keeps up with a
+      brush stroke and a dragged handle and is never the last mask's veil for a moment after another is chosen.
+      Whether its strength hides too much of the picture. *Duplicate* and *Reset adjustments* are one undo each.
+- [ ] **New.** A mask's Whites, Blacks and Vibrance, vibrance at −1 on a vivid colour too: the preview (graphics
+      processor) and the saved picture agree.
+- [ ] **New.** Vignette midpoint and feather, grain size, sharpening masking: with midpoint or feather away from 0
+      on a plain sky, no rings in the preview or the saved picture; grain at size −1, 0 and +1 on a full-size save
+      (how coarse +1 feels); masking at 1 leaves a sky's noise unsharpened and keeps edges crisp, with no step
+      between the bands of a large photo. The shaders for these were written without a phone to compile them on:
+      look in logcat for `GpuTone` and `GpuDetail` warnings, and run `GpuToneOnDeviceTest` and
+      `GpuDetailOnDeviceTest` (see the end). A Lightroom preset with a vignette midpoint, grain size and sharpening
+      masking set: compare with Lightroom, near and not equal.
 
 ### Subject and background masks (U²-Netp on LiteRT)
 

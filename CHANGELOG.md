@@ -22,6 +22,23 @@ Smaller improvements after the first release: editing, consistency of the interf
 - **Share at a size of one's own:** besides full size, 2048 and 1080 pixels, the viewer's Share menu takes a long side
   typed in, from 100 to 20,000 pixels. A picture smaller than that is shared at its own size; a raw file is developed
   at full size where the side asked for is more than the screen's rendering holds.
+- **White balance from the photo:** *Pick neutral* (or `W`) under temperature and tint takes a white or grey spot
+  of the picture and sets both so that it comes out neutral; a spot too bright or too dark to tell is refused, and
+  *Reset WB* goes back to As Shot.
+- **Before and after, side by side:** a button on the picture (or `Y`) splits it with a divider to drag, the
+  unedited picture on one side and the edit on the other, in the same crop.
+- **Curves** show the picture's histogram behind the curve; *Linear*, *Medium contrast*, *Strong contrast* and
+  *Matte* set a curve to start from, and a double tap takes a point off.
+- **Crop:** 5:4 and 7:5 beside the other shapes, *Swap ratio* for the same shape lying the other way, *Flip
+  vertically*, *Reset crop* for the rectangle alone (turns, flips and straightening stay), and guides to compose
+  by: thirds, the golden ratio, diagonals or a 6×6 grid (`O` goes through them).
+- **Masks** can be shown on the picture as a red veil (*Show overlay*, or `O`), which follows the mask's tone and
+  colour range too; a mask can be duplicated, its adjustments reset, and it has Whites, Blacks and Vibrance of its
+  own.
+- **Effects and detail:** a vignette has a *midpoint* (how far from the centre it starts) and a *feather* (how
+  gradually), grain a *size*, and sharpening a *masking* that keeps it to edges and off smooth areas such as a sky.
+  A photo edited before has all four at 0 and looks as it did. A Lightroom preset's values for them are taken on
+  import.
 
 ### Changed
 
@@ -44,6 +61,10 @@ Smaller improvements after the first release: editing, consistency of the interf
 - **Empty screens** show an icon, a sentence and one way on: a library narrowed to nothing offers *Show everything*,
   which takes off the kind, flag, stars and album at once. The map's card says that online maps are off. Secondary
   buttons are tonal rather than outlined, beside one filled button for the main action.
+- **Opening a photo:** the viewer shows an edited photo with its edit from the start, from the library's
+  thumbnail, while the full rendering is made, rather than the unedited file first; the editor draws the filters'
+  and LUTs' small previews when the Filters tool is opened, not for every photo, and no longer works the tones out
+  again for a change of sharpening or noise reduction alone.
 - **Edits keep their look:** an edit saved from now on records which version of the app's rendering it was begun
   with, so a later change to how photos are developed leaves it as it was. Edits saved with 0.1.0 have no such
   record and take 0.2.0's rendering.
