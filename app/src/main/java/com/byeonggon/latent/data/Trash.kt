@@ -105,12 +105,53 @@ class Trash(
         val original = storage.keptOriginal(file)
         val folder = storage.trashFolder(item.id)
         val kept = File(folder, file.name)
-        storage.move(file, kept)
-        sidecarOf(file).takeIf(storage::exists)?.let { storage.move(it, sidecarOf(kept)) }
-        original?.let { storage.move(it, File(folder, ORIGINAL + file.name)) }
-        mediaDao.setPlace(item.id, kept.path, System.currentTimeMillis(), item.path)
+        // Once files start moving, finish the entry or put them back before observing cancellation: a photo left
+        // in the trash under an entry that says it is in the library is taken for deleted at the next look.
+        withContext(NonCancellable) {
+            val moved = mutableListOf<Pair<File, File>>()
+            fun move(source: File, destination: File) {
+                storage.move(source, destination)
+                moved += source to destination
+            }
+            try {
+                move(file, kept)
+                sidecarOf(file).takeIf(storage::exists)?.let { move(it, sidecarOf(kept)) }
+                original?.let { move(it, File(folder, ORIGINAL + file.name)) }
+                mediaDao.setPlace(item.id, kept.path, System.currentTimeMillis(), item.path)
+            } catch (failure: Exception) {
+                putBack(moved, failure)
+                // Only an empty folder goes: what could not be put back stays to be found.
+                folder.delete()
+                throw failure
+            }
+        }
         // Gallery apps see the file gone.
         storage.publish(file)
+    }
+
+    /**
+     * Puts back, the last first, what [moved] lists as gone from its first place to its second. What cannot go back
+     * stays where it is and is added to [failure].
+     */
+    private fun putBack(moved: List<Pair<File, File>>, failure: Exception) {
+        for ((source, destination) in moved.asReversed()) {
+            try {
+                // A concurrent outside writer must not lose its file to rollback either.
+                if (storage.exists(source)) throw IOException("Cannot roll back ${source.name}: its place is occupied")
+                if (source.name == destination.name) {
+                    storage.move(destination, source)
+                } else {
+                    // SAF renames before moving. Rename only after returning to the first folder, where the old
+                    // name is free, rather than beside a file of that name in the second.
+                    val returned = File(source.parentFile, destination.name)
+                    if (storage.exists(returned)) throw IOException("Cannot roll back ${source.name}: its temporary place is occupied")
+                    storage.move(destination, returned)
+                    storage.move(returned, source)
+                }
+            } catch (rollbackFailure: Exception) {
+                failure.addSuppressed(rollbackFailure)
+            }
+        }
     }
 
     /** Puts files back where they were in the library; beside it under another name if that place is taken now. */
@@ -143,24 +184,7 @@ class Trash(
                 }
                 mediaDao.setPlace(item.id, target.path, null, null)
             } catch (failure: Exception) {
-                for ((source, destination) in moved.asReversed()) {
-                    try {
-                        // A concurrent outside writer must not lose its file to rollback either.
-                        if (storage.exists(source)) throw IOException("Cannot roll back ${source.name}: its place is occupied")
-                        if (source.name == destination.name) {
-                            storage.move(destination, source)
-                        } else {
-                            // SAF renames before moving. Rename only after returning to the bundle,
-                            // where the old name is free, rather than beside a colliding library file.
-                            val returned = File(source.parentFile, destination.name)
-                            if (storage.exists(returned)) throw IOException("Cannot roll back ${source.name}: its temporary place is occupied")
-                            storage.move(destination, returned)
-                            storage.move(returned, source)
-                        }
-                    } catch (rollbackFailure: Exception) {
-                        failure.addSuppressed(rollbackFailure)
-                    }
-                }
+                putBack(moved, failure)
                 throw failure
             }
         }
