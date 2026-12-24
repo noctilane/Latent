@@ -17,7 +17,7 @@ phone's location, and develops them: raw files included, without a cloud or an a
   same way.
 - **Edits** with exposure and tone curves, white balance (also picked from a grey spot of the photo), colour mixer
   and grading, texture, clarity, dehaze, vignette and grain, sharpening and noise reduction, filters (Lightroom
-  presets and `.cube` LUTs can be imported), cropping with guides and perspective, masks (linear, radial, brush,
+  presets, `.xmp` or `.lrtemplate`, and `.cube` LUTs can be imported, and a look saved as an `.xmp` preset), cropping with guides and perspective, masks (linear, radial, brush,
   colour range, tone range) and spot healing, with the edit beside the unedited picture at any time. Edits stay
   editable; a JPEG's original is kept and can be restored.
 - **Finds the subject** of a photo, its background or its sky, for a mask in one tap: worked out on the phone by
