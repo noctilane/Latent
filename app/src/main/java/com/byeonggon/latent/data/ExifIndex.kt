@@ -11,6 +11,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -59,11 +63,19 @@ data class ExifSummary(
  * first time, in the background, and keeps it in the database. A file that cannot be read now is left
  * for the next time.
  */
-class ExifIndex(private val storage: LibraryStorage, private val database: AppDatabase) {
+class ExifIndex(private val storage: LibraryStorage, private val database: AppDatabase, private val read: (File) -> ExifSummary? = ExifSummary::read) {
     private companion object {
         const val BATCH = 200
         const val READERS = 4
     }
+
+    private val _left = MutableStateFlow(0)
+
+    /**
+     * How many files a read that is under way has still to look at; 0 while none is. Until then they are not found by
+     * what is read here, which Find says: after an update that adds a value, that is every file of the library.
+     */
+    val left: StateFlow<Int> = _left.asStateFlow()
 
     /** Reads what has not been read yet. Returns how many items it filled in. */
     suspend fun run(canReadPhoneFiles: Boolean = true): Int = withContext(Dispatchers.IO) {
@@ -72,21 +84,28 @@ class ExifIndex(private val storage: LibraryStorage, private val database: AppDa
         val permits = Semaphore(READERS)
         var filled = 0
         var after = 0L
-        while (true) {
-            ensureActive()
-            val batch = dao.withoutExif(after, BATCH)
-            if (batch.isEmpty()) break
-            after = batch.last().id
-            val read: List<Pair<MediaItemEntity, ExifSummary?>> = coroutineScope {
-                batch.map { item -> async { item to permits.withPermit { summaryOf(item, canReadPhoneFiles) } } }.awaitAll()
-            }
-            database.withTransaction {
-                for ((item, summary) in read) {
-                    if (summary == null) continue
-                    dao.setExif(item.id, summary.camera, summary.lens, summary.iso, summary.focalLength, summary.aperture, summary.exposureTime)
-                    filled++
+        try {
+            _left.value = dao.countWithoutExif()
+            while (true) {
+                ensureActive()
+                val batch = dao.withoutExif(after, BATCH)
+                if (batch.isEmpty()) break
+                after = batch.last().id
+                val read: List<Pair<MediaItemEntity, ExifSummary?>> = coroutineScope {
+                    batch.map { item -> async { item to permits.withPermit { summaryOf(item, canReadPhoneFiles) } } }.awaitAll()
                 }
+                database.withTransaction {
+                    for ((item, summary) in read) {
+                        if (summary == null) continue
+                        dao.setExif(item.id, summary.camera, summary.lens, summary.iso, summary.focalLength, summary.aperture, summary.exposureTime)
+                        filled++
+                    }
+                }
+                // Looked at, also those left for the next time.
+                _left.update { (it - batch.size).coerceAtLeast(0) }
             }
+        } finally {
+            _left.value = 0
         }
         filled
     }
@@ -95,6 +114,6 @@ class ExifIndex(private val storage: LibraryStorage, private val database: AppDa
         // A video carries no Exif.
         item.kind == MediaKind.VIDEO -> ExifSummary.NONE
         item.origin == MediaOrigin.PHONE && !canReadPhoneFiles -> null
-        else -> ExifSummary.read(File(item.path))
+        else -> read(File(item.path))
     }
 }

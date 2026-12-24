@@ -637,6 +637,10 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="find">Find</string>
     <string name="find_clear">Clear</string>
     <string name="find_name">Part of the file name</string>
+    <plurals name="find_reading">
+        <item quantity="one">Still reading the details of %d photo. Until then it may not be found by camera, lens or exposure.</item>
+        <item quantity="other">Still reading the details of %d photos. Until then they may not be found by camera, lens or exposure.</item>
+    </plurals>
     <string name="find_camera">Camera</string>
     <string name="find_lens">Lens</string>
     <string name="find_iso">ISO</string>

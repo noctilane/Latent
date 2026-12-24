@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.byeonggon.latent.R
@@ -65,6 +66,13 @@ internal fun FindSheet(state: LibraryUiState, viewModel: LibraryViewModel, onDis
                 label = { Text(stringResource(R.string.find_name)) },
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (options.reading > 0) {
+                Text(
+                    pluralStringResource(R.plurals.find_reading, options.reading, options.reading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (options.cameras.isNotEmpty()) {
                 Group(R.string.find_camera) {
                     named(options.cameras, query.cameras) { chosen -> viewModel.updateQuery { it.copy(cameras = chosen) } }

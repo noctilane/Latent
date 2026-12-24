@@ -598,6 +598,9 @@
     <string name="find">検索</string>
     <string name="find_clear">クリア</string>
     <string name="find_name">ファイル名の一部</string>
+    <plurals name="find_reading">
+        <item quantity="other">写真 %d 枚の撮影情報を読み込んでいます。読み終わるまで、カメラ、レンズ、露出では見つからないことがあります。</item>
+    </plurals>
     <string name="find_camera">カメラ</string>
     <string name="find_lens">レンズ</string>
     <string name="find_iso">ISO</string>

@@ -146,6 +146,38 @@ class ExifIndexTest {
         assertEquals(1.8, again.aperture!!, 1e-9)
     }
 
+    /** What Find says while files are read: how many are still to be looked at, and nothing once the read is over. */
+    @Test
+    fun saysHowManyFilesAReadHasStillToLookAt() = runBlocking {
+        add("DSC00008.JPG", tags = mapOf(ExifInterface.TAG_MODEL to "ZV-E10"))
+        add("DSC00009.JPG", tags = mapOf(ExifInterface.TAG_MODEL to "ZV-E10"))
+        add("clip.MP4", kind = MediaKind.VIDEO)
+        val gone = add("DSC00010.JPG", write = false)
+        val seen = java.util.Collections.synchronizedList(ArrayList<Int>())
+        lateinit var watched: ExifIndex
+        watched = ExifIndex(storage, database) { file ->
+            seen += watched.left.value
+            ExifSummary.read(file)
+        }
+        assertEquals(0, watched.left.value)
+
+        assertEquals(3, watched.run())
+
+        // All four while the first batch is read, the one that cannot be read now among them.
+        assertEquals(listOf(4, 4, 4), seen.toList())
+        assertEquals(0, watched.left.value)
+        assertFalse(database.mediaDao().byId(gone)!!.exifRead)
+
+        // And nothing after a read that was stopped.
+        val stopped = ExifIndex(storage, database) { throw kotlinx.coroutines.CancellationException("stopped") }
+        try {
+            stopped.run()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // As a view model that is cleared stops it.
+        }
+        assertEquals(0, stopped.left.value)
+    }
+
     @Test
     fun countsTheCamerasAndLensesOfThePhotosThatAreNotInTheTrash() = runBlocking {
         add("DSC00001.JPG", tags = mapOf(ExifInterface.TAG_MODEL to "ZV-E10"))

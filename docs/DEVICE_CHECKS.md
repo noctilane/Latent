@@ -140,8 +140,10 @@ a build from the computer".
       (screenshots, downloads) is never found by a condition on it. Raw files are found by what their JPEG says;
       compare whether Sony ARW's lens names read the same way as the JPEG's.
 - [ ] **New (2026-12-24).** Find by aperture and shutter speed: after the update to the build that has them, every
-      file is read once more in the background (how long on the S24's 9,000 phone photos, and whether thumbnails of
-      newly added photos wait behind it); camera and ISO find photos meanwhile as before. Then the ranges find what
+      file is read once more in the background (how long on the S24's 9,000 phone photos; thumbnails of newly added
+      photos and the trash no longer wait behind it, and leaving and coming back to the app still picks up a file
+      put into the folder meanwhile); camera and ISO find photos meanwhile as before, and 찾기 says under its
+      title how many photos are still being read, counting down, and nothing once it is done. Then the ranges find what
       the viewer's line of details says: a phone's f/1.7 under "Wider than f/2.8", a kit lens at f/8 in the middle,
       a tripod shot of some seconds under "1 s or longer", and whether an ARW says the same as its JPEG.
 - [ ] HEIF (a newer Sony in HEIF mode, or a phone set to HEIC): `.HIF`/`.HEIC` files show in the library with

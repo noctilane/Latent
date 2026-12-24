@@ -37,6 +37,9 @@ interface MediaDao {
     @Query("SELECT * FROM media_items WHERE exifRead = 0 AND id > :after ORDER BY id LIMIT :limit")
     suspend fun withoutExif(after: Long, limit: Int): List<MediaItemEntity>
 
+    @Query("SELECT COUNT(*) FROM media_items WHERE exifRead = 0")
+    suspend fun countWithoutExif(): Int
+
     /**
      * Notes what a read of the file's Exif found. A value the read did not find keeps what an earlier read left: a
      * schema that adds a value has every file read again, and a file that gives nothing that time (cut short since,

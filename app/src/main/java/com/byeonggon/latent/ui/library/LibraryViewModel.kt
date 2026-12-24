@@ -92,6 +92,8 @@ data class FindOptions(
     val cameras: List<NameCount> = emptyList(),
     val lenses: List<NameCount> = emptyList(),
     val years: List<Int> = emptyList(),
+    /** How many files are still to be read for their camera, lens and exposure just now; they are not found by those yet. */
+    val reading: Int = 0,
 )
 
 data class LibraryDay(val date: LocalDate, val items: List<MediaItemEntity>)
@@ -218,10 +220,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         )
     }.flowOn(Dispatchers.Default)
 
-    private data class Extras(val trashCount: Int, val albums: List<AlbumSummary>, val shownAlbum: Long?, val cameras: List<NameCount>, val lenses: List<NameCount>)
+    private data class Extras(val trashCount: Int, val albums: List<AlbumSummary>, val shownAlbum: Long?, val cameras: List<NameCount>, val lenses: List<NameCount>, val reading: Int)
 
     val state: StateFlow<LibraryUiState> =
-        combine(listed, activity, edits.copied, showingTrash, combine(combine(trash.items.map { it.size }, albumDao.observeAll(), album) { trashCount, albums, shown -> Triple(trashCount, albums, shown) }, mediaDao.observeCameras(), mediaDao.observeLenses()) { (trashCount, albums, shown), cameras, lenses -> Extras(trashCount, albums, shown, cameras, lenses) }) { listed, activity, copied, inTrash, extras ->
+        combine(listed, activity, edits.copied, showingTrash, combine(combine(trash.items.map { it.size }, albumDao.observeAll(), album) { trashCount, albums, shown -> Triple(trashCount, albums, shown) }, mediaDao.observeCameras(), mediaDao.observeLenses(), container.exifIndex.left) { (trashCount, albums, shown), cameras, lenses, reading -> Extras(trashCount, albums, shown, cameras, lenses, reading) }) { listed, activity, copied, inTrash, extras ->
             val (trashCount, albums, shownAlbum, cameras, lenses) = extras
             // A photo that is no longer listed, deleted or filtered out, is no longer selected either.
             val shown = listed.days.flatMapTo(HashSet()) { day -> day.items.map { it.id } }
@@ -237,11 +239,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 trashCount = trashCount,
                 albums = albums,
                 album = albums.firstOrNull { it.album.id == shownAlbum },
-                findOptions = listed.findOptions.copy(cameras = cameras, lenses = lenses),
+                findOptions = listed.findOptions.copy(cameras = cameras, lenses = lenses, reading = extras.reading),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     private var refreshing: Job? = null
+    private var readingExif: Job? = null
 
     init {
         refresh()
@@ -250,8 +253,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /**
      * Brings the library in line with its folder: forgets what was deleted elsewhere, adds what was put
      * there, empties the trash of what is old enough, and makes the thumbnails; then a backup into the
-     * folder chosen for it, if one is due, and the Exif the library is searched by, of the files not read yet.
-     * Done when the library opens and when storage access is given.
+     * folder chosen for it, if one is due. Then the Exif the library is searched by is read from the files it has
+     * not been read from, apart from this: after an update that has every file read once more that takes long, and
+     * the library is still brought in line each time it comes back to the front. Done when the library opens and
+     * when storage access is given.
      */
     fun refresh() {
         if (refreshing?.isActive == true) return
@@ -265,8 +270,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             trash.emptyExpired(keptDays = container.settings.settings.first().trashKeptDays)
             makeThumbnails()
             container.backUpIfDue()
-            // Last: after an update that has every file read once more it takes the longest, and nothing above waits for it.
-            container.exifIndex.run(canReadPhoneFiles = LibraryStorage.canReadMedia(getApplication()))
+            if (readingExif?.isActive != true) {
+                readingExif = viewModelScope.launch { container.exifIndex.run(canReadPhoneFiles = LibraryStorage.canReadMedia(getApplication())) }
+            }
         }
     }
 
