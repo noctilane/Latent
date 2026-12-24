@@ -206,6 +206,30 @@ class AutomaticBackupTest {
         assertEquals(made.toSet(), own())
     }
 
+    /**
+     * A file in the place of one of the newest is none of the four that stay: an older backup does not make way
+     * for it, or the folder would hold fewer backups that can be restored than it is said to.
+     */
+    @Test
+    fun aFileInThePlaceOfTheNewestBackupDoesNotCostAnOlderOne() = runBlocking {
+        val automatic = automatic()
+        val made = (0..3).map { week ->
+            now = NOW + week * AutomaticBackup.EVERY
+            assertTrue(automatic.runIfDue())
+            names().last()
+        }
+        put(made.last(), "put in its place by another app")
+
+        now = NOW + 4 * AutomaticBackup.EVERY
+        assertTrue(automatic.runIfDue())
+
+        val newest = (names() - made.toSet()).single()
+        assertEquals((made + newest).sorted(), names())
+        made.dropLast(1).forEach { assertEquals(it, 1, phone.restorer().inspect(File(folder, it)).filters) }
+        assertEquals("put in its place by another app", File(folder, made.last()).readText())
+        assertEquals((made.dropLast(1) + newest).toSet(), own())
+    }
+
     /** The same of a file that only grew or shrank: it is not read to its end to be told from the backup. */
     @Test
     fun aBackupThatWasChangedSinceIsNotDeleted() = runBlocking {
@@ -581,6 +605,45 @@ class AutomaticBackupTest {
         assertNull(settings.settings.first().backupFolder)
         assertNull(automatic.failure.value)
         assertEquals(0L, lastAt())
+        assertEquals(emptySet<String>(), own())
+    }
+
+    /**
+     * What is deleted for a folder turned off is the backup this try wrote, and only that: a file another writer
+     * put in its place in that moment is not this try's to delete.
+     */
+    @Test
+    fun aFolderTurnedOffAsTheFileGotItsNameDoesNotCostAnothersFileOfThatName() = runBlocking {
+        lateinit var automatic: AutomaticBackup
+        SystemFilesProvider.afterRename = {
+            put(FIRST, "another's, put in its place")
+            runBlocking { automatic.useFolder(null) }
+        }
+        automatic = automatic()
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(listOf(FIRST), names())
+        assertEquals("another's, put in its place", File(folder, FIRST).readText())
+        assertNull(automatic.failure.value)
+        assertEquals(emptySet<String>(), own())
+    }
+
+    /** A backup that cannot be read just then cannot be told from another's file: it is left, and that is said. */
+    @Test
+    fun saysWhenABackupForAFolderTurnedOffMayStillBeThere() = runBlocking {
+        lateinit var automatic: AutomaticBackup
+        SystemFilesProvider.afterRename = {
+            SystemFilesProvider.openFails = IllegalStateException("cannot be read now")
+            runBlocking { automatic.useFolder(null) }
+        }
+        automatic = automatic()
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(listOf(FIRST), names())
+        assertEquals(AutomaticBackupFailure.LEFT_BEHIND, automatic.failure.value)
+        assertNull(settings.settings.first().backupFolder)
         assertEquals(emptySet<String>(), own())
     }
 

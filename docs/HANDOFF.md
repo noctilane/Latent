@@ -208,6 +208,7 @@ are on the mandatory-review list; the pull request's description keeps the list 
   that holds what was just written is.
 - P3, a photo named as a kept original is (`original-…`) stayed half way to the trash for ever: the trash looks
   for an unfinished move by its entry's own name before the filter for photos found without one.
+- **Its second review, at `e92f504`** ([on the pull request](https://github.com/noctilane/Latent/pull/77#pullrequestreview-6499575115)): two P2 and a P3, answered in the commit after it, the two P2 with cases seen failing first. A backup that is not to stay (its folder turned off as it got its name) was deleted by its place alone, which the first answer brought in: it is deleted only while it holds what was written, and when that cannot be told the settings say a backup may have been left (`LEFT_BEHIND`, a new message in three languages). A file in the place of one of the newest took one of the four places, so an older whole backup made way for it: only backups read and found whole count, which reads up to four of them a week once the folder holds four. `PRIVACY.md` says which files may be read and when, no longer "nothing else".
 - **Not closed, to weigh:** between the last read of a backup and its deletion another writer can still replace it;
   a document provider offers no delete-if-unchanged. A provider that keeps a file's address through a rename and
   allows two files of one name can have a failed rename read as failed though it was done; the backup is then

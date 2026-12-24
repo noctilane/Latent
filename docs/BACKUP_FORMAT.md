@@ -25,8 +25,11 @@ it notes each name it wrote with the length and SHA-256 of what it wrote under i
 the file once more and finding it the same, so a backup of another phone, of the app before it was installed again,
 or of a second installation given the same folder (the debug build beside the nightly) is never deleted, whatever
 its name, and neither is a file that has taken the name of one of its own since; such a folder then holds four of
-each. A file that no longer holds what was written is dropped from the list; one that cannot be read, or whose name
-two files have, waits. A folder turned off or changed while a backup is given its name keeps no file of that try. A name later than the backup just made is of a clock that was ahead once, and such
+each. A file that no longer holds what was written is dropped from the list and is none of the four; one that
+cannot be read, or whose name two files have, is neither counted nor deleted, so an older backup makes way only once
+three newer ones have been read and found whole. A folder turned off or changed while a backup is given its name
+keeps no file of that try: the file is deleted while it still holds what was written, and when that cannot be told
+or done, the settings say that a backup may have been left (`AutomaticBackupFailure.LEFT_BEHIND`). A name later than the backup just made is of a clock that was ahead once, and such
 a backup makes way first. Of unfinished files, any `latent-backup-auto-….zip.part` is cleared away. The
 folder, the time of the last one and the list of names are settings of this phone and are not in a backup, so after
 a reinstall the backups already in the folder stay until the person deletes them.

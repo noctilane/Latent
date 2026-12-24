@@ -108,9 +108,13 @@ private fun AutomaticBackups(viewModel: BackupViewModel) {
             AutomaticBackupFailure.FOLDER_GONE -> if (folder == null) null else R.string.backup_auto_failed
             AutomaticBackupFailure.NOT_WRITTEN -> R.string.backup_auto_failed
             AutomaticBackupFailure.TOO_LARGE -> R.string.backup_too_large
-            null -> null
+            // Said below, also when the backups are off by now.
+            AutomaticBackupFailure.LEFT_BEHIND, null -> null
         }
         if (failure != null && !automatic.writing) Text(stringResource(failure), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+    if (automatic.failure == AutomaticBackupFailure.LEFT_BEHIND && !automatic.writing) {
+        Text(stringResource(R.string.backup_auto_left_behind), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(enabled = !automatic.writing, onClick = { pickFolder.launch(null) }) {

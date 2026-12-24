@@ -787,6 +787,7 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="backup_auto_last">Last automatic backup: %1$s</string>
     <string name="backup_auto_none_yet">No automatic backup has been made yet.</string>
     <string name="backup_auto_failed">The last automatic backup could not be saved into the folder. Latent will try again later.</string>
+    <string name="backup_auto_left_behind">A backup that Latent gave up may still be in the folder it was being saved into: Latent could not make sure that it is gone. To remove it, look there for the newest file whose name begins with latent-backup-auto.</string>
     <string name="backup_auto_choose">Choose folder…</string>
     <string name="backup_auto_choose_another">Choose another…</string>
     <string name="backup_auto_stop">Turn off</string>

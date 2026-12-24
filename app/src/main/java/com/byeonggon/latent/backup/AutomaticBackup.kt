@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -41,6 +42,13 @@ enum class AutomaticBackupFailure {
 
     /** The library is larger than a restore reads (see [BackupTooLargeException]). */
     TOO_LARGE,
+
+    /**
+     * A backup that was not to stay (its folder was turned off or changed as it got its name, or it could not be
+     * noted) may still be there: it could not be read to be told from another's file, or not deleted. Said
+     * whichever folder is chosen by then.
+     */
+    LEFT_BEHIND,
 }
 
 /** A file of the backup folder. */
@@ -250,7 +258,7 @@ class AutomaticBackup(
     /**
      * Takes [tree] as the folder to save into, or none with null; the next [runIfDue] makes a backup at once. A
      * backup being written into another folder at that moment is stopped and leaves nothing there: a folder turned
-     * off gets no file after that. The backups known as this installation's are those of the folder they are in, so
+     * off gets no file after that, or it is said that one may be there ([AutomaticBackupFailure.LEFT_BEHIND]). The backups known as this installation's are those of the folder they are in, so
      * that turning the backups off and on again keeps them, and another folder starts with none.
      */
     suspend fun useFolder(tree: String?) {
@@ -261,7 +269,8 @@ class AutomaticBackup(
                 else -> it.copy(backupFolder = tree, automaticBackupAt = 0, automaticBackupsFolder = tree, automaticBackups = emptyMap())
             }
         }
-        _failure.value = null
+        // A backup that may have been left behind is of the folder that was: it stays said until a backup is made.
+        _failure.update { it.takeIf { why -> why == AutomaticBackupFailure.LEFT_BEHIND } }
         failedAt = null
         inFlight?.let { (folder, write) -> if (folder != tree) write.cancel() }
     }
@@ -302,8 +311,14 @@ class AutomaticBackup(
                     _failure.value = null
                     failedAt = null
                 }
-                // What is shown and waited for is the new folder's by now, also when the old one's try failed.
-                outcome !is Outcome.Failed || settingsNow()?.backupFolder != tree -> Unit
+                outcome !is Outcome.Failed -> Unit
+                // Of the folder that was written into, whichever is chosen by now.
+                outcome.why == AutomaticBackupFailure.LEFT_BEHIND -> {
+                    _failure.value = outcome.why
+                    if (settingsNow()?.backupFolder == tree) failedAt = now
+                }
+                // What else is shown and waited for is the new folder's by now, also when the old one's try failed.
+                settingsNow()?.backupFolder != tree -> Unit
                 else -> {
                     _failure.value = outcome.why
                     // A folder that is not there costs one look, and is to be found again as soon as its card is back.
@@ -396,7 +411,7 @@ class AutomaticBackup(
                 }
                 // Under another name than the one asked for it would never be counted or deleted again, so it does not stay.
                 folder.nameOf(named) != name -> {
-                    folder.delete(named)
+                    if (!discard(folder, named, mark)) return@withContext leftBehind()
                     null
                 }
                 else -> named
@@ -405,29 +420,45 @@ class AutomaticBackup(
             // or each try would leave another that no later one knows to delete. Nor does one whose folder was
             // turned off or changed while it got its name, after the look above: the note is where that shows last.
             val noted = commit(tree, now, known + (name to mark))
-            if (noted != Outcome.Saved) {
-                folder.delete(landed)
-                return@withContext noted
-            }
+            if (noted != Outcome.Saved) return@withContext if (discard(folder, landed, mark)) noted else leftBehind()
             // The one just made always stays, and of the others the newest by their names, which sort by their
-            // time. A name later than the one just made is of a clock that was ahead once: such a backup is older
-            // than it says, and goes first.
-            val leaving = mine.sortedWith(compareBy<FolderFile> { it.name > name }.thenByDescending { it.name }).drop(KEPT - 1)
+            // time, that still hold what was written under them: a file in the place of one is none of the [KEPT],
+            // and no older backup makes way for it. A name later than the one just made is of a clock that was
+            // ahead once: such a backup is older than it says, and goes first. With no more than stay, none is read.
+            val newestFirst = mine.sortedWith(compareBy<FolderFile> { it.name > name }.thenByDescending { it.name }).takeIf { it.size >= KEPT }.orEmpty()
             // No longer its own: deleted, or holding something else than it wrote under that name.
             val gone = HashSet<String>()
-            for (file in leaving) {
+            var staying = 1
+            for (file in newestFirst) {
                 // Two files of one name, as some providers allow: which is whose is not for this to guess.
                 if (backups.count { it.name == file.name } > 1) continue
                 when (folder.holds(file.uri, known.getValue(file.name))) {
-                    true -> if (folder.delete(file.uri)) gone += file.name
+                    true -> if (staying < KEPT) staying++ else if (folder.delete(file.uri)) gone += file.name
                     false -> gone += file.name
-                    // Cannot be read now: it waits for another time.
+                    // Cannot be read now: it is neither counted nor deleted, and waits for another time.
                     null -> Unit
                 }
             }
             if (gone.isNotEmpty()) note(tree, known + (name to mark) - gone)
             Outcome.Saved
         }
+    }
+
+    /**
+     * Deletes [file], which this try wrote, while it still holds what was written ([mark]): by now another writer
+     * may have put a file of its own in that place, which is not this try's to delete. Returns whether nothing of
+     * the try is left; false when the file cannot be read to be told, or cannot be deleted.
+     */
+    private fun discard(folder: BackupFolder, file: Uri, mark: String): Boolean = when (folder.holds(file, mark)) {
+        true -> folder.delete(file)
+        false -> true
+        null -> false
+    }
+
+    /** Says at once that a backup may have been left: a write stopped by [useFolder] has no outcome that is looked at. */
+    private fun leftBehind(): Outcome {
+        _failure.value = AutomaticBackupFailure.LEFT_BEHIND
+        return Outcome.Failed(AutomaticBackupFailure.LEFT_BEHIND)
     }
 
     /** The folder chosen now; taken as unchanged, still [tree], when the settings cannot be read, so that a whole backup is not deleted for that. */

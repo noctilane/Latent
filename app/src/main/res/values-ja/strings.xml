@@ -743,6 +743,7 @@
     <string name="backup_auto_last">最後の自動バックアップ: %1$s</string>
     <string name="backup_auto_none_yet">自動バックアップはまだ作成されていません。</string>
     <string name="backup_auto_failed">最後の自動バックアップをフォルダに保存できませんでした。あとでもう一度試します。</string>
+    <string name="backup_auto_left_behind">保存を取りやめたバックアップが、保存先だったフォルダにまだ残っている可能性があります。消えたかどうかを確認できませんでした。削除するには、そのフォルダで名前が latent-backup-auto で始まるいちばん新しいファイルを探してください。</string>
     <string name="backup_auto_choose">フォルダを選ぶ…</string>
     <string name="backup_auto_choose_another">別のフォルダ…</string>
     <string name="backup_auto_stop">オフにする</string>
