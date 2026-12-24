@@ -72,7 +72,7 @@ internal fun FilterPanel(
     onDeleteLut: (LutEntity) -> Unit,
     onImportLuts: (List<Uri>) -> Unit,
 ) {
-    // Lightroom's presets are XMP files, and LUTs .cube files, which the phone has no type of its own for, so any file may be picked.
+    // Lightroom's presets are XMP or .lrtemplate files, and LUTs .cube files, which the phone has no type of its own for, so any file may be picked.
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), onImport)
     val lutImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), onImportLuts)
     // Any other type would have the phone add an extension of its own choosing to the name.

@@ -89,7 +89,9 @@ Each is small or medium, works offline, and needs no new permission.
    dehaze, vibrance, saturation, relative white balance, the eight colour bands, colour grading, point curves,
    vignette, grain, sharpening and noise reduction), the rest is skipped and said so. *2026-12-24 (PR #77):* the look
    of an edit is saved as an `.xmp` preset, the same mapping the other way, read back by the importer to the step of
-   Lightroom's sliders; Lightroom's own reading of the file is still to be tried. Not done: `.lrtemplate`.
+   Lightroom's sliders; Lightroom's own reading of the file is still to be tried. The `.lrtemplate` presets of
+   Lightroom Classic before 7.3 are read too (the same settings under the same names, written as a Lua table), to be
+   tried with one of Lightroom's own.
 
 - ~~**Import from a card reader**~~ or a camera in Mass Storage mode, for those who cannot or do not use MTP. *Done
   2026-10-22 ([PR #13](https://github.com/noctilane/Latent/pull/13)), to be tried with a card reader:* a folder

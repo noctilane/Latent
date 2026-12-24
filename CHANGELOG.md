@@ -23,6 +23,8 @@ Smaller improvements after the first release: editing, consistency of the interf
   has now into an `.xmp` file, named as the file is, with the settings Lightroom shares: light, colour, the mixer,
   grading, curves, vignette, grain, sharpening and noise reduction. A LUT, masks, healed spots and glow have no place
   in a preset and are named when they are left out.
+- **Older Lightroom presets:** "Import Lightroom presets…" also takes the `.lrtemplate` files Lightroom Classic
+  wrote before version 7.3, with the same settings as an `.xmp` preset.
 - **Compare, from many:** up to twelve selected photos can be opened in Compare. More than four are looked over
   small, each to be picked, rejected or taken out with its ✕ until the few worth comparing are left, which then
   get their stars. Taking a photo out changes nothing about it.

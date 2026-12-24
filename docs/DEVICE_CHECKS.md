@@ -251,6 +251,11 @@ a build from the computer".
       format and tested with a hand-made file. Compare the same photo in Lightroom and here with a preset applied: the
       look should be near, not equal (the processing differs); report which settings are far off. Other apps' file
       pickers may not offer `.xmp` by type; any file can be picked.
+- [ ] **New (2026-12-24).** An `.lrtemplate` (a develop preset of Lightroom Classic before 7.3, from its
+      `Develop Presets` folder or a preset pack) through "Import Lightroom presets…": it shows up under its title with
+      the same look as the same preset converted to `.xmp` by a newer Lightroom. **Written from the layout of the
+      format and tried only with hand-made files.** An export or metadata preset (also `.lrtemplate`) is counted
+      among the files that had no preset to take.
 - [ ] **New (2026-12-24).** "Save as Lightroom preset…" (editor → Filters, enabled once the edit changes the colours):
       the save dialog suggests `Latent.xmp`; rename it and save. The message says it was saved and, with a LUT, a
       mask, healed spots or glow in the edit, that those are not in it. **Not tried with Lightroom itself:** import

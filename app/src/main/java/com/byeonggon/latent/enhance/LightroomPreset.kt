@@ -41,7 +41,8 @@ data class ImportedPreset(val name: String?, val edit: PhotoEdit, val used: Int,
 /**
  * Reads the XMP files of Lightroom (presets, and the develop settings of a photo's sidecar) into a
  * [PhotoEdit]. Settings are in the "crs" namespace, as attributes of the description or as elements;
- * a curve is a list of points. Tones and colours map onto the look of an edit: exposure, contrast,
+ * a curve is a list of points. The `.lrtemplate` files of Lightroom Classic before 7.3 hold the same settings
+ * under the same names ([LightroomTemplate]) and are read onto the same scales. Tones and colours map onto the look of an edit: exposure, contrast,
  * highlights, shadows, whites, blacks, relative white balance, texture, clarity, dehaze, vibrance,
  * saturation, colour mixer, colour grading, point curves, vignette, grain and the detail settings.
  */
@@ -52,7 +53,10 @@ object LightroomPreset {
     /** Reads [input]; null when it is not a file of settings, or cannot be read. */
     fun parse(input: InputStream): ImportedPreset? {
         val settings = try {
-            readSettings(input.readNBytes(LARGEST).inputStream())
+            val bytes = input.readNBytes(LARGEST)
+            // A `.lrtemplate` is told by how it starts, not by its name: a document's name is whatever its provider says.
+            val start = String(bytes, 0, minOf(bytes.size, 64), Charsets.UTF_8)
+            if (LightroomTemplate.looksLikeOne(start)) templateSettings(String(bytes, Charsets.UTF_8)) else readSettings(bytes.inputStream())
         } catch (e: IOException) {
             return null
         } catch (e: XmlPullParserException) {
@@ -64,6 +68,39 @@ object LightroomPreset {
     private class Settings(val values: Map<String, String>, val lists: Map<String, List<String>>) {
         /** The number under [key]; none for what is not one, "NaN" and "Infinity" among them. */
         fun number(key: String): Float? = values[key]?.trim()?.removePrefix("+")?.toFloatOrNull()?.takeIf { it.isFinite() }
+    }
+
+    /**
+     * The settings of a `.lrtemplate`, under the keys an XMP has them: the same names without the prefix, a curve
+     * as numbers in a row where the XMP has pairs. None when it is no develop preset (an export or metadata
+     * preset is the same kind of file).
+     */
+    private fun templateSettings(text: String): Settings? {
+        val file = try {
+            LightroomTemplate.read(text)
+        } catch (e: LightroomTemplate.NotATemplate) {
+            return null
+        }
+        if ((file.named["type"] ?: "Develop") != "Develop") return null
+        val settings = (file.named["value"] as? LightroomTemplate.Table)?.named?.get("settings") as? LightroomTemplate.Table ?: return null
+        val values = LinkedHashMap<String, String>()
+        val lists = LinkedHashMap<String, List<String>>()
+        for ((key, value) in settings.named) {
+            when (value) {
+                is LightroomTemplate.Raw -> values[key] = value.text
+                // "EnableDetail = true" and its like say that a panel is on, as it is unless a preset turns it off.
+                is Boolean -> if (!(value && key.startsWith("Enable"))) values[key] = if (value) "True" else "False"
+                is String -> values[key] = value
+                is LightroomTemplate.Table -> if (key in CURVES) {
+                    lists[key] = value.listed.filterIsInstance<LightroomTemplate.Raw>().chunked(2).filter { it.size == 2 }.map { (x, y) -> "${x.text}, ${y.text}" }
+                } else if (value.named.isNotEmpty() || value.listed.isNotEmpty()) {
+                    // Masks, a profile's table and the like: there, and not taken.
+                    lists[key] = emptyList()
+                }
+            }
+        }
+        (file.named["title"] as? String ?: file.named["internalName"] as? String)?.let { values["Name"] = it }
+        return Settings(values, lists)
     }
 
     private fun readSettings(input: InputStream): Settings? {
