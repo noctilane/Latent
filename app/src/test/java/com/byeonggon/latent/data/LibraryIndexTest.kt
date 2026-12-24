@@ -124,6 +124,7 @@ class LibraryIndexTest {
         database.mediaDao().setEdit(id, PhotoEdit().toJson())
         val kept = File(storage.trashRoot, "$id/DSC00004.JPG").apply { parentFile!!.mkdirs() }
         kept.writeText("edited picture")
+        val place = File(photo.parentFile, "DSC00004.xmp").apply { writeText("<x/>") }
 
         index.forgetMissingFiles()
 
@@ -138,12 +139,40 @@ class LibraryIndexTest {
         assertEquals(photo.path, entry.trashedFrom)
         assertEquals(PhotoEdit().toJson(), entry.edit)
         assertEquals("original picture", File(kept.parentFile, "original-DSC00004.JPG").readText())
+        assertEquals("<x/>", File(kept.parentFile, "DSC00004.xmp").readText())
+        assertFalse(place.exists())
         assertEquals(listOf(id), database.mediaDao().all().map { it.id })
 
         // Put back, it is the photo with its original again.
         trash.restore(listOf(entry))
         assertEquals("edited picture", photo.readText())
         assertEquals("original picture", storage.originalOf(photo).readText())
+    }
+
+    /**
+     * What belongs to the photo may be unable to follow it (here: "original-" before a long name is a name no file can
+     * have). The photo then goes back to its place, as when throwing it away fails: left in the trash under an entry
+     * that says the library, it would be a photo without a picture there for good.
+     */
+    @Test
+    fun aPhotoOnItsWayToTheTrashGoesBackWhenItsOriginalCannotFollow() = runBlocking {
+        val name = "A".repeat(246) + ".JPG"
+        val photo = addToLibrary(name, onDisk = false, edited = true)
+        val id = database.mediaDao().all().single().id
+        val kept = File(storage.trashRoot, "$id/$name").apply { parentFile!!.mkdirs() }
+        kept.writeText("edited picture")
+        val before = database.mediaDao().byId(id)
+
+        index.forgetMissingFiles()
+        assertEquals(0, Trash(storage, database.mediaDao()).rediscover())
+
+        assertEquals(before, database.mediaDao().byId(id))
+        assertEquals("edited picture", photo.readText())
+        assertEquals("original picture", storage.originalOf(photo).readText())
+        assertFalse(kept.parentFile!!.exists())
+        // And it is a photo of the library like any other at the next look.
+        index.forgetMissingFiles()
+        assertEquals(listOf(id), database.mediaDao().all().map { it.id })
     }
 
     /** A folder of the trash that an entry speaks of holds that entry's photo, whatever its number and the name in it. */

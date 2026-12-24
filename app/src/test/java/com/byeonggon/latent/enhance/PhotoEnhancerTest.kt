@@ -63,6 +63,43 @@ class PhotoEnhancerTest {
         assertTrue((after.getPixel(94, 62) and 0xFF) > (before.getPixel(94, 62) and 0xFF))
     }
 
+    /**
+     * The picture written beside the photo's place is what tells a save cut short from a photo deleted in another app:
+     * it stays for as long as the photo is not back in its place.
+     */
+    @Test
+    fun aSaveThatCanPutNeitherPictureInPlaceLeavesWhatTellsItFromADeletedPhoto() {
+        val original = photo.readBytes()
+        // The original is kept, and then nothing more moves.
+        val stuck = object : PhotoFiles {
+            var moves = 0
+            override fun exists(file: File) = file.exists()
+            override fun replace(from: File, to: File) = if (moves++ == 0) PhotoFiles.Direct.replace(from, to) else throw IOException("Cannot move ${from.name}")
+        }
+
+        assertThrows(IOException::class.java) { PhotoEnhancer.saveEdited(photo, backup, autoEnhanced, stuck) }
+
+        assertFalse(photo.exists())
+        assertArrayEquals(original, backup.readBytes())
+        assertTrue(PhotoEnhancer.editedCopyOf(photo).exists())
+    }
+
+    /** And it does not stay once the original is back: beside a photo that is there it would say what is not so. */
+    @Test
+    fun aSaveThatPutsTheOriginalBackLeavesNothingBeside() {
+        val original = photo.readBytes()
+        val stuck = object : PhotoFiles {
+            var moves = 0
+            override fun exists(file: File) = file.exists()
+            override fun replace(from: File, to: File) = if (moves++ == 1) throw IOException("Cannot move ${from.name}") else PhotoFiles.Direct.replace(from, to)
+        }
+
+        assertThrows(IOException::class.java) { PhotoEnhancer.saveEdited(photo, backup, autoEnhanced, stuck) }
+
+        assertArrayEquals(original, photo.readBytes())
+        assertFalse(PhotoEnhancer.editedCopyOf(photo).exists())
+    }
+
     @Test
     fun appliesWhatTheSlidersSay() {
         val before = BitmapFactory.decodeFile(photo.path)

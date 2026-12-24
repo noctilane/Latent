@@ -454,10 +454,17 @@ Done in PR #77, with tests seen failing first, **for Codex's review with the res
   before the save. A photo on its way to the trash (in a folder of the trash numbered for its entry that no entry
   speaks of): entry and original stay, and `Trash.rediscover`, which the library runs next, moves what belongs to
   it and writes the entry, where it used to list the photo as one found without an entry, unedited and with no way
-  back to its place. To weigh: a leftover `.NAME-edited.EXT` of an earlier failed save beside a photo then deleted
-  in another app brings that photo back as its original (nothing is lost by it); and an entry whose move cannot
-  be finished stays, a photo without a picture in the library, until it can. Both cases were seen deleting the
-  original first.
+  back to its place; if what belongs to it cannot follow, the photo goes back to its place instead, by
+  `throwAway`'s own rollback. `PhotoEnhancer.saveEdited` keeps the picture beside the place until the photo is
+  there again, since it is what the library tells a save cut short by, and clears a picture it could not write
+  whole. Both cases were seen deleting the original first. To weigh:
+  - a leftover `.NAME-edited.EXT` (the process dying after writing it, before the swap) beside a photo later
+    deleted in another app brings that photo back once as its original, shown to gallery apps, where a hidden
+    original never was; nothing is lost by it;
+  - the photo in the trash is known for the entry's by the folder's number and the file's name alone (the size
+    is not compared: writing a place into a photo does not update the entry's), so an earlier installation's
+    photo of that number and name, in a folder nothing has claimed, would be taken for it;
+  - an entry whose move can neither be finished nor undone stays, a photo without a picture, until one can.
 - `PhoneLibrary` keeps the rows of photos whose volume is out (`Environment.getExternalStorageState(File)` says
   anything but mounted) while their folder stays chosen, and drops them as before once the volume is back without
   them. **A limit to weigh:** a card that never comes back (lost, or formatted in the camera and so another volume

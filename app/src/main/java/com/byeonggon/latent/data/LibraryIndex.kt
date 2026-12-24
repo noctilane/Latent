@@ -52,7 +52,8 @@ class LibraryIndex(
             }
             val missing = all.filter { it.origin == MediaOrigin.LIBRARY }.filterNot { storage.exists(File(it.path)) }
                 // What the app did not live to finish looks the same, and is not to be finished off here.
-                .filterNot { undoSaveCutShort(it) || isOnItsWayToTheTrash(it, unclaimed) }
+                // The trash first: a photo that is there is not also to get its original back in its place.
+                .filterNot { isOnItsWayToTheTrash(it, unclaimed) || undoSaveCutShort(it) }
             // The hidden original of an edited photo would otherwise stay behind, taking up space unseen.
             missing.forEach { storage.delete(storage.originalOf(File(it.path))) }
             missing.map { it.id }.chunked(500).forEach { dao.deleteByIds(it) }

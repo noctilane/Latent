@@ -9,6 +9,7 @@ import com.byeonggon.latent.data.db.MediaOrigin
 import com.byeonggon.latent.data.db.splitMediaExtension
 import com.byeonggon.latent.enhance.PhotoEdit
 import com.byeonggon.latent.location.MediaMetadataReader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
@@ -62,6 +63,9 @@ class Trash(
                     photo.name, ORIGINAL + photo.name, sidecarOf(photo).name,
                     ".${photo.nameWithoutExtension}-copying.${photo.extension}",
                     ".${photo.nameWithoutExtension}-copied.${photo.extension}",
+                    // The same of an original that was another installation's, on its way in here.
+                    ".$ORIGINAL${photo.nameWithoutExtension}-copying.${photo.extension}",
+                    ".$ORIGINAL${photo.nameWithoutExtension}-copied.${photo.extension}",
                 )
                 if (children.any { it.isDirectory || it.file.name !in allowed || it.file.canonicalFile != File(folder.canonicalFile, it.file.name) }) continue
                 // A photo thrown away whose entry never came to say so, the app not having lived to: it is no photo
@@ -73,7 +77,10 @@ class Trash(
                     try {
                         finishThrowingAway(unfinished, photo)
                         knownFolders.add(folder.path)
-                    } catch (e: IOException) {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Back in its place if it could go, or as it was for the next look.
                         Log.w("Trash", "Cannot finish throwing ${photo.name} away", e)
                     }
                     continue
@@ -154,15 +161,30 @@ class Trash(
         storage.publish(file)
     }
 
-    /** Finishes for [item] a move to the trash that got as far as [kept], its photo there. */
+    /**
+     * Finishes for [item] a move to the trash that got as far as [kept], its photo there: what belongs to the photo
+     * follows, and the entry says where it is. If that cannot be, the photo goes back to its place as when throwing
+     * it away fails: an entry left saying the library, with the photo in the trash, would be a photo without a
+     * picture there for good.
+     */
     private suspend fun finishThrowingAway(item: MediaItemEntity, kept: File) = withContext(NonCancellable) {
         val file = File(item.path)
         val folder = kept.parentFile ?: throw IOException("No folder of ${kept.name}")
-        sidecarOf(file).takeIf(storage::exists)?.let { if (!storage.exists(sidecarOf(kept))) storage.move(it, sidecarOf(kept)) }
-        storage.keptOriginal(file)?.let { original ->
-            File(folder, ORIGINAL + file.name).let { if (!storage.exists(it)) storage.move(original, it) }
+        val moved = mutableListOf(file to kept)
+        fun move(source: File, destination: File) {
+            if (storage.exists(destination)) return
+            storage.move(source, destination)
+            moved += source to destination
         }
-        mediaDao.setPlace(item.id, kept.path, System.currentTimeMillis(), item.path)
+        try {
+            sidecarOf(file).takeIf(storage::exists)?.let { move(it, sidecarOf(kept)) }
+            storage.keptOriginal(file)?.let { move(it, File(folder, ORIGINAL + file.name)) }
+            mediaDao.setPlace(item.id, kept.path, System.currentTimeMillis(), item.path)
+        } catch (failure: Exception) {
+            if (putBack(moved.take(1), failure)) putBack(moved.drop(1).asReversed(), failure)
+            folder.delete()
+            throw failure
+        }
         storage.publish(file)
     }
 
