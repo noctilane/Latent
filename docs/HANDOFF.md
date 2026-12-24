@@ -205,6 +205,12 @@ are on the mandatory-review list; the pull request's description keeps the list 
   the own-names rule, the stop on turning off, the look at the folder before the rename, the hour's wait and the
   `NonCancellable` end taken out. Not run: a phone, a card, a folder that a cloud app provides (whether such a
   provider renames, syncs, or hands out a pipe is unknown here).
+- **A backup saved by hand over an older one** (the backup; a file of the person's deleted). `BackupViewModel.backUp`
+  deleted the chosen document on any `IOException`, also when `openOutputStream` itself failed, so an older backup
+  picked in the save dialog to be written over was deleted untouched; it now deletes only what it emptied or found
+  empty (`OpenableColumns.SIZE` of 0), and reports whatever else a provider throws. On `main` before this PR; two
+  cases in `BackupSettingsTest` were seen failing first. Please check the cancelled path's message when nothing was
+  opened yet.
 
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 

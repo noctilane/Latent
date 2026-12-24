@@ -88,6 +88,11 @@ Smaller improvements after the first release: editing, consistency of the interf
 
 ### Fixed
 
+- Saving a backup over an older one that then could not be opened (its card taken out, its app gone) no longer
+  deletes the older backup: only a file the save itself emptied, or the empty one the save dialog just made, is
+  cleared away. A failure of the folder's app that is not an ordinary read or write error is reported instead of
+  closing the app.
+
 - Restoring a trashed photo avoids occupied location-sidecar and kept-original names too. If moving a companion fails, already moved files return to the trash so restore can be retried.
 
 - Photos left in Latent's trash after reinstall or database loss are listed again for restore or explicit deletion. Recovered photos do not expire automatically. When their old destination is unknown, they restore into the usual capture-date folder; kept originals and location sidecars stay with them. Newly trashed photos cannot overwrite old bundles when database IDs restart.

@@ -98,7 +98,7 @@ internal class SystemFilesProvider : DocumentsProvider() {
     companion object {
         /** What opening any document throws, for a provider that fails in a way of its own; null for none. */
         @Volatile
-        var openFails: RuntimeException? = null
+        var openFails: Exception? = null
 
         /** Called as a document is about to be renamed. */
         @Volatile

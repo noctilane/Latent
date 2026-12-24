@@ -6,6 +6,7 @@ import android.content.Intent
 import android.database.SQLException
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -128,30 +129,38 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun suggestedName(): String = BackupFormat.fileName(Instant.now())
 
     fun backUp(uri: Uri) = start(restoring = false) {
+        // Whether the file is this try's to delete: the one the dialog just made is empty, and one it emptied itself
+        // holds part of a backup at most. An older backup chosen to be written over, and never opened, is still whole.
+        var unfinished = false
         val message = try {
             val counts = withContext(Dispatchers.IO) {
+                unfinished = isEmpty(uri)
                 // Truncated: a file chosen to be written over would otherwise keep the end of the backup before.
                 val output = resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open $uri")
+                unfinished = true
                 output.use { container.backupWriter.write(it, progress(restoring = false)) }
             }
             text(R.string.backup_done) + "\n" + describe(counts)
         } catch (e: CancellationException) {
-            val deleted = withContext(NonCancellable + Dispatchers.IO) { discard(uri) }
+            val deleted = !unfinished || withContext(NonCancellable + Dispatchers.IO) { discard(uri) }
             _state.update { BackupUiState(message = text(if (deleted) R.string.backup_cancelled else R.string.backup_cancelled_left)) }
             throw e
         } catch (e: BackupTooLargeException) {
-            withContext(Dispatchers.IO) { discard(uri) }
+            if (unfinished) withContext(Dispatchers.IO) { discard(uri) }
             text(R.string.backup_too_large)
-        } catch (e: IOException) {
-            withContext(Dispatchers.IO) { discard(uri) }
-            text(R.string.backup_failed, e.message.orEmpty())
-        } catch (e: SecurityException) {
-            text(R.string.backup_failed, e.message.orEmpty())
-        } catch (e: SQLException) {
-            withContext(Dispatchers.IO) { discard(uri) }
+        } catch (e: Exception) {
+            // Not only IOException and SQLException: a document provider is another app, and what it throws comes over as it is.
+            if (unfinished) withContext(Dispatchers.IO) { discard(uri) }
             text(R.string.backup_failed, e.message.orEmpty())
         }
         _state.update { BackupUiState(message = message) }
+    }
+
+    /** Whether the document at [uri] is known to hold nothing; false when its provider does not say. */
+    private fun isEmpty(uri: Uri): Boolean = try {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null)?.use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L } ?: false
+    } catch (e: Exception) {
+        false
     }
 
     /** Reads the backup at [uri] and says what restoring it would do; the restore waits for [confirmRestore]. */
