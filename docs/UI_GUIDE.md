@@ -504,13 +504,18 @@ DeX/desktop windows, fold/unfold and short landscape windows; nothing is stretch
 
 ## 13. Where today's app differs (candidates, not defects)
 
-Observed on `main` at `6fe7593`, for a designer planning work. Each is a separate, reviewed UI change if pursued.
+Observed on `main` at `6fe7593`, for a designer planning work, and looked at again at `45a0bff` (2026-12-24): the
+first four have been done since, and only the last is open. Each was, or is, a separate UI change.
 
-- Colours come from the wallpaper (dynamic colour), which the owner decided to replace; the workspace accent is
-  blue (`#7FA8FF`) while the brand is amber, and the workspace greys have a slight blue cast. → §3.
-- Tab titles use different styles (Library and Map a bold `headlineLarge`, Import `headlineMedium`). → §4, §8.1.
-- Icons mix the custom outline set with filled Material icons (place, location, close, delete). → §7.
-- Exclusive choices such as theme and tab position use filter chips. → §8.3.
+- ~~Colours come from the wallpaper (dynamic colour), which the owner decided to replace; the workspace accent is
+  blue (`#7FA8FF`) while the brand is amber, and the workspace greys have a slight blue cast.~~ Done: no dynamic
+  colour scheme and no `#7FA8FF` are left in the code. → §3.
+- ~~Tab titles use different styles (Library and Map a bold `headlineLarge`, Import `headlineMedium`).~~ Done: all
+  three are `headlineMedium`. → §4, §8.1.
+- ~~Icons mix the custom outline set with filled Material icons (place, location, close, delete).~~ Done: nothing
+  imports `androidx.compose.material.icons`. → §7.
+- ~~Exclusive choices such as theme and tab position use filter chips.~~ Done: the settings' `Choice` is a segmented
+  button row. → §8.3.
 - Thumbnail badges, selection and status, interaction states and the editor's action strip have not been
   specified as one system. → §8.4, §8.8, §8.9.
 
