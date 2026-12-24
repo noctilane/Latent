@@ -114,14 +114,14 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun useBackupFolder(tree: Uri) {
         resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         viewModelScope.launch {
-            container.settings.update { it.copy(backupFolder = tree.toString(), automaticBackupAt = 0) }
+            container.automaticBackup.useFolder(tree.toString())
             container.backUpIfDue()
         }
     }
 
-    /** No more backups by themselves. Those in the folder stay. */
+    /** No more backups by themselves, and none that is being written just now. Those in the folder stay. */
     fun stopAutomaticBackups() {
-        viewModelScope.launch { container.settings.update { it.copy(backupFolder = null) } }
+        viewModelScope.launch { container.automaticBackup.useFolder(null) }
     }
 
     /** The name the save dialog suggests, such as latent-backup-20261020-1530.zip. */

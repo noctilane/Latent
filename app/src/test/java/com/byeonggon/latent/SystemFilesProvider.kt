@@ -57,6 +57,7 @@ internal class SystemFilesProvider : DocumentsProvider() {
         documentId.startsWith(if (parentDocumentId.endsWith(":")) parentDocumentId else "$parentDocumentId/")
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
+        openFails?.let { throw it }
         val file = fileOf(documentId)
         val shut = file.exists() && !file.canRead()
         // Opened past the app's paths, and shut to them again: what is open stays readable.
@@ -79,11 +80,15 @@ internal class SystemFilesProvider : DocumentsProvider() {
         return "$parentDocumentId/${file.name}"
     }
 
+    /** As the real one: a name that is taken gets a number put before its extension, and the file is renamed to that. */
     override fun renameDocument(documentId: String, displayName: String): String {
+        beforeRename?.invoke()
         val file = fileOf(documentId)
-        val renamed = File(file.parentFile, displayName)
-        if (renamed.exists() || !file.renameTo(renamed)) throw FileNotFoundException(documentId)
-        return documentId.substringBeforeLast('/') + "/" + displayName
+        var renamed = File(file.parentFile, displayName)
+        var number = 0
+        while (renamed.exists()) renamed = File(file.parentFile, "${displayName.substringBeforeLast('.')} (${++number}).${displayName.substringAfterLast('.')}")
+        if (!file.renameTo(renamed)) throw FileNotFoundException(documentId)
+        return documentId.substringBeforeLast('/') + "/" + renamed.name
     }
 
     override fun deleteDocument(documentId: String) {
@@ -91,6 +96,14 @@ internal class SystemFilesProvider : DocumentsProvider() {
     }
 
     companion object {
+        /** What opening any document throws, for a provider that fails in a way of its own; null for none. */
+        @Volatile
+        var openFails: RuntimeException? = null
+
+        /** Called as a document is about to be renamed. */
+        @Volatile
+        var beforeRename: (() -> Unit)? = null
+
         /** Puts the provider in place of the system's, for this test. */
         fun install() {
             Robolectric.buildContentProvider(SystemFilesProvider::class.java).create(

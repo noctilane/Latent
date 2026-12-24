@@ -779,7 +779,7 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="backup_auto_folder_gone">The folder chosen for backups cannot be read now. Put its card or drive in, or choose a folder again.</string>
     <string name="backup_auto_last">Last automatic backup: %1$s</string>
     <string name="backup_auto_none_yet">No automatic backup has been made yet.</string>
-    <string name="backup_auto_failed">The last automatic backup could not be saved into the folder. Latent tries again the next time it is opened.</string>
+    <string name="backup_auto_failed">The last automatic backup could not be saved into the folder. Latent will try again later.</string>
     <string name="backup_auto_choose">Choose folder…</string>
     <string name="backup_auto_choose_another">Choose another…</string>
     <string name="backup_auto_stop">Turn off</string>

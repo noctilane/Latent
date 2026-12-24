@@ -63,6 +63,8 @@ class AutomaticBackupTest {
     fun tearDown() = runBlocking<Unit> {
         phone.close()
         settings.update { AppSettings() }
+        SystemFilesProvider.openFails = null
+        SystemFilesProvider.beforeRename = null
         folder.deleteRecursively()
         LutStore.directory = null
         MaskStore.directory = null
@@ -76,6 +78,11 @@ class AutomaticBackupTest {
     private fun put(name: String, text: String = "kept") = File(folder, name).apply { writeText(text) }
 
     private suspend fun lastAt() = settings.settings.first().automaticBackupAt
+
+    /** Has the installation know [names] as backups it wrote into the folder itself. */
+    private suspend fun wrote(names: List<String>) = settings.update { it.copy(automaticBackupsFolder = tree.toString(), automaticBackups = names.toSet()) }
+
+    private suspend fun own() = settings.settings.first().automaticBackups
 
     @Test
     fun savesABackupThatRestoresAndNoOtherWithinAWeek() = runBlocking {
@@ -114,6 +121,7 @@ class AutomaticBackupTest {
     fun keepsTheNewestFourAndDeletesNothingThatIsNotItsOwn() = runBlocking {
         val old = listOf("20250901-0000", "20250908-0000", "20250915-0000", "20250922-0000", "20250929-0000").map { "latent-backup-auto-$it.zip" }
         old.forEach { put(it) }
+        wrote(old)
         // What the person keeps beside them: a backup they saved, one of the app's they renamed or copied, a file of
         // another kind, and folders, one named as a backup is and one that holds one.
         val theirs = listOf(
@@ -132,6 +140,57 @@ class AutomaticBackupTest {
         assertTrue(File(folder, "latent-backup-auto-20240101-0000.zip/inside.txt").exists())
         assertTrue(File(folder, "older/latent-backup-auto-20240101-0000.zip").exists())
         theirs.forEach { assertEquals(it, "kept", File(folder, it).readText()) }
+        assertEquals((old.takeLast(3) + FIRST).toSet(), own())
+    }
+
+    @Test
+    fun neverDeletesABackupItDidNotWriteItself() = runBlocking {
+        // The folder of the phone before this one, or of the app before it was installed again: chosen before the
+        // restore, its backups are the ones that matter, and the new ones hold next to nothing.
+        val before = listOf("20250901-0000", "20250908-0000", "20250915-0000", "20250922-0000", "20250929-0000").map { "latent-backup-auto-$it.zip" }
+        before.forEach { put(it) }
+        val automatic = automatic()
+
+        val made = (0..5).map { week ->
+            now = NOW + week * AutomaticBackup.EVERY
+            assertTrue(automatic.runIfDue())
+            (names() - before.toSet()).last()
+        }
+
+        // Of its own six the newest four are left; of the others, every one.
+        assertEquals((before + made.takeLast(4)).sorted(), names())
+        before.forEach { assertEquals(it, "kept", File(folder, it).readText()) }
+        assertEquals(made.takeLast(4).toSet(), own())
+    }
+
+    @Test
+    fun knowsItsBackupsByTheFolderTheyAreIn() = runBlocking {
+        val automatic = automatic()
+        assertTrue(automatic.runIfDue())
+        assertEquals(setOf(FIRST), own())
+
+        // Turned off and on again, the folder's backups are still its own, and a backup is made at once.
+        automatic.useFolder(null)
+        assertNull(settings.settings.first().backupFolder)
+        assertEquals(setOf(FIRST), own())
+        now = NOW + 60_000
+        assertFalse(automatic.runIfDue())
+        automatic.useFolder(tree.toString())
+        assertTrue(automatic.runIfDue())
+        assertEquals(setOf(FIRST, "latent-backup-auto-20251020-0847.zip"), own())
+
+        // Another folder starts with none: what is in the first is no longer deleted from here.
+        val other = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Elsewhere")
+        File(folder.parentFile, "Elsewhere").mkdirs()
+        try {
+            automatic.useFolder(other.toString())
+            assertEquals(emptySet<String>(), own())
+            assertTrue(automatic.runIfDue())
+            assertEquals(setOf("latent-backup-auto-20251020-0847.zip"), own())
+            assertEquals(listOf(FIRST, "latent-backup-auto-20251020-0847.zip"), names())
+        } finally {
+            File(folder.parentFile, "Elsewhere").deleteRecursively()
+        }
     }
 
     @Test
@@ -139,6 +198,7 @@ class AutomaticBackupTest {
         // Made while the phone's clock was years ahead.
         val ahead = listOf("20990101-0000", "20990108-0000", "20990115-0000", "20990122-0000").map { "latent-backup-auto-$it.zip" }
         ahead.forEach { put(it) }
+        wrote(ahead)
 
         assertTrue(automatic().runIfDue())
 
@@ -189,6 +249,42 @@ class AutomaticBackupTest {
         assertEquals(listOf("latent-backup-auto-20250929-0000.zip"), names())
         assertEquals(0L, lastAt())
         assertFalse(automatic.writing.value)
+
+        // Not tried again each time the library comes back to the front: within the hour nothing in the folder is touched.
+        val left = put("latent-backup-auto-20250929-0001.zip.part", "what a try would clear away")
+        now = NOW + AutomaticBackup.RETRY_AFTER - 1
+        assertFalse(automatic.runIfDue())
+        assertTrue(left.exists())
+        assertEquals(AutomaticBackupFailure.TOO_LARGE, automatic.failure.value)
+        now = NOW + AutomaticBackup.RETRY_AFTER
+        assertFalse(automatic.runIfDue())
+        assertFalse(left.exists())
+        // Choosing the folder again is asking for a try now.
+        left.writeText("again")
+        automatic.useFolder(tree.toString())
+        assertNull(automatic.failure.value)
+        assertFalse(automatic.runIfDue())
+        assertFalse(left.exists())
+    }
+
+    @Test
+    fun aProviderThatFailsInAWayOfItsOwnIsAFailureAndNoCrash() = runBlocking {
+        val automatic = automatic()
+        // Another app's provider: what it throws comes over as it is.
+        for (thrown in listOf(IllegalStateException("closed"), IllegalArgumentException("mode wt"), UnsupportedOperationException(), SecurityException("revoked"))) {
+            SystemFilesProvider.openFails = thrown
+            automatic.useFolder(tree.toString())
+
+            assertFalse(thrown.toString(), automatic.runIfDue())
+
+            assertEquals(thrown.toString(), AutomaticBackupFailure.NOT_WRITTEN, automatic.failure.value)
+            assertEquals(thrown.toString(), emptyList<String>(), names())
+            assertEquals(0L, lastAt())
+        }
+        SystemFilesProvider.openFails = null
+        automatic.useFolder(tree.toString())
+        assertTrue(automatic.runIfDue())
+        assertEquals(listOf(FIRST), names())
     }
 
     @Test
@@ -210,17 +306,49 @@ class AutomaticBackupTest {
 
     @Test
     fun saysWhenTheBackupCannotBeGivenItsNameAndLeavesNoneUnderAnother() = runBlocking {
-        // A folder has the name the backup is to get, and the one it has while it is written.
+        // A folder has the name the backup is to get: the provider renames to a free name instead, "… (1).zip".
         File(folder, FIRST).mkdirs()
+        val automatic = automatic()
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(AutomaticBackupFailure.NOT_WRITTEN, automatic.failure.value)
+        assertEquals(listOf(FIRST), names())
+        assertTrue(File(folder, FIRST).isDirectory)
+        assertEquals(0L, lastAt())
+        assertEquals(emptySet<String>(), own())
+    }
+
+    @Test
+    fun writesNothingUnderAnotherNameThanTheUnfinishedOne() = runBlocking {
+        // A folder has the name the backup has while it is written: the provider makes "….zip (1).part" instead,
+        // which no later try would know to clear away.
         File(folder, "$FIRST.part").mkdirs()
         val automatic = automatic()
 
         assertFalse(automatic.runIfDue())
 
         assertEquals(AutomaticBackupFailure.NOT_WRITTEN, automatic.failure.value)
-        assertEquals(listOf(FIRST, "$FIRST.part"), names())
-        assertTrue(File(folder, FIRST).isDirectory && File(folder, "$FIRST.part").isDirectory)
-        assertEquals(0L, lastAt())
+        assertEquals(listOf("$FIRST.part"), names())
+        assertTrue(File(folder, "$FIRST.part").isDirectory)
+    }
+
+    @Test
+    fun aBackupThatIsWholeIsCountedThoughTheAppIsLeftJustThen() = runBlocking {
+        lateinit var job: Job
+        // Cancelled once the file is written, as it is about to get its name.
+        SystemFilesProvider.beforeRename = { job.cancel() }
+        val automatic = automatic()
+        job = launch(start = CoroutineStart.LAZY) { automatic.runIfDue() }
+
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertEquals(listOf(FIRST), names())
+        assertEquals(1, phone.restorer().inspect(File(folder, FIRST)).filters)
+        assertEquals(NOW, lastAt())
+        assertEquals(setOf(FIRST), own())
+        assertFalse(automatic.writing.value)
     }
 
     @Test
@@ -243,16 +371,40 @@ class AutomaticBackupTest {
     }
 
     @Test
-    fun theTimeIsNotTakenForAFolderGivenUpMeanwhile() = runBlocking {
-        // The person turns the backups off while one is written.
+    fun turningTheBackupsOffStopsTheOneBeingWrittenAndLeavesNothing() = runBlocking {
+        lateinit var automatic: AutomaticBackup
+        // The person turns the backups off while one is written: the folder was a wrong one.
+        val writer = BackupWriter(phone.database, settings, phone.library, AppIdentity("p", "v", 1), phoneRelativePath = { it }, clock = {
+            runBlocking { automatic.useFolder(null) }
+            now
+        })
+        automatic = automatic(writer)
+        put("notes.txt")
+
+        // Not a failure, and not this call's cancellation.
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(listOf("notes.txt"), names())
+        assertNull(automatic.failure.value)
+        assertEquals(0L, lastAt())
+        assertFalse(automatic.writing.value)
+        assertNull(settings.settings.first().backupFolder)
+    }
+
+    @Test
+    fun aFolderGivenUpByAnotherWayGetsNoFileEither() = runBlocking {
+        // The setting changed under a write that was not told: it is looked at once more before the file gets its name.
         val writer = BackupWriter(phone.database, settings, phone.library, AppIdentity("p", "v", 1), phoneRelativePath = { it }, clock = {
             runBlocking { settings.update { it.copy(backupFolder = null) } }
             now
         })
+        val automatic = automatic(writer)
 
-        automatic(writer).runIfDue()
+        assertFalse(automatic.runIfDue())
 
+        assertEquals(emptyList<String>(), names())
         assertEquals(0L, lastAt())
+        assertNull(automatic.failure.value)
     }
 
     private companion object {

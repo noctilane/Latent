@@ -191,14 +191,19 @@ are on the mandatory-review list; the pull request's description keeps the list 
 - **Automatic backups** (privacy and location data; deleting files from a folder of the person's). `AutomaticBackup`
   writes the existing backup file into a folder picked once (`OpenDocumentTree`, persisted read and write), when
   `LibraryViewModel.refresh()` finds the last a week old, as `latent-backup-auto-….zip.part` renamed once whole, and
-  keeps the newest four. Please check: that only names matching `BackupFormat.AUTOMATIC_FILE` (with or without
-  `.part`) and no folder can be deleted; each way out of `write` (too large, an `IOException`, a rename refused or
-  answered with another name, cancellation before and after the file is whole); the clock (a last time in the
-  future, names from the future, the wrap-free due check); that it holds `phoneListing` as a restore does and stays
-  out of a sync; and the wording added to `PRIVACY.md`, which is the owner's to accept. The file format is unchanged
-  and the folder is not carried in a backup. `AutomaticBackupTest` was seen failing with the clean-up and the
-  keep-the-new-one rule taken out. Fresh here: 991 JVM cases, none failed, both lints, the instrumentation build.
-  Not run: a phone, a card, a folder that a cloud app provides.
+  keeps the newest four of those it wrote there itself (their names are noted in the settings, with the folder:
+  a whole backup is deleted only from that list). Please check: that no whole backup this installation did not
+  write, no file of another name and no folder can be deleted; each way out of `write` (too large, anything a
+  provider throws, a `.part` or a rename answered with another name, cancellation before and after the file is
+  whole, the folder turned off or changed meanwhile, which stops the write through `useFolder`); the hour's wait
+  after a failed try, which is in memory only; the clock (a last time in the future, names from the future, the
+  wrap-free due check); that it holds `phoneListing` as a restore does and stays out of a sync; and the wording
+  added to `PRIVACY.md`, which is the owner's to accept. The file format is unchanged and neither the folder nor
+  the list of names is carried in a backup. A first read by a second Claude session (same family, so no review)
+  found the cases since fixed in the commit after `052b3f0`'s; `AutomaticBackupTest` was seen failing with each of
+  the own-names rule, the stop on turning off, the look at the folder before the rename, the hour's wait and the
+  `NonCancellable` end taken out. Not run: a phone, a card, a folder that a cloud app provides (whether such a
+  provider renames, syncs, or hands out a pipe is unknown here).
 
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 

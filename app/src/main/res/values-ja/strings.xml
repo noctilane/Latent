@@ -736,7 +736,7 @@
     <string name="backup_auto_folder_gone">バックアップ用のフォルダを今は読めません。カードやドライブを接続するか、フォルダを選び直してください。</string>
     <string name="backup_auto_last">最後の自動バックアップ: %1$s</string>
     <string name="backup_auto_none_yet">自動バックアップはまだ作成されていません。</string>
-    <string name="backup_auto_failed">最後の自動バックアップをフォルダに保存できませんでした。次にアプリを開いたときにもう一度試します。</string>
+    <string name="backup_auto_failed">最後の自動バックアップをフォルダに保存できませんでした。あとでもう一度試します。</string>
     <string name="backup_auto_choose">フォルダを選ぶ…</string>
     <string name="backup_auto_choose_another">別のフォルダ…</string>
     <string name="backup_auto_stop">オフにする</string>

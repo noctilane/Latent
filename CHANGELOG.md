@@ -29,8 +29,9 @@ Smaller improvements after the first release: editing, consistency of the interf
   small, each to be picked, rejected or taken out with its ✕ until the few worth comparing are left, which then
   get their stars. Taking a photo out changes nothing about it.
 - **Automatic backups:** under Backup and restore in the settings, choose a folder and Latent saves a backup into
-  it by itself, once a week when the app is opened, and keeps the newest four. Backups you saved yourself, and
-  anything else in the folder, are never touched. Off until a folder is chosen.
+  it by itself, once a week when the app is opened, and keeps the newest four it wrote there. Backups you saved
+  yourself, those of another phone or of the app before a reinstall, and anything else in the folder, are never
+  touched. Turning it off stops a backup that is being written and leaves no file. Off until a folder is chosen.
 - **Photos without a place after an import:** the import's result says how many files came in without a location,
   with a way to the Location screen, where a Google Timeline export or the camera clock set right can still place
   them.

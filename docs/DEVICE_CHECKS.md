@@ -511,10 +511,14 @@ needs the app uninstalled or its data cleared. The move across package names is 
       be read, the library opens as usual, and the next opening with the card in makes the backup. And with a folder
       that a sync app (Drive, Syncthing, a NAS app) watches, if the folder dialog offers one: whether the rename from
       `.part` gets through, or the settings say that the backup could not be saved.
-- [ ] Put five files named `latent-backup-auto-20250901-0000.zip` … (a week apart) and a backup saved by hand into the
-      folder, set the phone's date a week on and open the app: the newest four automatic ones stay, the others of
-      that name are gone, the one saved by hand and any other file are untouched. Put the date back afterwards.
-- [ ] "끄기" turns them off: the folder line goes, the files stay, and a week later no new one appears.
+- [ ] Put two files named `latent-backup-auto-20250901-0000.zip` and `…-20250908-0000.zip` (as another phone would
+      have left them) and a backup saved by hand into the folder, then set the phone's date a week on and open the
+      app, five times over: of the backups the app made itself the newest four stay and its oldest is gone; the two
+      put there, the one saved by hand and any other file are untouched. Put the date back afterwards.
+- [ ] "끄기" turns them off: the folder line goes, the files stay, and a week later no new one appears. With a large
+      library, choose a folder and tap "끄기" while "백업하는 중…" still shows: no `.zip` and no `.part` is left in it.
+- [ ] Take the card with the folder out and open the app a few times within the hour: the library opens as quickly as
+      without automatic backups, and the settings keep saying that the folder cannot be read.
 
 ## 6. Location and the map
 

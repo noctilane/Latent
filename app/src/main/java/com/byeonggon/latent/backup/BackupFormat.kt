@@ -72,7 +72,7 @@ object BackupFormat {
         "latent-backup-auto-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").format(at.atZone(zone)) + ".zip"
 
     /** The names [automaticFileName] gives, and no other: not a backup the person saved, nor one they renamed. */
-    val AUTOMATIC_FILE = Regex("latent-backup-auto-\\d{8}-\\d{4}\\.zip")
+    val AUTOMATIC_FILE = Regex("latent-backup-auto-[0-9]{8}-[0-9]{4}\\.zip")
 
     /** What an automatic backup is called while it is written, so that a file with a backup's name is a whole one. */
     const val UNFINISHED_SUFFIX = ".part"

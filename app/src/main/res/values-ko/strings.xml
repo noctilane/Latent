@@ -736,7 +736,7 @@
     <string name="backup_auto_folder_gone">백업 폴더를 지금 읽을 수 없습니다. 카드나 드라이브를 연결하거나 폴더를 다시 고르세요.</string>
     <string name="backup_auto_last">마지막 자동 백업: %1$s</string>
     <string name="backup_auto_none_yet">아직 자동 백업을 만들지 않았습니다.</string>
-    <string name="backup_auto_failed">마지막 자동 백업을 폴더에 저장하지 못했습니다. 다음에 앱을 열 때 다시 시도합니다.</string>
+    <string name="backup_auto_failed">마지막 자동 백업을 폴더에 저장하지 못했습니다. 나중에 다시 시도합니다.</string>
     <string name="backup_auto_choose">폴더 고르기…</string>
     <string name="backup_auto_choose_another">다른 폴더…</string>
     <string name="backup_auto_stop">끄기</string>

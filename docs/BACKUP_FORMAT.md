@@ -18,11 +18,14 @@ SQLite file, so that it outlives changes to the database's schema.
 
 A backup the app makes by itself is the same file under a name of its own, `latent-backup-auto-YYYYMMDD-HHMM.zip`,
 in a folder the person chose once (`OpenDocumentTree`, kept with a persisted permission; `AutomaticBackup`): one when
-the library is opened and the last is a week old, the newest four kept. It is written as `….zip.part` and renamed once
-whole, so a file with a backup's name can be restored; only files with exactly those two names are ever deleted from
-the folder. The folder and the time of the last one are settings of this phone and are not in a backup. Two
-installations (the debug build beside the nightly) that are given the same folder count each other's backups as their
-own, so the newest four are of both: give each a folder of its own.
+the library is opened and the last is a week old. It is written as `….zip.part`, synced and renamed once whole, so a
+file with a backup's name can be restored. The newest four that this installation wrote into that folder are kept:
+it notes the names it wrote (`AppSettings.automaticBackups`, with the folder they are in) and deletes whole backups
+only from that list, so a backup of another phone, of the app before it was installed again, or of a second
+installation given the same folder (the debug build beside the nightly) is never deleted, whatever its name; such a
+folder then holds four of each. Of unfinished files, any `latent-backup-auto-….zip.part` is cleared away. The
+folder, the time of the last one and the list of names are settings of this phone and are not in a backup, so after
+a reinstall the backups already in the folder stay until the person deletes them.
 
 **In it:** the entries below. **Not in it:** photos and videos; thumbnails; the map's tiles; anything under the cache
 folders; the trash (its files stay in `DCIM/Latent/.trash`, but its entries are not carried); what the library reads

@@ -63,8 +63,14 @@ data class AppSettings(
      * `content:` URI); null while it does not. Kept on this phone only: its access is.
      */
     val backupFolder: String? = null,
-    /** When the last backup the app made by itself was finished, in milliseconds since 1970; 0 before the first. */
+    /** The time the last backup the app made by itself is of, in milliseconds since 1970; 0 before the first. */
     val automaticBackupAt: Long = 0,
+    /**
+     * The names of the backups this installation wrote by itself into [automaticBackupsFolder] and has not deleted
+     * since: the only whole backups it ever deletes. Kept on this phone only, as the folder is.
+     */
+    val automaticBackups: Set<String> = emptySet(),
+    val automaticBackupsFolder: String? = null,
 ) {
     fun exportOptions() = ExportOptions(jpegQuality.coerceIn(1, 100), removeLocationWhenSharing)
 
@@ -110,6 +116,8 @@ class SettingsRepository(private val context: Context) {
             if (next.cardFolder == null) preferences.remove(CARD_FOLDER) else preferences[CARD_FOLDER] = next.cardFolder
             if (next.backupFolder == null) preferences.remove(BACKUP_FOLDER) else preferences[BACKUP_FOLDER] = next.backupFolder
             preferences[AUTOMATIC_BACKUP_AT] = next.automaticBackupAt
+            preferences[AUTOMATIC_BACKUPS] = next.automaticBackups
+            if (next.automaticBackupsFolder == null) preferences.remove(AUTOMATIC_BACKUPS_FOLDER) else preferences[AUTOMATIC_BACKUPS_FOLDER] = next.automaticBackupsFolder
         }
     }
 
@@ -137,6 +145,8 @@ class SettingsRepository(private val context: Context) {
             cardFolder = this[CARD_FOLDER],
             backupFolder = this[BACKUP_FOLDER],
             automaticBackupAt = this[AUTOMATIC_BACKUP_AT] ?: defaults.automaticBackupAt,
+            automaticBackups = this[AUTOMATIC_BACKUPS] ?: defaults.automaticBackups,
+            automaticBackupsFolder = this[AUTOMATIC_BACKUPS_FOLDER],
         )
     }
 
@@ -162,5 +172,7 @@ class SettingsRepository(private val context: Context) {
         val CARD_FOLDER = stringPreferencesKey("card_folder")
         val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
         val AUTOMATIC_BACKUP_AT = longPreferencesKey("automatic_backup_at")
+        val AUTOMATIC_BACKUPS = stringSetPreferencesKey("automatic_backups")
+        val AUTOMATIC_BACKUPS_FOLDER = stringPreferencesKey("automatic_backups_folder")
     }
 }
