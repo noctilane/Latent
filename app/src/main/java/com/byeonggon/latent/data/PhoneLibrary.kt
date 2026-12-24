@@ -56,8 +56,13 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
     private suspend fun listFrom(chosen: Set<String>): Int = coroutineScope {
         val dao = database.mediaDao()
         val known = dao.fromPhone()
-        // A card that is out takes its files with it for now: they are away, not gone, and keep what was done to them.
-        val gone = known.filter { !File(it.path).exists() && !isAway(it.path) || (folderOf(it.path) !in chosen && it.edit == null) }
+        // A card that is out takes its files with it for now: they are away, not gone, and keep what was done to them
+        // while their folder stays chosen. A card that never comes back is forgotten by taking its folder out.
+        val gone = known.filter {
+            val there = File(it.path).exists()
+            val wanted = folderOf(it.path) in chosen
+            if (there) !wanted && it.edit == null else !wanted || !isAway(it.path)
+        }
         gone.map { it.id }.chunked(500).forEach { dao.deleteByIds(it) }
         if (chosen.isEmpty()) return@coroutineScope 0
 
@@ -98,8 +103,8 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
 
     /**
      * The address by which the system knows the file at [path], for asking it to delete the file; null if it does
-     * not know it. A picture's or a video's own address: the system refuses a request to delete or trash what is
-     * named as any file (MediaProvider's "All requested items must be Media items").
+     * not know it as a picture or a video. Their own address: the system refuses a request to delete or trash what
+     * is named as any file (MediaProvider's "All requested items must be Media items").
      */
     fun uriOf(path: String): Uri? {
         val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE)
@@ -108,7 +113,8 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
             val of = when (it.getInt(1)) {
                 MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
                 MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-                else -> collection
+                // Asked about with the others, such a file would have the system refuse them all.
+                else -> return null
             }
             ContentUris.withAppendedId(of, it.getLong(0))
         }

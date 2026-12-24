@@ -65,6 +65,9 @@ class FolderCameraSource(private val context: Context, private val tree: Uri) : 
             resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))
         } catch (e: IOException) {
             throw e
+        } catch (e: SecurityException) {
+            // The folder is no longer the app's to read: the sync ends on that, as it does when it starts so.
+            throw e
         } catch (e: Exception) {
             // A card taken out shows up as an exception, of a kind that depends on the provider: to a sync it is
             // a file that cannot be read, as a camera unplugged is.

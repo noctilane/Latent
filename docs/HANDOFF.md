@@ -153,7 +153,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
-| Claude Code (cloud) | After the six editor pull requests of 2026-12-23 (#70 to #75): their changelog entries and phone checks, Korean and Japanese wording of their strings, the 0.2.0 table brought up to date, on-device parity cases for the new settings, and small follow-ups found on the way, a commit each (the owner's word, 2026-12-24: push on with what is open). Grown since by what the roadmap had left open, each a commit of its own that says whether it needs review: finding photos by aperture and shutter speed (a Room migration, 13 to 14: for Codex), and a backup the app saves by itself once a week into a folder the person chose (privacy, and deleting its own old backups from that folder: for Codex). Without review: a survey of up to twelve photos in Compare, the same words for the same things in Korean and Japanese, a look saved as a Lightroom `.xmp` preset and `.lrtemplate` presets read (no colour maths: both go through the importer's one mapping). Fixes found by reading those again before review, a commit each: the second Exif read keeps what the first found, only this installation's own automatic backups are deleted and turning them off stops one, a backup or preset saved over an older file leaves it when it cannot be opened (the backup case was on `main`: for Codex), and what a document provider throws is a failure said, not a crash. It can be split into pull requests of their own if the owner allows this session more branches | `claude/kind-turing-j6vfzj` | `CHANGELOG.md`, `docs/`, `app/src/main/res/`, `app/src/androidTest/`, `data/db/`, `data/ExifIndex.kt`, `ui/library/`, `ui/compare/`, `backup/AutomaticBackup.kt`, `ui/Backup*.kt`, `data/SettingsRepository.kt`, `enhance/LightroomPreset.kt`, `enhance/LightroomTemplate.kt`, `ui/editor/FilterPanel.kt`, `ui/editor/EditorViewModel.kt` (the imports and the preset export) and their tests, `app/schemas/`, `PRIVACY.md` | 2026-12-24 |
+| Claude Code (cloud) | After the six editor pull requests of 2026-12-23 (#70 to #75): their changelog entries and phone checks, Korean and Japanese wording of their strings, the 0.2.0 table brought up to date, on-device parity cases for the new settings, and small follow-ups found on the way, a commit each (the owner's word, 2026-12-24: push on with what is open). Grown since by what the roadmap had left open, each a commit of its own that says whether it needs review: finding photos by aperture and shutter speed (a Room migration, 13 to 14: for Codex), and a backup the app saves by itself once a week into a folder the person chose (privacy, and deleting its own old backups from that folder: for Codex). Without review: a survey of up to twelve photos in Compare, the same words for the same things in Korean and Japanese, a look saved as a Lightroom `.xmp` preset and `.lrtemplate` presets read (no colour maths: both go through the importer's one mapping). Fixes found by reading those again before review, a commit each: the second Exif read keeps what the first found, only this installation's own automatic backups are deleted and turning them off stops one, a backup or preset saved over an older file leaves it when it cannot be opened (the backup case was on `main`: for Codex), and what a document provider throws is a failure said, not a crash. Then, from a read of what a step that fails part way leaves behind (SA-01 to SA-06 under *For Claude Code*), four more for Codex, a commit each: a card pulled out during a folder import, a photo put back when it cannot go to the trash whole, photos on a card that is out, and the address a phone's photo is named by when the system is asked to delete it. It can be split into pull requests of their own if the owner allows this session more branches | `claude/kind-turing-j6vfzj` | `CHANGELOG.md`, `docs/`, `app/src/main/res/`, `app/src/androidTest/`, `data/db/`, `data/ExifIndex.kt`, `ui/library/`, `ui/compare/`, `backup/AutomaticBackup.kt`, `ui/Backup*.kt`, `data/SettingsRepository.kt`, `enhance/LightroomPreset.kt`, `enhance/LightroomTemplate.kt`, `ui/editor/FilterPanel.kt`, `ui/editor/EditorViewModel.kt` (the imports and the preset export), `camera/FolderCameraSource.kt`, `data/GrantedFolder.kt`, `data/Trash.kt`, `data/PhoneLibrary.kt`, `ui/viewer/ViewerViewModel.kt` (deleting a phone's photo) and their tests, `app/schemas/`, `PRIVACY.md` | 2026-12-24 |
 
 ## For Codex
 
@@ -445,15 +445,20 @@ request of its own; whoever is free takes one by claiming it under *In progress*
 Done in PR #77, with tests seen failing first, **for Codex's review with the rest of it**:
 
 - A card pulled out between two files of a folder import (`FolderCameraSource.download` let the provider's
-  exception through to a scope with no handler), and `GrantedFolder`'s three ways of opening a file, which now give
-  the `IOException` their callers catch.
+  exception through to a scope with no handler; a `SecurityException` still ends the whole sync, as before), and
+  `GrantedFolder`'s three ways of opening a file, which now give the `IOException` their callers catch.
 - `Trash.throwAway` puts back the photo and its sidecar when the original cannot go along or the entry cannot be
   written, by the steps `Trash.restore` already took (now one `putBack` for both), without stopping for a cancel
-  between the moves. The test uses a name of 250 bytes, for which `original-` plus the name is one no file can
+  between the moves (a cancel is taken between two photos). The photo goes back first: if it cannot, what went with
+  it stays with it in the trash, as before this change, since a kept original put back without its photo would be
+  deleted at the next look at the library. A second case closes the database so that the entry cannot be written. The test uses a name of 250 bytes, for which `original-` plus the name is one no file can
   have: such a photo with a kept original could not be thrown away before either, and lost its place in the
   library trying.
 - `PhoneLibrary` keeps the rows of photos whose volume is out (`Environment.getExternalStorageState(File)` says
-  anything but mounted), and drops them as before once the volume is back without them. To look at: a state of
+  anything but mounted) while their folder stays chosen, and drops them as before once the volume is back without
+  them. **A limit to weigh:** a card that never comes back (lost, or formatted in the camera and so another volume
+  to the phone) leaves its photos listed until its folder is unticked under "Photos on this phone", which forgets
+  them edited or not; the system gives no way to tell such a card from one that is out for an hour. To look at: a state of
   `null`, which the system does not give and Robolectric does for a folder it was not told about, counts as
   mounted, so that every other test's phone storage needs no word.
 - Deleting a photo listed from the phone names it to the system as a picture or a video
@@ -461,7 +466,9 @@ Done in PR #77, with tests seen failing first, **for Codex's review with the res
   of pictures, videos and sound, and of files only subtitles, as recalled from its source (not looked up here: the
   host is not one this session reaches) and as `MediaStore.createTrashRequest`'s documentation says of "media
   items". A request the system refuses is a photo not put in the trash, in the viewer and the library, where it
-  was an exception nobody caught. `PhoneLibrary.trashRequest` holds both.
+  was an exception nobody caught. `PhoneLibrary.trashRequest` holds both. A file the system takes for neither
+  (a `.dng.tiff` it does not count as a picture, say) is left out of the request, which goes on for the rest, and
+  is said not to have been put in the trash.
 
 ### 0.2.0: Claude Code's part (set by the owner, 2026-10-28)
 

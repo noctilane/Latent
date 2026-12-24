@@ -70,6 +70,7 @@ class PhoneDeletionTest {
             FakeMediaStore.asked.clear()
             FakeMediaStore.unknown.clear()
             FakeMediaStore.refuses = null
+            FakeMediaStore.types.clear()
             FakeMediaStore.install()
             val folder = File(Environment.getExternalStorageDirectory(), "DCIM/Camera").apply { mkdirs() }
             first = File(folder, "20261010_120000.jpg")
@@ -220,6 +221,19 @@ class PhoneDeletionTest {
         assertNotNull(runBlocking { mediaDao.byId(ids[1]) })
     }
 
+    /** One file the system takes for neither picture nor video would have it refuse the whole request: the rest is asked about without it. */
+    @Test
+    fun asksAboutTheRestWhenOneIsNoPictureToTheSystem() {
+        FakeMediaStore.types[second.absolutePath] = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE
+        waitForPhotos()
+        compose.onNodeWithContentDescription(first.name).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription(second.name).performClick()
+        compose.selectionAction("삭제").performClick()
+
+        waitForText("휴지통으로 옮기지 못했습니다.")
+        assertEquals(listOf("create_trash_request" to listOf(FakeMediaStore.uriOf(first))), FakeMediaStore.asked)
+    }
+
     @Test
     fun saysSoWhenTheSystemDoesNotKnowAPhotoOfThePhone() {
         FakeMediaStore.unknown += second.absolutePath
@@ -245,7 +259,7 @@ internal class FakeMediaStore : ContentProvider() {
         // Asked for one file by its path: its id. Listing the phone's photos finds nothing new.
         val path = selectionArgs?.singleOrNull()
         if (selection?.contains(MediaStore.MediaColumns.DATA) == true && path != null && path !in unknown && File(path).exists()) {
-            cursor.addRow(columns.map { if (it == MediaStore.MediaColumns._ID) idOf(path) else MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE })
+            cursor.addRow(columns.map { if (it == MediaStore.MediaColumns._ID) idOf(path) else types[path] ?: MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE })
         }
         return cursor
     }
@@ -267,6 +281,9 @@ internal class FakeMediaStore : ContentProvider() {
 
         /** Paths of files the system has not taken in yet, or no longer knows. */
         val unknown = HashSet<String>()
+
+        /** What the system takes a file for, by its path, where that is no picture. */
+        val types = HashMap<String, Int>()
 
         /** What the system answers a request with instead of its question, when it will not ask. */
         var refuses: Exception? = null

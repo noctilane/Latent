@@ -94,10 +94,13 @@ class FolderCameraSourceTest {
         val raw = source.listFiles(ListingRequest()) {}.files.single { it.name == "DSC00001.ARW" }
         val copy = File(context.cacheDir, "pulled.ARW")
 
-        for (thrown in listOf(IllegalArgumentException("Invalid URI: the volume is gone"), IllegalStateException("gone"), SecurityException("gone"))) {
+        for (thrown in listOf(IllegalArgumentException("Invalid URI: the volume is gone"), IllegalStateException("gone"))) {
             SystemFilesProvider.openFails = thrown
             assertThrows(thrown.toString(), IOException::class.java) { source.download(raw, copy) }
         }
+        // The folder no longer given to the app is the end of the whole sync, which takes it as such: not one file's failure.
+        SystemFilesProvider.openFails = SecurityException("no longer granted")
+        assertThrows(SecurityException::class.java) { source.download(raw, copy) }
     }
 
     @Test

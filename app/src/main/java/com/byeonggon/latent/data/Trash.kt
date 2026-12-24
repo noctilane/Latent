@@ -95,7 +95,13 @@ class Trash(
     @Throws(IOException::class)
     suspend fun throwAway(items: List<MediaItemEntity>) = withContext(Dispatchers.IO) {
         // Until its entry says where it went, a file on its way looks deleted to the library's check of its folder.
-        storage.moving.withLock { items.forEach { throwAway(it) } }
+        storage.moving.withLock {
+            items.forEach {
+                // Between two photos is where a stop is taken: within one, its files and its entry go together.
+                ensureActive()
+                throwAway(it)
+            }
+        }
     }
 
     private suspend fun throwAway(item: MediaItemEntity) {
@@ -119,7 +125,10 @@ class Trash(
                 original?.let { move(it, File(folder, ORIGINAL + file.name)) }
                 mediaDao.setPlace(item.id, kept.path, System.currentTimeMillis(), item.path)
             } catch (failure: Exception) {
-                putBack(moved, failure)
+                // The photo first: if it cannot go back, what went with it stays with it, and the trash is found
+                // to hold the photo whole. Put back without it, a kept original would be taken for a deleted
+                // photo's at the next look at the library, and deleted.
+                if (putBack(moved.take(1), failure)) putBack(moved.drop(1).asReversed(), failure)
                 // Only an empty folder goes: what could not be put back stays to be found.
                 folder.delete()
                 throw failure
@@ -130,11 +139,12 @@ class Trash(
     }
 
     /**
-     * Puts back, the last first, what [moved] lists as gone from its first place to its second. What cannot go back
-     * stays where it is and is added to [failure].
+     * Puts back, in the order given, what [moved] lists as gone from its first place to its second. What cannot go
+     * back stays where it is and is added to [failure]. Returns whether all of it went back.
      */
-    private fun putBack(moved: List<Pair<File, File>>, failure: Exception) {
-        for ((source, destination) in moved.asReversed()) {
+    private fun putBack(moved: List<Pair<File, File>>, failure: Exception): Boolean {
+        var all = true
+        for ((source, destination) in moved) {
             try {
                 // A concurrent outside writer must not lose its file to rollback either.
                 if (storage.exists(source)) throw IOException("Cannot roll back ${source.name}: its place is occupied")
@@ -150,8 +160,10 @@ class Trash(
                 }
             } catch (rollbackFailure: Exception) {
                 failure.addSuppressed(rollbackFailure)
+                all = false
             }
         }
+        return all
     }
 
     /** Puts files back where they were in the library; beside it under another name if that place is taken now. */
@@ -184,7 +196,7 @@ class Trash(
                 }
                 mediaDao.setPlace(item.id, target.path, null, null)
             } catch (failure: Exception) {
-                putBack(moved, failure)
+                putBack(moved.asReversed(), failure)
                 throw failure
             }
         }

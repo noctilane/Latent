@@ -176,29 +176,58 @@ class PhoneLibraryTest {
     /** A card in a reader is out more often than in: its photos are away then, not deleted, and keep what was done to them. */
     @Test
     fun keepsWhatIsOnACardThatIsOutForNow() = runBlocking {
-        val card = File(Environment.getExternalStorageDirectory().parentFile, "1234-5678/DCIM/100MSDCF").apply { mkdirs() }
-        val onCard = photo(card, "C.jpg")
+        val volume = File(Environment.getExternalStorageDirectory().parentFile, "1234-5678")
+        val card = File(volume, "DCIM/100MSDCF").apply { mkdirs() }
+        val edited = photo(card, "C.jpg")
+        val plain = photo(card, "D.jpg")
         val onPhone = photo(camera, "A.jpg")
-        rows.clear()
-        rows += arrayOf<Any?>(onCard.path, "DCIM/100MSDCF/", onCard.name, onCard.length(), 0L, 1)
-        rows += arrayOf<Any?>(onPhone.path, "DCIM/Camera/", onPhone.name, onPhone.length(), 0L, 1)
-        container.phoneLibrary.refresh(setOf("DCIM/100MSDCF/", "DCIM/Camera/"))
+        // The card's folder as the app names it here; on a phone the volume's part of the path is left out of it.
+        val chosen = setOf(PhoneLibrary.folderOf(edited.path), "DCIM/Camera/")
+        list(edited, plain, onPhone)
+        container.phoneLibrary.refresh(chosen)
         val edit = PhotoEdit(Adjustments(exposure = 1f)).toJson()
-        dao.all().single { it.path == onCard.path }.let { dao.setEdit(it.id, edit) }
+        dao.all().single { it.path == edited.path }.let { dao.setEdit(it.id, edit) }
 
         // Pulled out: the files are not there, and the system lists and knows the card no more.
-        onCard.delete()
-        ShadowEnvironment.setExternalStorageState(card.parentFile!!.parentFile!!, Environment.MEDIA_UNKNOWN)
+        edited.delete()
+        plain.delete()
+        ShadowEnvironment.setExternalStorageState(volume, Environment.MEDIA_UNKNOWN)
         list(onPhone)
-        container.phoneLibrary.refresh(setOf("DCIM/100MSDCF/", "DCIM/Camera/"))
+        container.phoneLibrary.refresh(chosen)
 
-        assertEquals(setOf(onCard.path, onPhone.path), dao.all().map { it.path }.toSet())
-        assertEquals(edit, dao.all().single { it.path == onCard.path }.edit)
+        assertEquals(setOf(edited.path, plain.path, onPhone.path), dao.all().map { it.path }.toSet())
+        assertEquals(edit, dao.all().single { it.path == edited.path }.edit)
 
-        // Back in with the photo deleted from it meanwhile: now it is gone.
-        ShadowEnvironment.setExternalStorageState(card.parentFile!!.parentFile!!, Environment.MEDIA_MOUNTED)
-        container.phoneLibrary.refresh(setOf("DCIM/100MSDCF/", "DCIM/Camera/"))
-        assertEquals(setOf(onPhone.path), dao.all().map { it.path }.toSet())
+        // Back in with one photo deleted from it meanwhile: that one is gone now.
+        photo(card, "C.jpg")
+        ShadowEnvironment.setExternalStorageState(volume, Environment.MEDIA_MOUNTED)
+        list(edited, onPhone)
+        container.phoneLibrary.refresh(chosen)
+        assertEquals(setOf(edited.path, onPhone.path), dao.all().map { it.path }.toSet())
+    }
+
+    /**
+     * A card that never comes back (formatted in the camera, it is another card to the phone) would leave its photos
+     * listed for good: its folder taken out of the chosen ones is the way to be rid of them, edited or not.
+     */
+    @Test
+    fun forgetsWhatIsOnACardThatIsOutOnceItsFolderIsNoLongerChosen() = runBlocking {
+        val volume = File(Environment.getExternalStorageDirectory().parentFile, "1234-5678")
+        val card = File(volume, "DCIM/100MSDCF").apply { mkdirs() }
+        val edited = photo(card, "C.jpg")
+        val plain = photo(card, "D.jpg")
+        val chosen = setOf(PhoneLibrary.folderOf(edited.path))
+        list(edited, plain)
+        container.phoneLibrary.refresh(chosen)
+        dao.all().single { it.path == edited.path }.let { dao.setEdit(it.id, PhotoEdit(Adjustments(exposure = 1f)).toJson()) }
+        edited.delete()
+        plain.delete()
+        ShadowEnvironment.setExternalStorageState(volume, Environment.MEDIA_UNKNOWN)
+        list()
+
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        assertEquals(emptyList<String>(), dao.all().map { it.path })
     }
 
     @Test

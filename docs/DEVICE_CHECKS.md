@@ -116,7 +116,9 @@ a build from the computer".
       and give it a star. Take the card out and open the library: the photo is still listed (without its picture)
       with its star; put the card back: the edit shows again. Then delete the photo from the card elsewhere and
       come back: it is gone from the library. Not known without a phone: whether the system still calls the card's
-      volume mounted for a moment after it is out.
+      volume mounted for a moment after it is out. Then format the card in the camera and put it back: the old
+      photos stay listed without pictures beside the new ones (the phone takes it for another card) until the
+      folder is unticked once; say whether that is acceptable or wants a way to clear them.
 
 ### Times
 

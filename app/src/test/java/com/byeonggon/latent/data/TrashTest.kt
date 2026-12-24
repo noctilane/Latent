@@ -114,6 +114,28 @@ class TrashTest {
         assertEquals(0, runBlocking { trash.rediscover() })
     }
 
+    /** All three have moved when the entry cannot be written: each goes back, the original under its own name again. */
+    @Test
+    fun aPhotoWhoseEntryCannotBeWrittenIsPutBackWithItsOriginal() {
+        val photo = File(folder, "DSC00009.JPG").apply { writeText("edited") }
+        val place = File(folder, "DSC00009.xmp").apply { writeText("<y/>") }
+        val original = container.storage.originalOf(photo).apply { parentFile!!.mkdirs(); writeText("original") }
+        val id = runBlocking {
+            mediaDao.insert(MediaItemEntity(path = photo.path, fileName = photo.name, kind = MediaKind.PHOTO, sizeBytes = 6, capturedAt = 1, importedAt = 1))
+        }
+        val before = runBlocking { mediaDao.byId(id)!! }
+        val trash = trash
+        container.database.close()
+
+        assertThrows(Exception::class.java) { runBlocking { trash.throwAway(listOf(before)) } }
+
+        assertEquals("edited", photo.readText())
+        assertEquals("<y/>", place.readText())
+        assertEquals("original", original.readText())
+        assertEquals(listOf(original.name), original.parentFile!!.list()!!.toList())
+        assertFalse(File(container.storage.root, ".trash/$id").exists())
+    }
+
     @Test
     fun keepsAnEditedJpegsOriginalWithIt() {
         val photo = File(folder, "DSC00001.JPG").apply { writeText("edited") }
