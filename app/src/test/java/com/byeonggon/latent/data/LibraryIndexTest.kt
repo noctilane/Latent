@@ -92,6 +92,78 @@ class LibraryIndexTest {
         assertTrue(storage.originalOf(kept).exists())
     }
 
+    /**
+     * A save the app did not live to finish, between keeping the original and putting the edited picture in its place:
+     * no photo where the entry says, and the original the photo's only whole copy. It is no photo deleted elsewhere.
+     */
+    @Test
+    fun aSaveCutShortGetsItsOriginalBackInsteadOfLosingIt() = runBlocking {
+        val photo = addToLibrary("DSC00003.JPG", onDisk = false, edited = true)
+        val unfinished = File(photo.parentFile, ".DSC00003-edited.JPG").apply { writeText("edited picture") }
+        val id = database.mediaDao().all().single().id
+        database.mediaDao().setEdit(id, PhotoEdit().toJson())
+
+        index.forgetMissingFiles()
+
+        assertEquals("original picture", photo.readText())
+        assertFalse(unfinished.exists())
+        assertFalse(storage.originalOf(photo).exists())
+        val entry = database.mediaDao().byId(id)!!
+        assertEquals(null, entry.edit)
+        assertEquals(photo.length(), entry.sizeBytes)
+    }
+
+    /**
+     * A photo the app did not live to finish throwing away is in the trash, with its original still kept and its entry
+     * still saying it is in the library: nothing of it is forgotten, and the trash finishes the move.
+     */
+    @Test
+    fun aPhotoOnItsWayToTheTrashIsTakenThereWithItsOriginal() = runBlocking {
+        val photo = addToLibrary("DSC00004.JPG", onDisk = false, edited = true)
+        val id = database.mediaDao().all().single().id
+        database.mediaDao().setEdit(id, PhotoEdit().toJson())
+        val kept = File(storage.trashRoot, "$id/DSC00004.JPG").apply { parentFile!!.mkdirs() }
+        kept.writeText("edited picture")
+
+        index.forgetMissingFiles()
+
+        assertEquals("original picture", storage.originalOf(photo).readText())
+        assertEquals(photo.path, database.mediaDao().byId(id)!!.path)
+
+        val trash = Trash(storage, database.mediaDao())
+        // Not a photo found there without an entry: the one whose entry it is.
+        assertEquals(0, trash.rediscover())
+        val entry = database.mediaDao().byId(id)!!
+        assertEquals(kept.path, entry.path)
+        assertEquals(photo.path, entry.trashedFrom)
+        assertEquals(PhotoEdit().toJson(), entry.edit)
+        assertEquals("original picture", File(kept.parentFile, "original-DSC00004.JPG").readText())
+        assertEquals(listOf(id), database.mediaDao().all().map { it.id })
+
+        // Put back, it is the photo with its original again.
+        trash.restore(listOf(entry))
+        assertEquals("edited picture", photo.readText())
+        assertEquals("original picture", storage.originalOf(photo).readText())
+    }
+
+    /** A folder of the trash that an entry speaks of holds that entry's photo, whatever its number and the name in it. */
+    @Test
+    fun aPhotoDeletedElsewhereIsForgottenThoughAnotherOfItsNameIsInTheTrash() = runBlocking {
+        val deleted = addToLibrary("DSC00005.JPG", onDisk = false, edited = true)
+        val id = database.mediaDao().all().single().id
+        val others = File(storage.trashRoot, "$id/DSC00005.JPG").apply { parentFile!!.mkdirs() }
+        others.writeText("another installation's")
+        database.mediaDao().insert(
+            MediaItemEntity(path = others.path, fileName = others.name, kind = MediaKind.PHOTO, sizeBytes = 1, capturedAt = 1, importedAt = 2, trashedAt = 5, trashedFrom = deleted.path),
+        )
+
+        index.forgetMissingFiles()
+
+        assertEquals(listOf(others.path), database.mediaDao().all().map { it.path })
+        assertFalse(storage.originalOf(deleted).exists())
+        assertEquals("another installation's", others.readText())
+    }
+
     @Test
     fun takesInFilesPutInItsFolderFromElsewhere() = runBlocking {
         val folder = File(storage.root, "2026/2026-10-09").apply { mkdirs() }

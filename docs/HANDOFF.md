@@ -415,14 +415,8 @@ was to replace (PR #77). **By reading only: none was reproduced, and none is fix
 the end. Each is on the mandatory-review list (the owner's photos), so each wants a failing test first and a pull
 request of its own; whoever is free takes one by claiming it under *In progress*.
 
-- **SA-01, P1 by its result, rare by its window: a half-moved photo gets its kept original deleted.**
-  `LibraryIndex.forgetMissingFiles` takes a row whose file is not at its path as deleted elsewhere and deletes
-  `originalOf(path)`. `Trash.throwAway` (photo moved, then sidecar, then original, then `setPlace`) and
-  `PhotoEnhancer.saveEdited` (between its two `replace` calls) leave exactly that state when the process dies there:
-  the next refresh deletes the original, and the edited JPEG comes back from the trash as an unedited one, or stays
-  as a hidden `.NAME-edited.jpg` nothing adopts. `LibraryIndexTest` asserts the deletion as meant; no test stops
-  either writer part way. To decide: look for the file in the trash and for the hidden copy before deleting an
-  original, or note the move before making it.
+- **SA-01: done in PR #77**, below, for the two states found; what else may leave a row without its file was
+  not looked for.
 - **SA-02, P1 if the branch is taken on a phone: a place is written into another installation's photo in place.**
   `Geotagger.writeExifInLibrary` copies and renames only when `file.canWrite()`; otherwise it opens the photo `"rw"`
   through the granted folder and `ExifInterface.saveAttributes()` rewrites that descriptor from its start, putting
@@ -454,6 +448,16 @@ Done in PR #77, with tests seen failing first, **for Codex's review with the res
   deleted at the next look at the library. A second case closes the database so that the entry cannot be written. The test uses a name of 250 bytes, for which `original-` plus the name is one no file can
   have: such a photo with a kept original could not be thrown away before either, and lost its place in the
   library trying.
+- `LibraryIndex.forgetMissingFiles` no longer takes for deleted elsewhere what the app did not live to finish
+  (SA-01). A save cut short (no photo, its original kept, the picture written beside its place as
+  `.NAME-edited.EXT`): the original goes back to the photo's place and the entry stays without the edit, the state
+  before the save. A photo on its way to the trash (in a folder of the trash numbered for its entry that no entry
+  speaks of): entry and original stay, and `Trash.rediscover`, which the library runs next, moves what belongs to
+  it and writes the entry, where it used to list the photo as one found without an entry, unedited and with no way
+  back to its place. To weigh: a leftover `.NAME-edited.EXT` of an earlier failed save beside a photo then deleted
+  in another app brings that photo back as its original (nothing is lost by it); and an entry whose move cannot
+  be finished stays, a photo without a picture in the library, until it can. Both cases were seen deleting the
+  original first.
 - `PhoneLibrary` keeps the rows of photos whose volume is out (`Environment.getExternalStorageState(File)` says
   anything but mounted) while their folder stays chosen, and drops them as before once the volume is back without
   them. **A limit to weigh:** a card that never comes back (lost, or formatted in the camera and so another volume

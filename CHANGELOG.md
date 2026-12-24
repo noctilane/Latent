@@ -90,6 +90,8 @@ Smaller improvements after the first release: editing, consistency of the interf
 
 - Taking a card out while its photos are being imported ends the import with what it has, as unplugging a camera
   does, instead of closing the app.
+- An edit being saved, or a photo being moved to the trash, when the app is closed by the system no longer costs
+  the photo its original at the next start: the save is undone, and the move is finished.
 - A photo that cannot be moved to the trash whole (its kept original cannot go along) stays in the library with
   what belongs to it, instead of being left half in the trash and dropped from the library at the next look.
 - Photos listed from a card keep their edits, stars and albums while the card is out; they are forgotten when

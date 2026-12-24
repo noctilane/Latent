@@ -71,6 +71,12 @@ object PhotoEnhancer {
     }
 
     /**
+     * Where the edited picture of [photo] is written before it takes the photo's place. Hidden, but still named as a
+     * photo: shared storage only takes photos and videos in DCIM.
+     */
+    fun editedCopyOf(photo: File): File = File(photo.parentFile, ".${photo.nameWithoutExtension}-edited.${photo.extension}")
+
+    /**
      * Replaces [photo] with its edited version. The original moves to [backup], from where
      * [restoreOriginal] brings it back; editing again starts over from that original.
      */
@@ -80,8 +86,7 @@ object PhotoEnhancer {
         val original = if (kept) backup else photo
         val started = System.nanoTime()
         val bytes = editedBytes(original, edit, photo.name, JPEG_QUALITY)
-        // Hidden, but still named as a photo: shared storage only takes photos and videos in DCIM.
-        val edited = File(photo.parentFile, ".${photo.nameWithoutExtension}-edited.${photo.extension}")
+        val edited = editedCopyOf(photo)
         timed("${photo.name}: write") { edited.writeBytes(bytes) }
 
         if (!kept) {

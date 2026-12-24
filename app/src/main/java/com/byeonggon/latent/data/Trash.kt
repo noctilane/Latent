@@ -1,9 +1,11 @@
 package com.byeonggon.latent.data
 
+import android.util.Log
 import com.byeonggon.latent.data.db.GeoSource
 import com.byeonggon.latent.data.db.MediaDao
 import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
+import com.byeonggon.latent.data.db.MediaOrigin
 import com.byeonggon.latent.data.db.splitMediaExtension
 import com.byeonggon.latent.enhance.PhotoEdit
 import com.byeonggon.latent.location.MediaMetadataReader
@@ -62,6 +64,20 @@ class Trash(
                     ".${photo.nameWithoutExtension}-copied.${photo.extension}",
                 )
                 if (children.any { it.isDirectory || it.file.name !in allowed || it.file.canonicalFile != File(folder.canonicalFile, it.file.name) }) continue
+                // A photo thrown away whose entry never came to say so, the app not having lived to: it is no photo
+                // found without one. What belongs to it follows now, and the entry says where it is and was.
+                val unfinished = idOf(folder.name)?.let { mediaDao.byId(it) }?.takeIf {
+                    it.trashedAt == null && it.origin == MediaOrigin.LIBRARY && File(it.path).name == photo.name && !storage.exists(File(it.path))
+                }
+                if (unfinished != null) {
+                    try {
+                        finishThrowingAway(unfinished, photo)
+                        knownFolders.add(folder.path)
+                    } catch (e: IOException) {
+                        Log.w("Trash", "Cannot finish throwing ${photo.name} away", e)
+                    }
+                    continue
+                }
                 // Existing takeover copies beside the file and swaps only a complete copy into its place.
                 if (!storage.makeOwn(photo)) continue
                 val kind = MediaKind.fromFile(photo) ?: continue
@@ -135,6 +151,18 @@ class Trash(
             }
         }
         // Gallery apps see the file gone.
+        storage.publish(file)
+    }
+
+    /** Finishes for [item] a move to the trash that got as far as [kept], its photo there. */
+    private suspend fun finishThrowingAway(item: MediaItemEntity, kept: File) = withContext(NonCancellable) {
+        val file = File(item.path)
+        val folder = kept.parentFile ?: throw IOException("No folder of ${kept.name}")
+        sidecarOf(file).takeIf(storage::exists)?.let { if (!storage.exists(sidecarOf(kept))) storage.move(it, sidecarOf(kept)) }
+        storage.keptOriginal(file)?.let { original ->
+            File(folder, ORIGINAL + file.name).let { if (!storage.exists(it)) storage.move(original, it) }
+        }
+        mediaDao.setPlace(item.id, kept.path, System.currentTimeMillis(), item.path)
         storage.publish(file)
     }
 
@@ -243,5 +271,11 @@ class Trash(
         // A sentinel, not a deletion date: old files must survive all automatic expiration checks.
         private const val RECOVERED_AT = Long.MAX_VALUE
         private val BUNDLE_NAME = Regex("[1-9][0-9]*(?:-[1-9][0-9]*)?")
+
+        /** The entry a folder of the trash named [folder] was made for: the number before any "-2" of a name taken. */
+        private fun idOf(folder: String): Long? = folder.substringBefore('-').toLongOrNull()
+
+        /** Whether a folder of the trash named [folder] is one made for the entry [id]. */
+        fun isFolderFor(id: Long, folder: String): Boolean = BUNDLE_NAME.matches(folder) && idOf(folder) == id
     }
 }

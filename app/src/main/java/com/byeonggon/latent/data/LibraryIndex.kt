@@ -1,5 +1,6 @@
 package com.byeonggon.latent.data
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.byeonggon.latent.data.db.AppDatabase
 import com.byeonggon.latent.data.db.GeoSource
@@ -7,6 +8,7 @@ import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
 import com.byeonggon.latent.data.db.MediaOrigin
 import com.byeonggon.latent.enhance.PhotoEdit
+import com.byeonggon.latent.enhance.PhotoEnhancer
 import com.byeonggon.latent.location.GeoPoint
 import com.byeonggon.latent.location.MediaMetadataReader
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.time.ZoneId
 
 /** Keeps what the database knows about the library and past imports in line with the files on the phone. */
@@ -41,11 +44,53 @@ class LibraryIndex(
             val dao = database.mediaDao()
             // Photos listed from the phone are not the library's: PhoneLibrary looks after those. A file the app cannot
             // see by its path may still be there; the granted folder sees everything.
-            val missing = dao.all().filter { it.origin == MediaOrigin.LIBRARY }.filterNot { storage.exists(File(it.path)) }
+            val all = dao.all()
+            // The folders of the trash that no entry says its photo is in; looked for once, and only if a photo is missing.
+            val unclaimed by lazy {
+                val claimed = all.mapTo(HashSet()) { File(it.path).parentFile?.path }
+                storage.children(storage.trashRoot).orEmpty().filter { it.isDirectory && it.file.path !in claimed }.map { it.file }
+            }
+            val missing = all.filter { it.origin == MediaOrigin.LIBRARY }.filterNot { storage.exists(File(it.path)) }
+                // What the app did not live to finish looks the same, and is not to be finished off here.
+                .filterNot { undoSaveCutShort(it) || isOnItsWayToTheTrash(it, unclaimed) }
             // The hidden original of an edited photo would otherwise stay behind, taking up space unseen.
             missing.forEach { storage.delete(storage.originalOf(File(it.path))) }
             missing.map { it.id }.chunked(500).forEach { dao.deleteByIds(it) }
         }
+    }
+
+    /**
+     * Whether [item] is a photo whose save stopped between keeping its original and putting the edited picture in its
+     * place: the picture written beside its place and the original kept, but no photo. The original is then the
+     * photo's only whole copy and goes back to its place, as before the save; the entry stays, without the edit.
+     * Also true when it could not be put back: it is left as it is for the next look, with nothing of it deleted.
+     */
+    private suspend fun undoSaveCutShort(item: MediaItemEntity): Boolean {
+        if (item.kind != MediaKind.PHOTO || item.trashedAt != null) return false
+        val photo = File(item.path)
+        val unfinished = PhotoEnhancer.editedCopyOf(photo)
+        val original = storage.originalOf(photo)
+        if (!storage.exists(unfinished) || !storage.exists(original)) return false
+        try {
+            storage.replace(original, photo)
+            storage.delete(unfinished)
+            database.mediaDao().setSizeAndEdit(item.id, photo.length(), null)
+            storage.publish(photo)
+        } catch (e: IOException) {
+            Log.w("LibraryIndex", "Cannot put back the original of ${photo.name}, whose save was cut short", e)
+        }
+        return true
+    }
+
+    /**
+     * Whether the photo of [item] is in a folder of the trash made for it that no entry speaks of yet (one of
+     * [unclaimed]): thrown away, but the app did not live to move what belongs to it and to say so in its entry.
+     * Entry and original stay as they are for [Trash.rediscover], which finishes the move.
+     */
+    private fun isOnItsWayToTheTrash(item: MediaItemEntity, unclaimed: List<File>): Boolean {
+        if (item.trashedAt != null) return false
+        val name = File(item.path).name
+        return unclaimed.any { Trash.isFolderFor(item.id, it.name) && storage.exists(File(it, name)) }
     }
 
     /**
