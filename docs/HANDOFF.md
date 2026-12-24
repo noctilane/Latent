@@ -173,6 +173,22 @@ streams; 288 MB of heap; `JpegXlTest.readsAPictureTooLargeToHoldAsOneFrame` ran 
 Please check the conditions under which a frame is taken by groups, the RCT shared between the whole picture and one
 group, and what a stream cut short or refused part way leaves behind. Not run here: Robolectric, lint, a phone.
 
+### Review PR #77: what needs review in it (2026-12-24)
+
+[PR #77](https://github.com/noctilane/Latent/pull/77), branch `claude/kind-turing-j6vfzj`, by Claude Code (cloud). Most
+of its commits are documentation, wording and tests that would have gone straight to `main` from a computer. These
+are on the mandatory-review list; the pull request's description keeps the list current:
+
+- **`3172694`, find by aperture and shutter speed** (the Room schema and a migration). Schema 14 adds `aperture` and
+  `exposureTime` to `media_items`, and `MIGRATION_13_14` sets `exifRead = 0` on every row so that `ExifIndex` reads
+  each file once more for the two. Please check: that nothing but `withoutExif` reads `exifRead`; what the one-time
+  second read costs in `LibraryViewModel.refresh()` (it runs before the trash is emptied and thumbnails are made);
+  that a file which read before and now throws leaves what was known (`ExifSummary.read` returns `NONE` for a
+  `RuntimeException`, as before); and the two ranges' arithmetic at their edges (`ApertureBand`, `ShutterBand`:
+  thirds of a stop on the APEX scale). Checks run here, fresh: `testDebugUnitTest` (977 cases, none failed, 33
+  skipped), `lintDebug lintRelease assembleDebugAndroidTest`, and `CommittedSchemaTest` brings a database made from
+  `13.json` to `14.json` with what it held. Not run: a phone.
+
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 
 PR: [PR #62](https://github.com/noctilane/Latent/pull/62), branch `agy/dng-tiff-test-isolation` (from `origin/main` `c412324`), authored by **Gemini 4 Hydrogen** (Antigravity; reasoning effort `unverified`).
