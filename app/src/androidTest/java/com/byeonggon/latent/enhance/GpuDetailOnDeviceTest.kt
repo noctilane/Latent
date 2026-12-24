@@ -48,6 +48,9 @@ class GpuDetailOnDeviceTest {
             "everything" to Adjustments(texture = 0.4f, sharpening = 0.5f, noiseReduction = 0.4f, colorNoiseReduction = 0.5f),
             "smoothing" to Adjustments(texture = -0.6f, noiseReduction = 0.8f),
             "texture and sharpening" to Adjustments(texture = 0.5f, sharpening = 1f),
+            // Sharpening held to edges: the mask is worked out in a pass of its own on the graphics processor.
+            "sharpening kept to edges" to Adjustments(sharpening = 1f, sharpeningMasking = 0.7f),
+            "sharpening kept to the strongest edges, with noise reduction" to Adjustments(sharpening = 0.6f, sharpeningMasking = 1f, noiseReduction = 0.4f),
         )
         for ((name, adjustments) in cases) {
             val filter = DetailFilter(adjustments, scale = 1f)
