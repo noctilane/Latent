@@ -113,7 +113,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
      * be the library's own or the card's, which letting go would take from them.
      */
     fun useBackupFolder(tree: Uri) {
-        resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        try {
+            resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            // A folder some app gives for this once only: next week it could not be written into, so it is not taken.
+            _state.update { it.copy(message = text(R.string.backup_auto_folder_refused)) }
+            return
+        }
         viewModelScope.launch {
             container.automaticBackup.useFolder(tree.toString())
             container.backUpIfDue()

@@ -29,18 +29,21 @@ internal class SystemFilesProvider : DocumentsProvider() {
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
         val file = fileOf(documentId)
         if (!file.exists()) throw FileNotFoundException(documentId)
-        val columns = projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
+        val columns = columnsFor(projection)
         return MatrixCursor(columns).apply { addRow(row(columns, documentId, file)) }
     }
 
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
-        val columns = projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
+        val columns = columnsFor(projection)
         val folder = fileOf(parentDocumentId)
         if (!folder.isDirectory) throw FileNotFoundException(parentDocumentId)
         return MatrixCursor(columns).apply {
             folder.listFiles()!!.sortedBy { it.name }.forEach { addRow(row(columns, "$parentDocumentId/${it.name}", it)) }
         }
     }
+
+    private fun columnsFor(projection: Array<out String>?): Array<out String> =
+        if (ownColumns) OWN_COLUMNS else projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
 
     private fun row(columns: Array<out String>, documentId: String, file: File): Array<Any?> = columns.map {
         when (it) {
@@ -102,6 +105,14 @@ internal class SystemFilesProvider : DocumentsProvider() {
         /** What opening any document throws, for a provider that fails in a way of its own; null for none. */
         @Volatile
         var openFails: Exception? = null
+
+        /** Whether the provider answers with columns of its own choosing and order, whatever was asked for: some do. */
+        @Volatile
+        var ownColumns = false
+
+        private val OWN_COLUMNS = arrayOf(
+            Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_DOCUMENT_ID, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_DISPLAY_NAME,
+        )
 
         /** Called as a document is about to be renamed. */
         @Volatile

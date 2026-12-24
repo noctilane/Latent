@@ -234,6 +234,27 @@ class PhoneDeletionTest {
         assertEquals(listOf("create_trash_request" to listOf(FakeMediaStore.uriOf(first))), FakeMediaStore.asked)
     }
 
+    /** In the viewer too: the raw file of a pair that the system will not be asked about is said not to have gone with its picture. */
+    @Test
+    fun saysInTheViewerWhenOneOfAPairIsLeftOutOfTheQuestion() {
+        val raw = File(first.parentFile, first.nameWithoutExtension + ".dng").apply { writeText("raw") }
+        runBlocking {
+            mediaDao.insert(
+                MediaItemEntity(
+                    path = raw.absolutePath, fileName = raw.name, kind = MediaKind.RAW, sizeBytes = raw.length(),
+                    capturedAt = 5_000L, importedAt = 1, origin = MediaOrigin.PHONE,
+                ),
+            )
+        }
+        FakeMediaStore.types[raw.absolutePath] = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE
+        open(first.name)
+        compose.onNodeWithText("삭제").performClick()
+
+        waitForText("휴지통으로 옮기지 못했습니다.")
+        assertEquals(listOf("create_trash_request" to listOf(FakeMediaStore.uriOf(first))), FakeMediaStore.asked)
+        assertTrue(raw.exists())
+    }
+
     @Test
     fun saysSoWhenTheSystemDoesNotKnowAPhotoOfThePhone() {
         FakeMediaStore.unknown += second.absolutePath

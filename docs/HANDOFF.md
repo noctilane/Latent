@@ -179,6 +179,22 @@ group, and what a stream cut short or refused part way leaves behind. Not run he
 of its commits are documentation, wording and tests that would have gone straight to `main` from a computer. These
 are on the mandatory-review list; the pull request's description keeps the list current:
 
+**Antigravity's supplemental review at `b2f172f`** (2026-12-24, [on the pull request](https://github.com/noctilane/Latent/pull/77#pullrequestreview-6498991767); model and effort unverified, so by its own word not the review this needs) found no P0 to P2, four P3 and three nits. Answered in the commit after it, each P3 with a case seen failing first but the second:
+
+- P3 1, what had already followed a photo into the trash was left there when the move could not be finished: it is
+  counted as moved and comes back with the photo.
+- P3 2, `takePersistableUriPermission` not caught for a folder its app gives once only: such a folder is not taken,
+  with a message (`backup_auto_folder_refused`). No test: Robolectric's resolver takes any folder.
+- P3 3, the viewer did not say when only one of a pair went into the system's question: it does.
+- P3 4, `BackupFolder` read its columns by place: by name, as the other readers.
+- Nit 1, `folderNow` deleted a whole backup when the settings could not be read, against its own comment: unreadable
+  settings now count as the folder unchanged. No test: the settings have no seam to fail through.
+- Nit 2, **open**: a `.lrtemplate` that turns a panel off (`EnableDetail = false` and its like) has that panel's
+  settings applied here all the same, and nothing says so. Which settings belong to which switch wants a real
+  file with a panel off to check against Lightroom, not a guess.
+- Nit 3: the size is the owner's to split (the row above); the authoring model is not put in pull request text by
+  this session's own rules, and the commits' trailers name it.
+
 - **`3172694`, find by aperture and shutter speed** (the Room schema and a migration). Schema 14 adds `aperture` and
   `exposureTime` to `media_items`, and `MIGRATION_13_14` sets `exifRead = 0` on every row so that `ExifIndex` reads
   each file once more for the two. Please check: that nothing but `withoutExif` reads `exifRead`; that the second

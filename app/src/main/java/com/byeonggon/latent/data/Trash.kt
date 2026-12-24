@@ -171,14 +171,16 @@ class Trash(
         val file = File(item.path)
         val folder = kept.parentFile ?: throw IOException("No folder of ${kept.name}")
         val moved = mutableListOf(file to kept)
-        fun move(source: File, destination: File) {
-            if (storage.exists(destination)) return
-            storage.move(source, destination)
+        // What had followed the photo before the app was gone is counted as moved too: it goes back with the photo
+        // if the move cannot be finished, where nothing would look for it in the trash without the photo.
+        fun follow(source: File, destination: File) {
+            if (!storage.exists(destination)) storage.move(source, destination) else if (storage.exists(source)) return
             moved += source to destination
         }
         try {
-            sidecarOf(file).takeIf(storage::exists)?.let { move(it, sidecarOf(kept)) }
-            storage.keptOriginal(file)?.let { move(it, File(folder, ORIGINAL + file.name)) }
+            sidecarOf(file).let { if (storage.exists(it) || storage.exists(sidecarOf(kept))) follow(it, sidecarOf(kept)) }
+            val keptOriginal = File(folder, ORIGINAL + file.name)
+            if (storage.exists(keptOriginal)) follow(storage.originalOf(file), keptOriginal) else storage.keptOriginal(file)?.let { follow(it, keptOriginal) }
             mediaDao.setPlace(item.id, kept.path, System.currentTimeMillis(), item.path)
         } catch (failure: Exception) {
             if (putBack(moved.take(1), failure)) putBack(moved.drop(1).asReversed(), failure)
@@ -198,6 +200,7 @@ class Trash(
             try {
                 // A concurrent outside writer must not lose its file to rollback either.
                 if (storage.exists(source)) throw IOException("Cannot roll back ${source.name}: its place is occupied")
+                source.parentFile?.mkdirs()
                 if (source.name == destination.name) {
                     storage.move(destination, source)
                 } else {

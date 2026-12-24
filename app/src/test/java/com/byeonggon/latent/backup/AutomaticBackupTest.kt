@@ -66,6 +66,7 @@ class AutomaticBackupTest {
         SystemFilesProvider.openFails = null
         SystemFilesProvider.beforeRename = null
         SystemFilesProvider.afterRename = null
+        SystemFilesProvider.ownColumns = false
         folder.deleteRecursively()
         LutStore.directory = null
         MaskStore.directory = null
@@ -141,6 +142,22 @@ class AutomaticBackupTest {
         assertTrue(File(folder, "latent-backup-auto-20240101-0000.zip/inside.txt").exists())
         assertTrue(File(folder, "older/latent-backup-auto-20240101-0000.zip").exists())
         theirs.forEach { assertEquals(it, "kept", File(folder, it).readText()) }
+        assertEquals((old.takeLast(3) + FIRST).toSet(), own())
+    }
+
+    /** A provider may answer with other columns, in another order, than those asked for: they are read by name. */
+    @Test
+    fun readsAFolderWhoseProviderAnswersWithColumnsOfItsOwn() = runBlocking {
+        val old = listOf("20250901-0000", "20250908-0000", "20250915-0000", "20250922-0000").map { "latent-backup-auto-$it.zip" }
+        old.forEach { put(it) }
+        wrote(old)
+        put("notes.txt")
+        SystemFilesProvider.ownColumns = true
+
+        assertEquals("Backups", BackupFolder(context.contentResolver, tree).name())
+        assertTrue(automatic().runIfDue())
+
+        assertEquals((old.takeLast(3) + FIRST + "notes.txt").sorted(), names())
         assertEquals((old.takeLast(3) + FIRST).toSet(), own())
     }
 

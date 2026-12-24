@@ -1,6 +1,7 @@
 package com.byeonggon.latent.backup
 
 import android.content.ContentResolver
+import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -51,11 +52,14 @@ internal class BackupFolder(private val resolver: ContentResolver, private val t
 
     /** The folder's name, or null when it cannot be read now. */
     fun name(): String? = try {
-        resolver.query(root, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        resolver.query(root, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null)?.use { if (it.moveToFirst()) it.text(Document.COLUMN_DISPLAY_NAME) else null }
     } catch (e: Exception) {
         // A card taken out or a tree that is no tree shows up as an exception, of a kind that depends on the provider.
         null
     }
+
+    /** What the row holds under [column], asked for by name: a provider may answer with other columns than those asked for, or in another order. */
+    private fun Cursor.text(column: String): String? = getColumnIndex(column).takeIf { it >= 0 }?.let(::getString)
 
     /**
      * The files of the folder whose names [wanted] takes, folders left out. Only those are kept, so that a folder of
@@ -68,9 +72,9 @@ internal class BackupFolder(private val resolver: ContentResolver, private val t
         resolver.query(children, columns, null, null)?.use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
-                    val id = cursor.getString(0) ?: continue
-                    val name = cursor.getString(1) ?: continue
-                    if (cursor.getString(2) == Document.MIME_TYPE_DIR || !wanted(name)) continue
+                    val id = cursor.text(Document.COLUMN_DOCUMENT_ID) ?: continue
+                    val name = cursor.text(Document.COLUMN_DISPLAY_NAME) ?: continue
+                    if (cursor.text(Document.COLUMN_MIME_TYPE) == Document.MIME_TYPE_DIR || !wanted(name)) continue
                     add(FolderFile(DocumentsContract.buildDocumentUriUsingTree(tree, id), name))
                 }
             }
@@ -117,7 +121,7 @@ internal class BackupFolder(private val resolver: ContentResolver, private val t
 
     /** What [file] is called now, or null when that cannot be told. */
     fun nameOf(file: Uri): String? = try {
-        resolver.query(file, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        resolver.query(file, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null)?.use { if (it.moveToFirst()) it.text(Document.COLUMN_DISPLAY_NAME) else null }
     } catch (e: Exception) {
         null
     }
@@ -250,7 +254,7 @@ class AutomaticBackup(
         if (folder.name() == null) return Outcome.Failed(AutomaticBackupFailure.FOLDER_GONE)
         val name = BackupFormat.automaticFileName(Instant.ofEpochMilli(now), zone())
         // Turned off or changed between the look at the settings and here, before [useFolder] could know of this write.
-        if (folderNow() != tree) return Outcome.GivenUp
+        if (folderNow(tree) != tree) return Outcome.GivenUp
         val before = try {
             folder.files { BackupFormat.AUTOMATIC_FILE.matches(it.removeSuffix(BackupFormat.UNFINISHED_SUFFIX)) }
         } catch (e: IOException) {
@@ -306,7 +310,7 @@ class AutomaticBackup(
         }
         // The backup is whole: it gets its name and is counted even if the app is being left just now.
         return withContext(NonCancellable) {
-            if (folderNow() != tree) {
+            if (folderNow(tree) != tree) {
                 folder.delete(part)
                 return@withContext Outcome.GivenUp
             }
@@ -343,8 +347,8 @@ class AutomaticBackup(
         }
     }
 
-    /** The folder chosen now; taken as unchanged when the settings cannot be read, so that a whole backup is not deleted for that. */
-    private suspend fun folderNow(): String? = settingsNow()?.backupFolder
+    /** The folder chosen now; taken as unchanged, still [tree], when the settings cannot be read, so that a whole backup is not deleted for that. */
+    private suspend fun folderNow(tree: String): String? = settingsNow().let { if (it == null) tree else it.backupFolder }
 
     private suspend fun settingsNow() = try {
         settings.settings.first()

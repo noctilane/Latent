@@ -739,6 +739,7 @@
     <string name="backup_auto_hint">選んだフォルダに Latent が自動でバックアップを保存します。週に一度、アプリを開いたときに作成します。新しい 4 つだけを残して古いものは削除し、自分で保存したバックアップには触れません。カードや、ほかのアプリが別の場所へコピーするフォルダなど、このスマートフォンがなくても残る場所を選び、バックアップファイルと同じく自分だけで保管してください。</string>
     <string name="backup_auto_folder">フォルダ: %1$s</string>
     <string name="backup_auto_folder_gone">バックアップ用のフォルダを今は読めません。カードやドライブを接続するか、フォルダを選び直してください。</string>
+    <string name="backup_auto_folder_refused">このフォルダを持つアプリが Latent に使い続けることを許可していないため、自動バックアップを保存できません。別のフォルダを選んでください。</string>
     <string name="backup_auto_last">最後の自動バックアップ: %1$s</string>
     <string name="backup_auto_none_yet">自動バックアップはまだ作成されていません。</string>
     <string name="backup_auto_failed">最後の自動バックアップをフォルダに保存できませんでした。あとでもう一度試します。</string>

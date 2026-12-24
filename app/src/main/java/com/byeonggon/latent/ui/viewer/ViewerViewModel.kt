@@ -225,8 +225,9 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
             viewModelScope.launch {
                 // The other file of a raw and JPEG pair goes along, as it does from the library.
                 val partner = alsoId?.let { mediaDao.byId(it) }?.takeIf { it.origin == MediaOrigin.PHONE }
-                val request = withContext(Dispatchers.IO) { container.phoneLibrary.trashRequest(listOfNotNull(item, partner).map { it.path }) }.first
-                status.update { it.copy(deleteRequest = request, message = if (request == null) text(R.string.trash_failed) else null) }
+                val (request, all) = withContext(Dispatchers.IO) { container.phoneLibrary.trashRequest(listOfNotNull(item, partner).map { it.path }) }
+                // Also when the question covers only one of a pair: the other stays, and is said to.
+                status.update { it.copy(deleteRequest = request, message = if (all) null else text(R.string.trash_failed)) }
             }
             return
         }

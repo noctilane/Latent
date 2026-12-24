@@ -175,6 +175,29 @@ class LibraryIndexTest {
         assertEquals(listOf(id), database.mediaDao().all().map { it.id })
     }
 
+    /**
+     * What had already followed the photo into the trash before the app was gone comes back with it, when the move
+     * cannot be finished: left there without the photo, nothing would look for it again.
+     */
+    @Test
+    fun whatHadFollowedAPhotoToTheTrashComesBackWithItWhenTheMoveCannotBeFinished() = runBlocking {
+        val name = "B".repeat(246)
+        val photo = addToLibrary("$name.JPG", onDisk = false, edited = true)
+        val id = database.mediaDao().all().single().id
+        val kept = File(storage.trashRoot, "$id/$name.JPG").apply { parentFile!!.mkdirs() }
+        kept.writeText("edited picture")
+        // The sidecar had gone along; the original is the one that cannot ("original-" before so long a name).
+        File(kept.parentFile, "$name.xmp").writeText("<x/>")
+
+        index.forgetMissingFiles()
+        assertEquals(0, Trash(storage, database.mediaDao()).rediscover())
+
+        assertEquals("edited picture", photo.readText())
+        assertEquals("<x/>", File(photo.parentFile, "$name.xmp").readText())
+        assertEquals("original picture", storage.originalOf(photo).readText())
+        assertFalse(kept.parentFile!!.exists())
+    }
+
     /** A folder of the trash that an entry speaks of holds that entry's photo, whatever its number and the name in it. */
     @Test
     fun aPhotoDeletedElsewhereIsForgottenThoughAnotherOfItsNameIsInTheTrash() = runBlocking {

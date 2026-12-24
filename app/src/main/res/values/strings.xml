@@ -783,6 +783,7 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="backup_auto_hint">Latent can save a backup by itself into a folder you choose: once a week, when you open the app. The newest four stay there and older ones are deleted; backups you saved yourself are never touched. Choose a folder that outlives this phone, on a card or one that another app copies away, and keep it as private as the file.</string>
     <string name="backup_auto_folder">Folder: %1$s</string>
     <string name="backup_auto_folder_gone">The folder chosen for backups cannot be read now. Put its card or drive in, or choose a folder again.</string>
+    <string name="backup_auto_folder_refused">The app that holds this folder does not let Latent keep using it, so backups cannot be saved there by themselves. Choose another folder.</string>
     <string name="backup_auto_last">Last automatic backup: %1$s</string>
     <string name="backup_auto_none_yet">No automatic backup has been made yet.</string>
     <string name="backup_auto_failed">The last automatic backup could not be saved into the folder. Latent will try again later.</string>
