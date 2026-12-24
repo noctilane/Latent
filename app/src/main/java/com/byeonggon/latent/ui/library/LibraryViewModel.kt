@@ -2,7 +2,6 @@ package com.byeonggon.latent.ui.library
 
 import android.app.Application
 import android.content.IntentSender
-import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.byeonggon.latent.appContainer
@@ -329,12 +328,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Asks the system to put [items] in its trash; whether it knew every one of them. */
     private suspend fun requestDeletion(items: List<MediaItemEntity>): Boolean {
-        val uris = withContext(Dispatchers.IO) { items.mapNotNull { container.phoneLibrary.uriOf(it.path) } }
-        if (uris.isNotEmpty()) {
-            val request = MediaStore.createTrashRequest(getApplication<Application>().contentResolver, uris, true).intentSender
-            activity.update { it.copy(deleteRequest = request) }
-        }
-        return uris.size == items.size
+        val (request, all) = withContext(Dispatchers.IO) { container.phoneLibrary.trashRequest(items.map { it.path }) }
+        if (request != null) activity.update { it.copy(deleteRequest = request) }
+        return all
     }
 
     /** The system has dealt with the request to delete photos of other apps; the library drops those that are gone. */

@@ -196,7 +196,12 @@ a build from the computer".
       and the grid thumbnail shows the edit.
 - [ ] "Save a copy as JPEG" puts an edited JPEG in `DCIM/Latent`, with its location.
 - [ ] Deleting a phone photo shows the system's own confirmation, and the photo goes to the system trash. The viewer
-      moves on to the next photo afterwards.
+      moves on to the next photo afterwards. **Changed 2026-12-24, never seen on a phone before or after:** the
+      request used to name each photo as a file (`content://media/external/file/…`), which the system's provider
+      refuses by its source ("All requested items must be Media items"), so deleting may have closed the app; it
+      now names pictures and videos as such. Try a JPEG, a raw (`.dng` from Pro mode), a video, and several from
+      the library's selection; a refusal now shows "휴지통으로 옮기지 못했습니다." If a raw is refused, say so: the
+      system may not count it as a picture.
 
 ### Viewer and video
 

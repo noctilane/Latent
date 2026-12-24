@@ -433,11 +433,7 @@ request of its own; whoever is free takes one by claiming it under *In progress*
 - **SA-03, P2: what is left of it.** `Trash.throwAway` now puts back what it moved when a later move or the entry
   fails (PR #77, below). Still open: the process dying in `restore` after the photo has moved strands
   `original-NAME` alone in its bundle, which `rediscover` skips.
-- **SA-04, P2, needs a phone: trashing a phone photo may fail every time.** `PhoneLibrary.uriOf` builds
-  `MediaStore.Files` URIs, which go to `MediaStore.createTrashRequest` in `ViewerViewModel` (no `try`) and
-  `LibraryViewModel` (inside `whileBusy`, which catches `IOException` only). If the system's provider takes only
-  image, video and audio item URIs there, as recalled from its source and not checked, the call throws
-  `IllegalArgumentException`. `PhoneDeletionTest`'s provider takes anything; DEVICE_CHECKS' line for it is unticked.
+- **SA-04: done in PR #77**, below; that the system then asks, for a JPEG, a raw and a video, waits for a phone.
 - **SA-05: done in PR #77**, below; whether a card in a reader really reads as not mounted to
   `Environment.getExternalStorageState(File)` once it is out waits for a phone.
 - **SA-06, P3: leftovers and a result not looked at.** `SyncEngine` ignores `writeExif`'s `false` (a file damaged
@@ -460,6 +456,12 @@ Done in PR #77, with tests seen failing first, **for Codex's review with the res
   anything but mounted), and drops them as before once the volume is back without them. To look at: a state of
   `null`, which the system does not give and Robolectric does for a folder it was not told about, counts as
   mounted, so that every other test's phone storage needs no word.
+- Deleting a photo listed from the phone names it to the system as a picture or a video
+  (`content://media/external/images/media/…`), not as a file: MediaProvider's `createRequest` takes item addresses
+  of pictures, videos and sound, and of files only subtitles, as recalled from its source (not looked up here: the
+  host is not one this session reaches) and as `MediaStore.createTrashRequest`'s documentation says of "media
+  items". A request the system refuses is a photo not put in the trash, in the viewer and the library, where it
+  was an exception nobody caught. `PhoneLibrary.trashRequest` holds both.
 
 ### 0.2.0: Claude Code's part (set by the owner, 2026-10-28)
 

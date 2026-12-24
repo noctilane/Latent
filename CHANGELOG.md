@@ -94,6 +94,8 @@ Smaller improvements after the first release: editing, consistency of the interf
   what belongs to it, instead of being left half in the trash and dropped from the library at the next look.
 - Photos listed from a card keep their edits, stars and albums while the card is out; they are forgotten only when
   the card is back without them.
+- Deleting a photo of another app asks the system about it as a picture or a video, which is what the system
+  takes such a request for, and says so when the system will not ask, instead of closing the app.
 
 - Saving a backup over an older one that then could not be opened (its card taken out, its app gone) no longer
   deletes the older backup: only a file the save itself emptied, or the empty one the save dialog just made, is

@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.IntentSender
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.byeonggon.latent.appContainer
@@ -226,8 +225,7 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
             viewModelScope.launch {
                 // The other file of a raw and JPEG pair goes along, as it does from the library.
                 val partner = alsoId?.let { mediaDao.byId(it) }?.takeIf { it.origin == MediaOrigin.PHONE }
-                val uris = withContext(Dispatchers.IO) { listOfNotNull(item, partner).mapNotNull { container.phoneLibrary.uriOf(it.path) } }
-                val request = uris.takeIf { it.isNotEmpty() }?.let { MediaStore.createTrashRequest(getApplication<Application>().contentResolver, it, true).intentSender }
+                val request = withContext(Dispatchers.IO) { container.phoneLibrary.trashRequest(listOfNotNull(item, partner).map { it.path }) }.first
                 status.update { it.copy(deleteRequest = request, message = if (request == null) text(R.string.trash_failed) else null) }
             }
             return
