@@ -133,6 +133,8 @@ class LightroomTemplateTest {
         assertEquals(-0.5f, read.edit.adjustments.exposure, 1e-5f)
         assertTrue(read.edit.monochrome)
         assertEquals(-0.4f, read.edit.mixer.luminance[MixerBand.BLUE.ordinal], 1e-5f)
+        // A comment put right after a number is not part of it.
+        assertEquals(0.4f, parse("s = { value = { settings = { Exposure2012 = 0.4-- a little\n, Contrast2012 = 10--[[ ten ]]\n } } }")!!.edit.adjustments.exposure, 1e-5f)
         // A number left over at the end of a curve is no point.
         assertEquals(listOf(CurvePoint(0f, 30 / 255f), CurvePoint(1f, 1f)), read.edit.curves.all.points)
         assertEquals(setOf(Unsupported.MASKS), read.skipped)

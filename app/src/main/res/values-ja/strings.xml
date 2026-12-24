@@ -678,6 +678,7 @@
     <string name="preset_left_masks">マスク</string>
     <string name="preset_left_spots">修復</string>
     <string name="preset_left_glow">グロー</string>
+    <string name="preset_left_old_auto">以前の自動補正</string>
     <plurals name="presets_unreadable">
         <item quantity="other">%d 件のファイルには取り込めるプリセットがありませんでした。</item>
     </plurals>

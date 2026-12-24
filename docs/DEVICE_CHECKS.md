@@ -261,7 +261,12 @@ a build from the computer".
       mask, healed spots or glow in the edit, that those are not in it. **Not tried with Lightroom itself:** import
       the file in Lightroom Mobile or Classic (Presets → Import), check that it appears under the file's name and
       that its sliders read as here (exposure in stops, the others in hundredths), and compare the same photo with
-      the look here and the preset there. Import it back here too: it comes back as the same look.
+      the look here and the preset there. Import it back here too: it comes back as the same look. **Unknown:**
+      whether the white balance gets through on a raw photo there. The preset carries it as `IncrementalTemperature`
+      and `IncrementalTint`, the relative scale Lightroom uses for JPEG and TIFF; for a raw file it works in kelvin,
+      and may ignore the two. Apply a warm preset to a raw and to a JPEG in Lightroom and note what each does.
+      Choosing an existing `.xmp` in the save dialog replaces it; with the folder's app gone (a card taken out
+      before the dialog answers) the old preset is still there afterwards.
 - [ ] LUTs (editor → Filters → "Import LUT…"): pick one or several `.cube` files, a usual 33-point one (a film look
       from a LUT pack) and a 65-point one. They show up in a row of their own under the filters, each on the picture;
       tapping one lays it over the photo, the "LUT intensity" slider doses it, and a filter chosen afterwards leaves it

@@ -94,7 +94,8 @@ internal object LightroomTemplate {
 
         private fun number(): Raw {
             val start = position
-            while (position < text.length && (text[position].isLetterOrDigit() || text[position] in "+-.")) position++
+            // Up to a comment put right after it: "0.4-- a little".
+            while (position < text.length && (text[position].isLetterOrDigit() || text[position] in "+-.") && !text.startsWith("--", position)) position++
             return Raw(text.substring(start, position))
         }
 

@@ -33,6 +33,7 @@ enum class LeftOut(@StringRes val label: Int) {
     MASKS(R.string.preset_left_masks),
     SPOTS(R.string.preset_left_spots),
     GLOW(R.string.preset_left_glow),
+    OLD_AUTO(R.string.preset_left_old_auto),
 }
 
 /** A look read from a Lightroom preset or a photo's develop settings: its [name] if it has one, the [edit] it comes to, how many [used] settings went into it, and what was [skipped]. */
@@ -271,9 +272,12 @@ object LightroomPreset {
         return ImportedPreset(name = lists["Name"]?.firstOrNull()?.takeIf { it.isNotBlank() } ?: values["Name"], edit = edit, used = used, skipped = skipped)
     }
 
-    /** The curve under [key], points of 0 to 255; straight when there is none, or it is not one. */
+    /**
+     * The curve under [key], points of 0 to 255; straight when there is none, or it is not one. A list of more than
+     * [MOST_POINTS] is not one either: a file made to be large would otherwise leave a filter too large to be read back.
+     */
     private fun Settings.curve(key: String, taken: MutableSet<String>): ToneCurve {
-        val points = lists[key]?.mapNotNull { pair ->
+        val points = lists[key]?.takeIf { it.size <= MOST_POINTS }?.mapNotNull { pair ->
             val parts = pair.split(',').map { it.trim().toFloatOrNull()?.takeIf { value -> value.isFinite() } }
             if (parts.size == 2 && parts[0] != null && parts[1] != null) CurvePoint((parts[0]!! / 255f).coerceIn(0f, 1f), (parts[1]!! / 255f).coerceIn(0f, 1f)) else null
         }.orEmpty().sortedBy { it.x }
@@ -311,6 +315,7 @@ object LightroomPreset {
         if (edit.locals.isNotEmpty()) add(LeftOut.MASKS)
         if (edit.spots.isNotEmpty()) add(LeftOut.SPOTS)
         if (edit.adjustments.glow != 0f) add(LeftOut.GLOW)
+        if (edit.autoEnhance) add(LeftOut.OLD_AUTO)
     }
 
     /**
@@ -405,7 +410,7 @@ object LightroomPreset {
     /** A preset's name is one line, and no longer than this many characters in the file. */
     private const val MOST_NAME = 200
 
-    /** One point for each level of a curve drawn from 0 to 255: more cannot be a curve of this app's. */
+    /** One point for each level of a curve drawn from 0 to 255: more is no curve of this app's, nor one Lightroom draws. */
     private const val MOST_POINTS = 256
 
     /** [text] as it stands in XML, between tags or quotes; what XML cannot hold at all is left out. */

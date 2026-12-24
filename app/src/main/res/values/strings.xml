@@ -719,6 +719,7 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="preset_left_masks">masks</string>
     <string name="preset_left_spots">healed spots</string>
     <string name="preset_left_glow">glow</string>
+    <string name="preset_left_old_auto">the old auto correction</string>
     <plurals name="presets_unreadable">
         <item quantity="one">%d file had no preset to take.</item>
         <item quantity="other">%d files had no preset to take.</item>

@@ -788,15 +788,26 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val resolver = getApplication<Application>().contentResolver
             val saved = withContext(Dispatchers.IO) {
+                // Whether the file is this try's to delete: the one the dialog just made is empty, and one it emptied
+                // itself has nothing left. A preset the person chose to replace, and that was never opened, is whole.
+                var emptied = false
                 val written = try {
-                    val name = displayName(uri).substringBeforeLast('.')
-                    resolver.openOutputStream(uri, "wt")?.use { it.write(LightroomPreset.write(name, edit).toByteArray()) } != null
-                } catch (e: IOException) {
-                    false
-                } catch (e: SecurityException) {
+                    val (fileName, size) = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) to (if (cursor.isNull(1)) null else cursor.getLong(1)) else null
+                    } ?: (uri.lastPathSegment to null)
+                    emptied = size == 0L
+                    // Only the ending the dialog put there goes: "Portra v1.5" keeps its dot.
+                    val name = fileName.orEmpty().let { if (it.endsWith(".xmp", ignoreCase = true)) it.dropLast(4) else it }
+                    val preset = LightroomPreset.write(name, edit).toByteArray()
+                    resolver.openOutputStream(uri, "wt")?.use {
+                        emptied = true
+                        it.write(preset)
+                    } != null
+                } catch (e: Exception) {
+                    // Not only IOException: a document provider is another app, and what it throws comes over as it is.
                     false
                 }
-                if (!written) {
+                if (!written && emptied) {
                     try {
                         android.provider.DocumentsContract.deleteDocument(resolver, uri)
                     } catch (e: Exception) {

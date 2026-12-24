@@ -552,6 +552,49 @@ class EditorFlowTest {
         assertEquals(PhotoEdit(Adjustments(exposure = 0.5f)), read.edit)
     }
 
+    /** The file the dialog hands over may be a preset the person chose to replace: one that could not be opened is still theirs. */
+    @Test
+    fun aPresetThatCannotBeSavedLeavesTheOneItWasToReplace() {
+        SystemFilesProvider.install()
+        val folder = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DCIM).parentFile, "Presets").apply { mkdirs() }
+        val kept = File(folder, "Portra v1.5").apply { writeText("the preset kept there") }
+        val made = File(folder, "New.xmp").apply { createNewFile() }
+        fun document(file: File) = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Presets/${file.name}")
+        fun saveInto(file: File) {
+            compose.onNodeWithText("Lightroom 프리셋으로 저장…").performClick()
+            val asked = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivityForResult
+            org.robolectric.Shadows.shadowOf(compose.activity).receiveResult(asked.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(document(file)))
+        }
+        try {
+            openEditor("DSC00001.JPG")
+            slide("노출", to = 0.5f)
+            compose.onNodeWithText("필터").performClick()
+
+            // The provider fails in a way of its own, which is no IOException.
+            SystemFilesProvider.openFails = IllegalStateException("gone")
+            saveInto(kept)
+            waitForText("프리셋을 저장하지 못했습니다.")
+            assertEquals("the preset kept there", kept.readText())
+            compose.runOnUiThread { ViewModelProvider(compose.activity)[EditorViewModel::class.java].consumeMessage() }
+            // The empty file the dialog made for it does not stay.
+            saveInto(made)
+            waitForText("프리셋을 저장하지 못했습니다.")
+            compose.waitUntil(5_000) { !made.exists() }
+            compose.runOnUiThread { ViewModelProvider(compose.activity)[EditorViewModel::class.java].consumeMessage() }
+
+            // Once it can be written, the name is the file's own, dot and all, without an ending it does not have.
+            SystemFilesProvider.openFails = null
+            saveInto(kept)
+            waitForText("Lightroom 프리셋으로 저장했습니다.")
+            val read = kept.inputStream().use { com.byeonggon.latent.enhance.LightroomPreset.parse(it) }!!
+            assertEquals("Portra v1.5", read.name)
+            assertEquals(PhotoEdit(Adjustments(exposure = 0.5f)), read.edit)
+        } finally {
+            SystemFilesProvider.openFails = null
+            folder.deleteRecursively()
+        }
+    }
+
     @Test
     fun keepsALookAsAFilterOfOnesOwn() {
         openEditor("DSC00001.JPG")

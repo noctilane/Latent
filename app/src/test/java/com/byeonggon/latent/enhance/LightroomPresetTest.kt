@@ -325,5 +325,22 @@ class LightroomPresetTest {
         )
         assertEquals(setOf(LeftOut.LUT, LeftOut.SPOTS, LeftOut.GLOW), LightroomPreset.leftOut(more))
         assertEquals(look, parse(LightroomPreset.write("More", more))!!.edit)
+        // The old auto correction is part of an older edit's look, and a preset has no word for it.
+        assertEquals(setOf(LeftOut.OLD_AUTO), LightroomPreset.leftOut(PhotoEdit(autoEnhance = true)))
+    }
+
+    /** A file made to be large: its curve would be kept with the filter, and a filter that large is not read back. */
+    @Test
+    fun aListOfMorePointsThanACurveHasIsNoCurve() {
+        fun preset(points: Int) = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
+            "<rdf:Description xmlns:crs=\"http://ns.adobe.com/camera-raw-settings/1.0/\" crs:Contrast2012=\"+20\"><crs:ToneCurvePV2012><rdf:Seq>" +
+            (0 until points).joinToString("") { "<rdf:li>${it * 255 / (points - 1)}, ${it * 200 / (points - 1)}</rdf:li>" } +
+            "</rdf:Seq></crs:ToneCurvePV2012></rdf:Description></rdf:RDF></x:xmpmeta>"
+
+        assertEquals(256, parse(preset(256))!!.edit.curves.all.points.size)
+        val large = parse(preset(257))!!
+        assertTrue(large.edit.curves.all.isStraight)
+        assertEquals(0.2f, large.edit.adjustments.contrast, 1e-5f)
+        assertEquals(1, large.used)
     }
 }
