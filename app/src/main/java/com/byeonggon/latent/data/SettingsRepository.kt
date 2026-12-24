@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -57,6 +58,13 @@ data class AppSettings(
      * gave it (a tree `content:` URI); null until one is picked. Kept on this phone only: its access is.
      */
     val cardFolder: String? = null,
+    /**
+     * The folder the app saves a backup into by itself now and then, as the system's folder dialog gave it (a tree
+     * `content:` URI); null while it does not. Kept on this phone only: its access is.
+     */
+    val backupFolder: String? = null,
+    /** When the last backup the app made by itself was finished, in milliseconds since 1970; 0 before the first. */
+    val automaticBackupAt: Long = 0,
 ) {
     fun exportOptions() = ExportOptions(jpegQuality.coerceIn(1, 100), removeLocationWhenSharing)
 
@@ -100,6 +108,8 @@ class SettingsRepository(private val context: Context) {
             preferences[REMOVE_LOCATION_WHEN_SHARING] = next.removeLocationWhenSharing
             if (next.cameraZoneId == null) preferences.remove(CAMERA_ZONE_ID) else preferences[CAMERA_ZONE_ID] = next.cameraZoneId
             if (next.cardFolder == null) preferences.remove(CARD_FOLDER) else preferences[CARD_FOLDER] = next.cardFolder
+            if (next.backupFolder == null) preferences.remove(BACKUP_FOLDER) else preferences[BACKUP_FOLDER] = next.backupFolder
+            preferences[AUTOMATIC_BACKUP_AT] = next.automaticBackupAt
         }
     }
 
@@ -125,6 +135,8 @@ class SettingsRepository(private val context: Context) {
             jpegQuality = this[JPEG_QUALITY] ?: defaults.jpegQuality,
             removeLocationWhenSharing = this[REMOVE_LOCATION_WHEN_SHARING] ?: defaults.removeLocationWhenSharing,
             cardFolder = this[CARD_FOLDER],
+            backupFolder = this[BACKUP_FOLDER],
+            automaticBackupAt = this[AUTOMATIC_BACKUP_AT] ?: defaults.automaticBackupAt,
         )
     }
 
@@ -148,5 +160,7 @@ class SettingsRepository(private val context: Context) {
         val JPEG_QUALITY = intPreferencesKey("jpeg_quality")
         val REMOVE_LOCATION_WHEN_SHARING = booleanPreferencesKey("remove_location_when_sharing")
         val CARD_FOLDER = stringPreferencesKey("card_folder")
+        val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
+        val AUTOMATIC_BACKUP_AT = longPreferencesKey("automatic_backup_at")
     }
 }

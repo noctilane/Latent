@@ -721,6 +721,16 @@
     <string name="backup_too_large">このライブラリは1つのバックアップに収まる大きさ（ファイル200,000個または4 GB）を超え、復元できないため、保存しませんでした。</string>
     <string name="backup_cancelled">バックアップをキャンセルし、途中までのファイルを削除しました。</string>
     <string name="backup_cancelled_left">バックアップをキャンセルしました。途中までのファイルを削除できなかったので、手動で削除してください。そのファイルからは復元できません。</string>
+    <string name="backup_auto">自動バックアップ</string>
+    <string name="backup_auto_hint">選んだフォルダに Latent が自動でバックアップを保存します。週に一度、アプリを開いたときに作成します。新しい 4 つだけを残して古いものは削除し、自分で保存したバックアップには触れません。カードや、ほかのアプリが別の場所へコピーするフォルダなど、このスマートフォンがなくても残る場所を選び、バックアップファイルと同じく自分だけで保管してください。</string>
+    <string name="backup_auto_folder">フォルダ: %1$s</string>
+    <string name="backup_auto_folder_gone">バックアップ用のフォルダを今は読めません。カードやドライブを接続するか、フォルダを選び直してください。</string>
+    <string name="backup_auto_last">最後の自動バックアップ: %1$s</string>
+    <string name="backup_auto_none_yet">自動バックアップはまだ作成されていません。</string>
+    <string name="backup_auto_failed">最後の自動バックアップをフォルダに保存できませんでした。次にアプリを開いたときにもう一度試します。</string>
+    <string name="backup_auto_choose">フォルダを選ぶ…</string>
+    <string name="backup_auto_choose_another">別のフォルダ…</string>
+    <string name="backup_auto_stop">オフにする</string>
     <string name="backup_restore_question">このバックアップを復元しますか？</string>
     <string name="backup_restore_made">%1$s に Latent %2$s で作成したバックアップです。</string>
     <string name="backup_restore_photos">このスマートフォンで見つかった写真と動画: %2$s 件中 %1$s 件</string>

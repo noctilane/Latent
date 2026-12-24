@@ -249,8 +249,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /**
      * Brings the library in line with its folder: forgets what was deleted elsewhere, adds what was put
-     * there, empties the trash of what is old enough, and makes the thumbnails. Done when the library
-     * opens and when storage access is given.
+     * there, empties the trash of what is old enough, and makes the thumbnails; then a backup into the
+     * folder chosen for it, if one is due. Done when the library opens and when storage access is given.
      */
     fun refresh() {
         if (refreshing?.isActive == true) return
@@ -264,6 +264,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             trash.rediscover()
             trash.emptyExpired(keptDays = container.settings.settings.first().trashKeptDays)
             makeThumbnails()
+            container.backUpIfDue()
         }
     }
 

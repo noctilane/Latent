@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -15,9 +16,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.byeonggon.latent.data.AppSettings
 import com.byeonggon.latent.data.db.FilterEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -124,6 +127,41 @@ class BackupSettingsTest {
         compose.onNodeWithText("복원").performClick()
         waitForText("복원했습니다")
         assertEquals(listOf("Mine"), runBlocking { container.database.backupDao().filters() }.map { it.name })
+    }
+
+    @Test
+    fun savesABackupByItselfIntoTheFolderChosenUntilItIsTurnedOff() {
+        SystemFilesProvider.install()
+        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM).parentFile, "Backups").apply { mkdirs() }
+        val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Backups")
+        try {
+            openSettings()
+            compose.onNodeWithText("자동 백업").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("최근 네 개만 남기고", substring = true).performScrollTo().assertIsDisplayed()
+            assertEquals(0, compose.onAllNodesWithText("끄기").fetchSemanticsNodes().size)
+
+            compose.onNodeWithText("폴더 고르기…").performScrollTo().performClick()
+            val asked = shadowOf(compose.activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, asked.intent.action)
+            shadowOf(compose.activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(tree))
+
+            // The first one at once, so that the person sees the folder take it.
+            waitForText("마지막 자동 백업:")
+            compose.onNodeWithText("폴더: Backups").performScrollTo().assertIsDisplayed()
+            val saved = folder.list()!!.single()
+            assertTrue(saved, saved.matches(Regex("latent-backup-auto-\\d{8}-\\d{4}\\.zip")))
+            ZipFile(File(folder, saved)).use { assertNotNull(it.getEntry("manifest.json")) }
+            assertTrue(compose.activity.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission })
+
+            compose.onNodeWithText("끄기").performScrollTo().performClick()
+            waitForText("폴더 고르기…")
+            assertEquals(0, compose.onAllNodesWithText("폴더: Backups").fetchSemanticsNodes().size)
+            // What was saved stays.
+            assertEquals(listOf(saved), folder.list()!!.toList())
+            assertNull(runBlocking { container.settings.settings.first() }.backupFolder)
+        } finally {
+            folder.deleteRecursively()
+        }
     }
 
     @Test

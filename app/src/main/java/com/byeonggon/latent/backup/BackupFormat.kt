@@ -66,6 +66,16 @@ object BackupFormat {
     /** `latent-backup-20261020-1530.zip`, in the phone's time. */
     fun fileName(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
         "latent-backup-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").format(at.atZone(zone)) + ".zip"
+
+    /** `latent-backup-auto-20261020-1530.zip`: a backup the app made by itself, which it may delete again when it is old. */
+    fun automaticFileName(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
+        "latent-backup-auto-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").format(at.atZone(zone)) + ".zip"
+
+    /** The names [automaticFileName] gives, and no other: not a backup the person saved, nor one they renamed. */
+    val AUTOMATIC_FILE = Regex("latent-backup-auto-\\d{8}-\\d{4}\\.zip")
+
+    /** What an automatic backup is called while it is written, so that a file with a backup's name is a whole one. */
+    const val UNFINISHED_SUFFIX = ".part"
 }
 
 /** The app that made a backup. */

@@ -487,6 +487,18 @@ needs the app uninstalled or its data cleared. The move across package names is 
 - [ ] Rotate the phone and leave Settings while a restore runs: it carries on, and its progress and message are there
       when Settings is opened again.
 - [ ] Japanese and English: the section and the summary read well and nothing is cut off in the dialog.
+- [ ] **New (2026-12-24).** Automatic backups (자동 백업, below the two buttons): "폴더 고르기…" opens the system's
+      folder dialog; choose a new folder under Documents. The first backup is made at once: "폴더: …" and "마지막 자동
+      백업: …" show, and the Files app lists one `latent-backup-auto-YYYYMMDD-HHMM.zip` there and no `.part`. Restore
+      it with 복원… as any other. Opening the app again the same week makes no second one.
+- [ ] The same with a folder on a card or a USB drive, then with the card out: the settings say that the folder cannot
+      be read, the library opens as usual, and the next opening with the card in makes the backup. And with a folder
+      that a sync app (Drive, Syncthing, a NAS app) watches, if the folder dialog offers one: whether the rename from
+      `.part` gets through, or the settings say that the backup could not be saved.
+- [ ] Put five files named `latent-backup-auto-20250901-0000.zip` … (a week apart) and a backup saved by hand into the
+      folder, set the phone's date a week on and open the app: the newest four automatic ones stay, the others of
+      that name are gone, the one saved by hand and any other file are untouched. Put the date back afterwards.
+- [ ] "끄기" turns them off: the folder line goes, the files stay, and a week later no new one appears.
 
 ## 6. Location and the map
 

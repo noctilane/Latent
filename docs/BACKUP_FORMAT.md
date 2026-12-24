@@ -16,6 +16,14 @@ One zip, `latent-backup-YYYYMMDD-HHMM.zip` (the phone's time when it was made), 
 file dialogs (`CreateDocument`, `OpenDocument`): no permission, no network. It is the app's own format, not a copy of the
 SQLite file, so that it outlives changes to the database's schema.
 
+A backup the app makes by itself is the same file under a name of its own, `latent-backup-auto-YYYYMMDD-HHMM.zip`,
+in a folder the person chose once (`OpenDocumentTree`, kept with a persisted permission; `AutomaticBackup`): one when
+the library is opened and the last is a week old, the newest four kept. It is written as `….zip.part` and renamed once
+whole, so a file with a backup's name can be restored; only files with exactly those two names are ever deleted from
+the folder. The folder and the time of the last one are settings of this phone and are not in a backup. Two
+installations (the debug build beside the nightly) that are given the same folder count each other's backups as their
+own, so the newest four are of both: give each a folder of its own.
+
 **In it:** the entries below. **Not in it:** photos and videos; thumbnails; the map's tiles; anything under the cache
 folders; the trash (its files stay in `DCIM/Latent/.trash`, but its entries are not carried); what the library reads
 from the files themselves whenever it takes them in (time, size, a place the file records, the Exif index for Find);

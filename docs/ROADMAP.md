@@ -43,7 +43,7 @@ illuminant, picture-style and physical-device performance coverage remains open.
 four public phone samples and emulator exports pass; a real nonempty distortion opcode and S24 colour/performance
 checks remain outstanding.
 
-Not in 0.2.0: the sky mask on the GPU (item 2, to 0.3.0), the colour-pipeline stages (item 13 below), backups made by themselves, carrying an Ultra HDR gain map through an edit, tap to select, video trim
+Not in 0.2.0: the sky mask on the GPU (item 2, to 0.3.0), the colour-pipeline stages (item 13 below), carrying an Ultra HDR gain map through an edit, tap to select, video trim
 and LUTs, CR3. Searching by shutter speed and aperture was left out of the plan and came all the same (PR #77, 2026-12-24). The UI guide's tasks 4–7, handed to Codex before 0.1.0, are
 items 5–7 here and come back to Claude Code; Codex does not do them.
 
@@ -204,7 +204,7 @@ Each is small or medium, works offline, and needs no new permission.
 
 - ~~**Backup and restore**~~ of what lives only in the database, into one file the person keeps. *Done 2026-10-20, to be
   tried on the phones:* the way across a reinstall, a new phone, the release key and the package name
-  ([`BACKUP_FORMAT.md`](BACKUP_FORMAT.md)). Trash rediscovery came with PR #58; it cannot reconstruct lost database-only edits or the original restore path. Not done: a backup made by itself now and then into a folder the person chose, a file with a password.
+  ([`BACKUP_FORMAT.md`](BACKUP_FORMAT.md)). Trash rediscovery came with PR #58; it cannot reconstruct lost database-only edits or the original restore path. A backup made by itself once a week into a folder the person chose came with PR #77 (2026-12-24, to be tried on the phones). Not done: a file with a password.
 
 ## How the work is split
 

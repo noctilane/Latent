@@ -65,6 +65,13 @@ have been, so keep it private. If you choose a folder of a cloud service in the 
 file under its own terms. To restore, the app copies the file you pick into its own cache while it shows you what the
 backup holds, and deletes that copy once the restore is done or you cancel it. Restoring never turns online maps on.
 
+**Automatic backups** are off until you choose a folder for them in the settings. From then on the app saves the same
+kind of file into that folder by itself, once a week when you open it, keeps the newest four and deletes its own older
+ones; it reads the folder's list of files for that and nothing else in it. Turning them off, or choosing another
+folder, leaves the files already saved where they are. The same holds as for a backup you save yourself: whoever can
+read the folder can see where you have been, and a folder that another app or service copies elsewhere is kept under
+that service's terms.
+
 ## Sharing
 
 Photos leave the app only when you share them, to the app you pick, or when another app on the phone

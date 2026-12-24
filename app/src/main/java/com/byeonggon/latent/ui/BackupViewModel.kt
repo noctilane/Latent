@@ -2,6 +2,7 @@ package com.byeonggon.latent.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.database.SQLException
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -10,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.byeonggon.latent.R
 import com.byeonggon.latent.appContainer
+import com.byeonggon.latent.backup.AutomaticBackupFailure
 import com.byeonggon.latent.backup.BackupCounts
 import com.byeonggon.latent.backup.BackupFormat
 import com.byeonggon.latent.backup.BackupProgress
@@ -28,8 +30,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +57,19 @@ data class BackupUiState(
     val message: String? = null,
 )
 
+/** How the backups the app makes by itself stand. */
+data class AutomaticBackupUiState(
+    /** Whether a folder is chosen for them. */
+    val on: Boolean = false,
+    /** The folder's name; null when it cannot be read now. */
+    val folder: String? = null,
+    /** When the last was made, in milliseconds since 1970; 0 before the first. */
+    val lastAt: Long = 0,
+    val writing: Boolean = false,
+    /** Why the last try made none. */
+    val failure: AutomaticBackupFailure? = null,
+)
+
 /**
  * Backs up into a file the person chose and restores from one, off the main thread. Kept by the activity, so that
  * the work goes on when the settings are left or the screen turns.
@@ -63,6 +83,46 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     /** A copy of the chosen file, which a restore reads twice, in any order. Nothing of it stays. */
     private val staged get() = File(getApplication<Application>().cacheDir, "restore/backup.zip")
+
+    // Looked at again when the screen comes back: the folder's card may have been put in or taken out meanwhile.
+    private val folderChecks = MutableStateFlow(0)
+
+    val automatic: StateFlow<AutomaticBackupUiState> = combine(
+        container.settings.settings.map { it.backupFolder to it.automaticBackupAt }.distinctUntilChanged(),
+        container.automaticBackup.writing,
+        container.automaticBackup.failure,
+        folderChecks,
+    ) { (folder, lastAt), writing, failure, _ ->
+        AutomaticBackupUiState(
+            on = folder != null,
+            folder = folder?.let { container.automaticBackup.folderName(it) },
+            lastAt = lastAt,
+            writing = writing,
+            failure = failure,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AutomaticBackupUiState())
+
+    fun checkBackupFolder() {
+        folderChecks.value++
+    }
+
+    /**
+     * Saves a backup into [tree] by itself from now on, keeping access to it, and the first one at once: whether the
+     * folder takes one shows while the person is looking. The access to a folder picked before is kept too: it may
+     * be the library's own or the card's, which letting go would take from them.
+     */
+    fun useBackupFolder(tree: Uri) {
+        resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        viewModelScope.launch {
+            container.settings.update { it.copy(backupFolder = tree.toString(), automaticBackupAt = 0) }
+            container.backUpIfDue()
+        }
+    }
+
+    /** No more backups by themselves. Those in the folder stay. */
+    fun stopAutomaticBackups() {
+        viewModelScope.launch { container.settings.update { it.copy(backupFolder = null) } }
+    }
 
     /** The name the save dialog suggests, such as latent-backup-20261020-1530.zip. */
     fun suggestedName(): String = BackupFormat.fileName(Instant.now())

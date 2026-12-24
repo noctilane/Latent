@@ -153,7 +153,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
-| Claude Code (cloud) | After the six editor pull requests of 2026-12-23 (#70 to #75): their changelog entries and phone checks, Korean and Japanese wording of their strings, the 0.2.0 table brought up to date, on-device parity cases for the new settings, and small follow-ups found on the way, a commit each (the owner's word, 2026-12-24: push on with what is open). Grown since by what the roadmap had left open, each a commit of its own that says whether it needs review: finding photos by aperture and shutter speed (a Room migration, 13 to 14: for Codex). It can be split into pull requests of their own if the owner allows this session more branches | `claude/kind-turing-j6vfzj` | `CHANGELOG.md`, `docs/`, `app/src/main/res/`, `app/src/androidTest/`, `data/db/`, `data/ExifIndex.kt`, `ui/library/` and their tests, `app/schemas/` | 2026-12-24 |
+| Claude Code (cloud) | After the six editor pull requests of 2026-12-23 (#70 to #75): their changelog entries and phone checks, Korean and Japanese wording of their strings, the 0.2.0 table brought up to date, on-device parity cases for the new settings, and small follow-ups found on the way, a commit each (the owner's word, 2026-12-24: push on with what is open). Grown since by what the roadmap had left open, each a commit of its own that says whether it needs review: finding photos by aperture and shutter speed (a Room migration, 13 to 14: for Codex), and a backup the app saves by itself once a week into a folder the person chose (privacy, and deleting its own old backups from that folder: for Codex). It can be split into pull requests of their own if the owner allows this session more branches | `claude/kind-turing-j6vfzj` | `CHANGELOG.md`, `docs/`, `app/src/main/res/`, `app/src/androidTest/`, `data/db/`, `data/ExifIndex.kt`, `ui/library/`, `backup/AutomaticBackup.kt`, `ui/Backup*.kt`, `data/SettingsRepository.kt` and their tests, `app/schemas/`, `PRIVACY.md` | 2026-12-24 |
 
 ## For Codex
 
@@ -188,6 +188,17 @@ are on the mandatory-review list; the pull request's description keeps the list 
   thirds of a stop on the APEX scale). Checks run here, fresh: `testDebugUnitTest` (977 cases, none failed, 33
   skipped), `lintDebug lintRelease assembleDebugAndroidTest`, and `CommittedSchemaTest` brings a database made from
   `13.json` to `14.json` with what it held. Not run: a phone.
+- **Automatic backups** (privacy and location data; deleting files from a folder of the person's). `AutomaticBackup`
+  writes the existing backup file into a folder picked once (`OpenDocumentTree`, persisted read and write), when
+  `LibraryViewModel.refresh()` finds the last a week old, as `latent-backup-auto-….zip.part` renamed once whole, and
+  keeps the newest four. Please check: that only names matching `BackupFormat.AUTOMATIC_FILE` (with or without
+  `.part`) and no folder can be deleted; each way out of `write` (too large, an `IOException`, a rename refused or
+  answered with another name, cancellation before and after the file is whole); the clock (a last time in the
+  future, names from the future, the wrap-free due check); that it holds `phoneListing` as a restore does and stays
+  out of a sync; and the wording added to `PRIVACY.md`, which is the owner's to accept. The file format is unchanged
+  and the folder is not carried in a backup. `AutomaticBackupTest` was seen failing with the clean-up and the
+  keep-the-new-one rule taken out. Fresh here: 991 JVM cases, none failed, both lints, the instrumentation build.
+  Not run: a phone, a card, a folder that a cloud app provides.
 
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 

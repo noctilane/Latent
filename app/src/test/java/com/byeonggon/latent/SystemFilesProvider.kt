@@ -68,6 +68,17 @@ internal class SystemFilesProvider : DocumentsProvider() {
         }
     }
 
+    /** As the real one: a name that is taken gets a number put before its extension. */
+    override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
+        val folder = fileOf(parentDocumentId)
+        if (!folder.isDirectory) throw FileNotFoundException(parentDocumentId)
+        var file = File(folder, displayName)
+        var number = 0
+        while (file.exists()) file = File(folder, "${displayName.substringBeforeLast('.')} (${++number}).${displayName.substringAfterLast('.')}")
+        if (!file.createNewFile()) throw FileNotFoundException(displayName)
+        return "$parentDocumentId/${file.name}"
+    }
+
     override fun renameDocument(documentId: String, displayName: String): String {
         val file = fileOf(documentId)
         val renamed = File(file.parentFile, displayName)

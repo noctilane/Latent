@@ -30,7 +30,8 @@ phone's location, and develops them: raw files included, without a cloud or an a
   the phone's own photos too, from the folders you choose, without ever changing them.
 - **Shows your photos on a map** (OpenStreetMap), once you turn online maps on.
 - **Backs up** albums, picks and stars, edits and versions, own filters, LUTs and the location history into one file
-  that you keep, and restores it after a reinstall or on another phone ([format](docs/BACKUP_FORMAT.md)).
+  that you keep, and restores it after a reinstall or on another phone ([format](docs/BACKUP_FORMAT.md)); once a
+  week by itself too, into a folder you choose.
 - Fits phones, foldables, tablets and laptop windows, with keyboard and mouse: arrow keys to turn pages,
   a letter for each editing tool, `+`, `-` and `0` to zoom, `P`, `X`, `U` and `1`–`5` to cull, `J` for clipped
   tones, `\` to see the original, `Y` to split before and after, `W` to pick the white balance, `O` for the crop's
