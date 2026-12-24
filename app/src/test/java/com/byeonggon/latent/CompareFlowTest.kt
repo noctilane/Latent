@@ -117,6 +117,17 @@ class CompareFlowTest {
         compose.waitUntil(timeoutMillis = 15_000) { compose.waitForIdle(); compose.onAllNodesWithText("DSC00002.JPG").fetchSemanticsNodes().isEmpty() }
         assertEquals(4, compose.onAllNodesWithContentDescription("별점 4").fetchSemanticsNodes().size)
 
+        // The places have moved up: the second one is now the third photo, and what is tapped there is its own.
+        compose.onAllNodesWithContentDescription("채택")[1].performClick()
+        compose.waitUntil(timeoutMillis = 15_000) { compose.waitForIdle(); runBlocking { mediaDao.byId(ids[2])!!.flag } == FLAG_PICKED }
+        assertEquals(FLAG_REJECTED, runBlocking { mediaDao.byId(ids[1])!!.flag })
+
+        // Turning the phone starts the screen again: what was taken out stays out.
+        compose.activityRule.scenario.recreate()
+        waitForText("DSC00003.JPG")
+        assertTrue(compose.onAllNodesWithText("DSC00002.JPG").fetchSemanticsNodes().isEmpty())
+        assertEquals(4, compose.onAllNodesWithContentDescription("비교에서 빼기").fetchSemanticsNodes().size)
+
         // Down to two, which is the fewest there is anything to compare between.
         compose.onAllNodesWithContentDescription("비교에서 빼기")[3].performClick()
         compose.waitUntil(timeoutMillis = 15_000) { compose.waitForIdle(); compose.onAllNodesWithText("DSC00005.JPG").fetchSemanticsNodes().isEmpty() }

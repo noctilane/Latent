@@ -162,6 +162,8 @@ a build from the computer".
       takes a photo out of the screen only. At four the stars come back, at two the ✕ goes. Note whether twelve
       full-size JPEGs open quickly enough on the S24, whether the ✕ is easy to hit without moving the picture, and
       whether zooming twelve together stays smooth. Turning the phone keeps what was taken out.
+      After taking photos out until two are left, pinch into one: it is as sharp as when only those two were
+      opened in Compare (each is loaded again for its larger place; whether that shows as a flicker).
 - [ ] Selecting several photos: rating, paste edit, share, delete, RAW to JPEG.
 - [ ] Right click menu, with a mouse on a tablet or laptop window: open, select, paste, share, delete.
 - [ ] Albums: "Add to album" from the selection (also with the typed name of a new album: the name box could not be

@@ -253,9 +253,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /**
      * Brings the library in line with its folder: forgets what was deleted elsewhere, adds what was put
      * there, empties the trash of what is old enough, and makes the thumbnails; then a backup into the
-     * folder chosen for it, if one is due. Then the Exif the library is searched by is read from the files it has
-     * not been read from, apart from this: after an update that has every file read once more that takes long, and
-     * the library is still brought in line each time it comes back to the front. Done when the library opens and
+     * folder chosen for it, if one is due. The Exif the library is searched by is read from the files it has not
+     * been read from beside this, in a job of its own: after an update that has every file read once more that
+     * takes long, and the library is still brought in line each time it comes back to the front. Done when the library opens and
      * when storage access is given.
      */
     fun refresh() {
@@ -266,13 +266,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val added = if (container.syncEngine.state.value.isRunning) 0 else container.libraryIndex.adoptUnknownFiles()
             if (added > 0) activity.update { it.copy(message = plural(R.plurals.library_adopted, added)) }
             container.refreshPhoneLibrary()
+            // Now that the files are known, and beside what follows: Find says how many are still to be read from then on.
+            if (readingExif?.isActive != true) {
+                readingExif = viewModelScope.launch { container.exifIndex.run(canReadPhoneFiles = LibraryStorage.canReadMedia(getApplication())) }
+            }
             trash.rediscover()
             trash.emptyExpired(keptDays = container.settings.settings.first().trashKeptDays)
             makeThumbnails()
             container.backUpIfDue()
-            if (readingExif?.isActive != true) {
-                readingExif = viewModelScope.launch { container.exifIndex.run(canReadPhoneFiles = LibraryStorage.canReadMedia(getApplication())) }
-            }
         }
     }
 

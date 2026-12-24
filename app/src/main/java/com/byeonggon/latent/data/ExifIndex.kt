@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -69,6 +71,8 @@ class ExifIndex(private val storage: LibraryStorage, private val database: AppDa
         const val READERS = 4
     }
 
+    /** One read at a time: a second, of a library screen opened again, waits and then finds what the first left. */
+    private val reading = Mutex()
     private val _left = MutableStateFlow(0)
 
     /**
@@ -78,7 +82,9 @@ class ExifIndex(private val storage: LibraryStorage, private val database: AppDa
     val left: StateFlow<Int> = _left.asStateFlow()
 
     /** Reads what has not been read yet. Returns how many items it filled in. */
-    suspend fun run(canReadPhoneFiles: Boolean = true): Int = withContext(Dispatchers.IO) {
+    suspend fun run(canReadPhoneFiles: Boolean = true): Int = reading.withLock { read(canReadPhoneFiles) }
+
+    private suspend fun read(canReadPhoneFiles: Boolean): Int = withContext(Dispatchers.IO) {
         if (!storage.isAvailable()) return@withContext 0
         val dao = database.mediaDao()
         val permits = Semaphore(READERS)

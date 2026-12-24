@@ -168,6 +168,15 @@ class ExifIndexTest {
         assertEquals(0, watched.left.value)
         assertFalse(database.mediaDao().byId(gone)!!.exifRead)
 
+        // Counted down a batch of 200 at a time: 201 files that cannot be read now, and the one above still unread.
+        repeat(201) { add("GONE${1000 + it}.JPG", write = false) }
+        seen.clear()
+        assertEquals(0, watched.run())
+        assertEquals(202, seen.size)
+        assertEquals(setOf(202, 2), seen.toSet())
+        assertEquals(200, seen.count { it == 202 })
+        assertEquals(0, watched.left.value)
+
         // And nothing after a read that was stopped.
         val stopped = ExifIndex(storage, database) { throw kotlinx.coroutines.CancellationException("stopped") }
         try {

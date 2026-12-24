@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -135,6 +136,9 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
             rows.forEach { row ->
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     row.forEach { item ->
+                        // Keyed by the grid as well: a picture is loaded at the size of its place, once, and a photo
+                        // that gets a larger place when others are taken out is loaded again for it.
+                        key(item.id, across, rows.size) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             ZoomableBox(resetKey = ids, state = zoom) {
                                 AsyncImage(
@@ -156,7 +160,11 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
                                     contentDescription = stringResource(R.string.compare_take_out),
                                     tint = Color.White.copy(alpha = 0.8f),
                                     modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
-                                        .clickable(role = Role.Button) { takenOut = (out + item.id).joinToString(",") }.padding(7.dp).size(20.dp),
+                                        .clickable(role = Role.Button) {
+                                            // What is out by now, not when this was drawn: two taps can come within one frame.
+                                            val outNow = takenOut.split(',').mapNotNull { it.toLongOrNull() }.toSet()
+                                            if (all.count { it.id !in outNow } > 2) takenOut = (outNow + item.id).joinToString(",")
+                                        }.padding(7.dp).size(20.dp),
                                 )
                             }
                             Verdict(
@@ -166,6 +174,7 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
                                 onRate = { viewModel.setRating(item.id, it) },
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
+                        }
                         }
                     }
                     // A row that is not full leaves its place empty rather than stretching the last photo.
