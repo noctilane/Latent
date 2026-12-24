@@ -250,7 +250,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /**
      * Brings the library in line with its folder: forgets what was deleted elsewhere, adds what was put
      * there, empties the trash of what is old enough, and makes the thumbnails; then a backup into the
-     * folder chosen for it, if one is due. Done when the library opens and when storage access is given.
+     * folder chosen for it, if one is due, and the Exif the library is searched by, of the files not read yet.
+     * Done when the library opens and when storage access is given.
      */
     fun refresh() {
         if (refreshing?.isActive == true) return
@@ -260,11 +261,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val added = if (container.syncEngine.state.value.isRunning) 0 else container.libraryIndex.adoptUnknownFiles()
             if (added > 0) activity.update { it.copy(message = plural(R.plurals.library_adopted, added)) }
             container.refreshPhoneLibrary()
-            container.exifIndex.run(canReadPhoneFiles = LibraryStorage.canReadMedia(getApplication()))
             trash.rediscover()
             trash.emptyExpired(keptDays = container.settings.settings.first().trashKeptDays)
             makeThumbnails()
             container.backUpIfDue()
+            // Last: after an update that has every file read once more it takes the longest, and nothing above waits for it.
+            container.exifIndex.run(canReadPhoneFiles = LibraryStorage.canReadMedia(getApplication()))
         }
     }
 

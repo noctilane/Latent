@@ -37,9 +37,15 @@ interface MediaDao {
     @Query("SELECT * FROM media_items WHERE exifRead = 0 AND id > :after ORDER BY id LIMIT :limit")
     suspend fun withoutExif(after: Long, limit: Int): List<MediaItemEntity>
 
+    /**
+     * Notes what a read of the file's Exif found. A value the read did not find keeps what an earlier read left: a
+     * schema that adds a value has every file read again, and a file that gives nothing that time (cut short since,
+     * or being written by another app) must not lose the camera and lens it is found by.
+     */
     @Query(
-        "UPDATE media_items SET camera = :camera, lens = :lens, iso = :iso, focalLength = :focalLength, aperture = :aperture, " +
-            "exposureTime = :exposureTime, exifRead = 1 WHERE id = :id",
+        "UPDATE media_items SET camera = COALESCE(:camera, camera), lens = COALESCE(:lens, lens), iso = COALESCE(:iso, iso), " +
+            "focalLength = COALESCE(:focalLength, focalLength), aperture = COALESCE(:aperture, aperture), " +
+            "exposureTime = COALESCE(:exposureTime, exposureTime), exifRead = 1 WHERE id = :id",
     )
     suspend fun setExif(id: Long, camera: String?, lens: String?, iso: Int?, focalLength: Double?, aperture: Double?, exposureTime: Double?)
 

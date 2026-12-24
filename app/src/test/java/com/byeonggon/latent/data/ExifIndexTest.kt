@@ -103,7 +103,7 @@ class ExifIndexTest {
 
     /** A hand-made file can put zero under a fraction: that is no aperture and no exposure time, not an endless one. */
     @Test
-    fun takesAFractionOverZeroOrANegativeOneAsNothing() = runBlocking {
+    fun takesAFractionOverZeroOrOfZeroAsNothing() = runBlocking {
         val overZero = add("DSC00003.JPG", tags = mapOf(ExifInterface.TAG_F_NUMBER to "28/0", ExifInterface.TAG_EXPOSURE_TIME to "1/0"))
         val nothing = add("DSC00004.JPG", tags = mapOf(ExifInterface.TAG_F_NUMBER to "0/0", ExifInterface.TAG_EXPOSURE_TIME to "0/1"))
         val long = add("DSC00005.JPG", tags = mapOf(ExifInterface.TAG_F_NUMBER to "16/1", ExifInterface.TAG_EXPOSURE_TIME to "30/1"))
@@ -118,6 +118,32 @@ class ExifIndexTest {
         }
         assertEquals(16.0, database.mediaDao().byId(long)!!.aperture!!, 0.0)
         assertEquals(30.0, database.mediaDao().byId(long)!!.exposureTime!!, 0.0)
+    }
+
+    /**
+     * A schema that adds a value has every file read once more. A file that gives nothing that time (it was cut
+     * short since, or another app is writing it) keeps what the first read found: a second read adds, it does not erase.
+     */
+    @Test
+    fun aSecondReadThatFindsNothingKeepsWhatTheFirstFound() = runBlocking {
+        val dao = database.mediaDao()
+        val damaged = add("DSC00006.JPG", tags = mapOf(ExifInterface.TAG_MODEL to "ZV-E10", ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY to "400", ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM to "35"))
+        val whole = add("DSC00007.JPG", tags = mapOf(ExifInterface.TAG_MODEL to "ZV-E10", ExifInterface.TAG_LENS_MODEL to "E 11mm F1.8", ExifInterface.TAG_F_NUMBER to "18/10"))
+        assertEquals(2, index.run())
+        // As the migration to 14 leaves a library: read before, and to be read again.
+        database.openHelper.writableDatabase.execSQL("UPDATE media_items SET exifRead = 0, aperture = NULL, exposureTime = NULL")
+        File(dao.byId(damaged)!!.path).writeBytes(ByteArray(64) { 0x55 })
+
+        assertEquals(2, index.run())
+
+        val kept = dao.byId(damaged)!!
+        assertEquals("ZV-E10", kept.camera)
+        assertEquals(400, kept.iso)
+        assertEquals(35.0, kept.focalLength!!, 0.0)
+        assertTrue(kept.exifRead)
+        val again = dao.byId(whole)!!
+        assertEquals("E 11mm F1.8", again.lens)
+        assertEquals(1.8, again.aperture!!, 1e-9)
     }
 
     @Test
