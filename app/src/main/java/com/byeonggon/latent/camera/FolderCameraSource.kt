@@ -61,7 +61,15 @@ class FolderCameraSource(private val context: Context, private val tree: Uri) : 
 
     override fun download(file: RemoteFile, destination: File): Boolean {
         val id = documents.getOrNull(file.handle) ?: return false
-        val input = resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id)) ?: return false
+        val input = try {
+            resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            // A card taken out shows up as an exception, of a kind that depends on the provider: to a sync it is
+            // a file that cannot be read, as a camera unplugged is.
+            throw IOException("Cannot read $id", e)
+        } ?: return false
         input.use { source -> destination.outputStream().use { source.copyTo(it) } }
         return true
     }

@@ -44,6 +44,7 @@ class FolderCameraSourceTest {
 
     @After
     fun clearCard() {
+        SystemFilesProvider.openFails = null
         card.deleteRecursively()
     }
 
@@ -84,6 +85,19 @@ class FolderCameraSourceTest {
         assertTrue(source.download(raw, copy))
 
         assertArrayEquals("raw file".toByteArray(), copy.readBytes())
+    }
+
+    /** A card pulled out between two files: the provider says so with an exception of its own kind, which is the card gone and no more. */
+    @Test
+    fun aCardPulledOutWhileCopyingIsAFileThatCannotBeRead() {
+        val source = FolderCameraSource(context, tree).apply { open() }
+        val raw = source.listFiles(ListingRequest()) {}.files.single { it.name == "DSC00001.ARW" }
+        val copy = File(context.cacheDir, "pulled.ARW")
+
+        for (thrown in listOf(IllegalArgumentException("Invalid URI: the volume is gone"), IllegalStateException("gone"), SecurityException("gone"))) {
+            SystemFilesProvider.openFails = thrown
+            assertThrows(thrown.toString(), IOException::class.java) { source.download(raw, copy) }
+        }
     }
 
     @Test

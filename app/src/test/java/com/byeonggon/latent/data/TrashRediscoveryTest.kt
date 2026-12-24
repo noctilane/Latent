@@ -242,6 +242,24 @@ class TrashRediscoveryTest {
         assertTrue(children.none { it.isDirectory })
     }
 
+    /** Those who open a file through the granted folder are told to expect an IOException, whatever the provider throws. */
+    @Test
+    fun aProviderThatFailsInAWayOfItsOwnIsAFileThatCannotBeOpened() {
+        SystemFilesProvider.install()
+        val file = File(storage.root, "2026/2026-11-18/OLD.JPG").apply { parentFile!!.mkdirs(); writeText("picture") }
+        try {
+            for (thrown in listOf(IllegalStateException("Failed to touch"), IllegalArgumentException("gone"), SecurityException("gone"))) {
+                SystemFilesProvider.openFails = thrown
+                assertThrows(thrown.toString(), java.io.IOException::class.java) { storage.folder.openInput(file) }
+                assertThrows(thrown.toString(), java.io.IOException::class.java) { storage.folder.openOutput(file) }
+                assertThrows(thrown.toString(), java.io.IOException::class.java) { storage.folder.openReadWrite(file) }
+                assertEquals("picture", file.readText())
+            }
+        } finally {
+            SystemFilesProvider.openFails = null
+        }
+    }
+
     @Test
     fun preservesKnownTrashAndLeavesFilesAloneWithoutStorageAccess() = runBlocking {
         val photo = File(storage.root, "2026/2026-11-18/KNOWN.ARW").apply { parentFile!!.mkdirs(); writeText("known") }

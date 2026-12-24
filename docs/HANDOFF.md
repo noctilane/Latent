@@ -408,6 +408,52 @@ corrected three details in Argon's account (the crop's largest side is 16, not 1
 
 ## For Claude Code
 
+### Storage audit 2026-12-24 — what a step that fails part way leaves behind (open)
+
+Read on PR #77's branch at `a357e4a` (these files are as on `main`) by a Claude session with fresh context, after the backup that deleted the file it
+was to replace (PR #77). **By reading only: none was reproduced, and none is fixed** but the two exceptions noted at
+the end. Each is on the mandatory-review list (the owner's photos), so each wants a failing test first and a pull
+request of its own; whoever is free takes one by claiming it under *In progress*.
+
+- **SA-01, P1 by its result, rare by its window: a half-moved photo gets its kept original deleted.**
+  `LibraryIndex.forgetMissingFiles` takes a row whose file is not at its path as deleted elsewhere and deletes
+  `originalOf(path)`. `Trash.throwAway` (photo moved, then sidecar, then original, then `setPlace`) and
+  `PhotoEnhancer.saveEdited` (between its two `replace` calls) leave exactly that state when the process dies there:
+  the next refresh deletes the original, and the edited JPEG comes back from the trash as an unedited one, or stays
+  as a hidden `.NAME-edited.jpg` nothing adopts. `LibraryIndexTest` asserts the deletion as meant; no test stops
+  either writer part way. To decide: look for the file in the trash and for the hidden copy before deleting an
+  original, or note the move before making it.
+- **SA-02, P1 if the branch is taken on a phone: a place is written into another installation's photo in place.**
+  `Geotagger.writeExifInLibrary` copies and renames only when `file.canWrite()`; otherwise it opens the photo `"rw"`
+  through the granted folder and `ExifInterface.saveAttributes()` rewrites that descriptor from its start, putting
+  the old bytes back only if it catches a failure itself. The app swiped away during "tag pending" then leaves one
+  JPEG with a new head over an old tail, and an unedited photo has no other copy. To check first on a phone:
+  whether a library file of an earlier installation really reads as not writable; then write into a copy made
+  through the provider and rename, as for the app's own files.
+- **SA-03, P2: `Trash.throwAway` does not put back what it moved**, as `Trash.restore` does since PR #58. A sidecar
+  or original that cannot be moved after the photo has gone leaves the row at the old path; the next refresh drops
+  it with a raw file's settings-only edit, its stars and albums, and the raw comes back as a recovered item apart
+  from its `.xmp`. The process dying in `restore` after the photo has moved strands `original-NAME` alone in its
+  bundle, which `rediscover` skips.
+- **SA-04, P2, needs a phone: trashing a phone photo may fail every time.** `PhoneLibrary.uriOf` builds
+  `MediaStore.Files` URIs, which go to `MediaStore.createTrashRequest` in `ViewerViewModel` (no `try`) and
+  `LibraryViewModel` (inside `whileBusy`, which catches `IOException` only). If the system's provider takes only
+  image, video and audio item URIs there, as recalled from its source and not checked, the call throws
+  `IllegalArgumentException`. `PhoneDeletionTest`'s provider takes anything; DEVICE_CHECKS' line for it is unticked.
+- **SA-05, P2 on phones with a card: phone photos' rows are dropped while their volume is out.**
+  `PhoneLibrary` takes `!File(path).exists()` as gone, guarded by the permission only, not by whether the volume is
+  mounted (`LibraryIndex` has that guard): photos listed from an SD card lose edits kept as settings, stars and
+  albums when the library is refreshed with the card out.
+- **SA-06, P3: leftovers and a result not looked at.** `SyncEngine` ignores `writeExif`'s `false` (a file damaged
+  by a failed write of its place would still be recorded as imported); `PhotoEnhancer.saveEdited` leaves a partial
+  `.NAME-edited.jpg` when its write fails; an `.xmp` made but not written makes `Geotagger.writeSidecar` skip that
+  file from then on. Each needs a second fault. `LocationViewModel.tagPending` and the callers of
+  `TimelineImporter.import` do not catch everything a provider can throw.
+
+Done in PR #77, with tests seen failing first: a card pulled out between two files of a folder import
+(`FolderCameraSource.download` let the provider's exception through to a scope with no handler), and
+`GrantedFolder`'s three ways of opening a file, which now give the `IOException` their callers catch.
+
 ### 0.2.0: Claude Code's part (set by the owner, 2026-10-28)
 
 The plan is in [`ROADMAP.md`, "0.2.0"](ROADMAP.md). Claude Code takes items 1, 3–8, 11 and 13, and item 14 with the

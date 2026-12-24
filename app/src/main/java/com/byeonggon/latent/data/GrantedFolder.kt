@@ -124,20 +124,33 @@ class GrantedFolder(private val context: Context, private val root: File) {
         } else {
             val folder = file.parentFile?.also { it.mkdirs() }?.let(::uriOf) ?: throw IOException("Cannot reach ${file.name}")
             // Any other type would have the provider add an extension of its own choosing to the name.
-            DocumentsContract.createDocument(resolver, folder, "application/octet-stream", file.name)
+            asked(file) { DocumentsContract.createDocument(resolver, folder, "application/octet-stream", file.name) }
         }
-        return uri?.let { resolver.openOutputStream(it, "wt") } ?: throw IOException("Cannot write ${file.name}")
+        return uri?.let { asked(file) { resolver.openOutputStream(it, "wt") } } ?: throw IOException("Cannot write ${file.name}")
     }
 
     /** Opens [file] to be read. */
     @Throws(IOException::class)
     fun openInput(file: File): InputStream =
-        uriOf(file)?.let { resolver.openInputStream(it) } ?: throw IOException("Cannot read ${file.name}")
+        uriOf(file)?.let { asked(file) { resolver.openInputStream(it) } } ?: throw IOException("Cannot read ${file.name}")
 
     /** Opens [file] to be read and changed in place. */
     @Throws(IOException::class)
     fun openReadWrite(file: File): ParcelFileDescriptor =
-        uriOf(file)?.let { resolver.openFileDescriptor(it, "rw") } ?: throw IOException("Cannot open ${file.name}")
+        uriOf(file)?.let { asked(file) { resolver.openFileDescriptor(it, "rw") } } ?: throw IOException("Cannot open ${file.name}")
+
+    /**
+     * What [ask] gets from the provider for [file]. The provider is another app and fails in ways of its own (a full
+     * disk, a volume gone): to those who open a file that is an IOException, the only failure they are told to expect.
+     */
+    @Throws(IOException::class)
+    private inline fun <T> asked(file: File, ask: () -> T): T = try {
+        ask()
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException("Cannot open ${file.name}", e)
+    }
 
     private fun grantedTree(): Uri? = resolver.persistedUriPermissions
         .filter { it.isReadPermission && it.isWritePermission }
