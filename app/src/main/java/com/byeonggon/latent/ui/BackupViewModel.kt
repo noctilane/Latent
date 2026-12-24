@@ -6,7 +6,6 @@ import android.content.Intent
 import android.database.SQLException
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,6 +25,7 @@ import com.byeonggon.latent.backup.NotABackupException
 import com.byeonggon.latent.backup.RestorePlan
 import com.byeonggon.latent.backup.RestoreResult
 import com.byeonggon.latent.data.PhoneLibrary
+import com.byeonggon.latent.data.holdsNothing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -134,7 +134,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         var unfinished = false
         val message = try {
             val counts = withContext(Dispatchers.IO) {
-                unfinished = isEmpty(uri)
+                unfinished = resolver.holdsNothing(uri)
                 // Truncated: a file chosen to be written over would otherwise keep the end of the backup before.
                 val output = resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open $uri")
                 unfinished = true
@@ -142,26 +142,32 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             }
             text(R.string.backup_done) + "\n" + describe(counts)
         } catch (e: CancellationException) {
-            val deleted = !unfinished || withContext(NonCancellable + Dispatchers.IO) { discard(uri) }
-            _state.update { BackupUiState(message = text(if (deleted) R.string.backup_cancelled else R.string.backup_cancelled_left)) }
+            val said = when (withContext(NonCancellable + Dispatchers.IO) { discardUnfinished(uri, unfinished) }) {
+                true -> R.string.backup_cancelled
+                false -> R.string.backup_cancelled_left
+                // Stopped before the file was opened: an older backup chosen to be written over is as it was.
+                null -> R.string.backup_cancelled_untouched
+            }
+            _state.update { BackupUiState(message = text(said)) }
             throw e
         } catch (e: BackupTooLargeException) {
-            if (unfinished) withContext(Dispatchers.IO) { discard(uri) }
+            // Not to be cancelled: stopped here, the screen would be left without a message and with its buttons off.
+            withContext(NonCancellable + Dispatchers.IO) { discardUnfinished(uri, unfinished) }
             text(R.string.backup_too_large)
         } catch (e: Exception) {
             // Not only IOException and SQLException: a document provider is another app, and what it throws comes over as it is.
-            if (unfinished) withContext(Dispatchers.IO) { discard(uri) }
+            withContext(NonCancellable + Dispatchers.IO) { discardUnfinished(uri, unfinished) }
             text(R.string.backup_failed, e.message.orEmpty())
         }
         _state.update { BackupUiState(message = message) }
     }
 
-    /** Whether the document at [uri] is known to hold nothing; false when its provider does not say. */
-    private fun isEmpty(uri: Uri): Boolean = try {
-        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null)?.use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L } ?: false
-    } catch (e: Exception) {
-        false
-    }
+    /**
+     * Deletes the file at [uri] if it is this try's to delete: one it opened ([unfinished]), or one that holds
+     * nothing now, as a provider leaves a file it emptied before it failed. Returns whether it is gone; null when it
+     * was left alone as a file of the person's.
+     */
+    private fun discardUnfinished(uri: Uri, unfinished: Boolean): Boolean? = if (unfinished || resolver.holdsNothing(uri)) discard(uri) else null
 
     /** Reads the backup at [uri] and says what restoring it would do; the restore waits for [confirmRestore]. */
     fun inspect(uri: Uri) = start(restoring = true) {

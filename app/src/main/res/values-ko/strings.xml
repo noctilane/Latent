@@ -734,6 +734,7 @@
     <string name="backup_too_large">이 보관함은 백업 하나에 담을 수 있는 크기(파일 200,000개 또는 4GB)를 넘어 복원할 수 없으므로 저장하지 않았습니다.</string>
     <string name="backup_cancelled">백업을 취소하고 덜 만들어진 파일을 지웠습니다.</string>
     <string name="backup_cancelled_left">백업을 취소했습니다. 덜 만들어진 파일을 지우지 못했으니 직접 지워 주세요. 그 파일로는 복원할 수 없습니다.</string>
+    <string name="backup_cancelled_untouched">백업을 취소했습니다. 고른 파일은 그대로입니다.</string>
     <string name="backup_auto">자동 백업</string>
     <string name="backup_auto_hint">고른 폴더에 Latent가 스스로 백업을 저장합니다. 일주일에 한 번, 앱을 열 때 만듭니다. 최근 네 개만 남기고 오래된 것은 지우며, 직접 저장한 백업은 건드리지 않습니다. 카드나 다른 앱이 따로 복사해 두는 폴더처럼 이 휴대전화가 없어도 남는 곳을 고르고, 백업 파일과 마찬가지로 혼자만 보관하세요.</string>
     <string name="backup_auto_folder">폴더: %1$s</string>

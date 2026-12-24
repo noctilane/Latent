@@ -778,6 +778,7 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="backup_too_large">This library is larger than one backup can hold (200,000 files or 4 GB), so it could not be restored. Nothing was saved.</string>
     <string name="backup_cancelled">The backup was cancelled, and the unfinished file deleted.</string>
     <string name="backup_cancelled_left">The backup was cancelled. The unfinished file could not be deleted; delete it yourself, as it cannot be restored.</string>
+    <string name="backup_cancelled_untouched">Backup cancelled. The file you chose is as it was.</string>
     <string name="backup_auto">Automatic backups</string>
     <string name="backup_auto_hint">Latent can save a backup by itself into a folder you choose: once a week, when you open the app. The newest four stay there and older ones are deleted; backups you saved yourself are never touched. Choose a folder that outlives this phone, on a card or one that another app copies away, and keep it as private as the file.</string>
     <string name="backup_auto_folder">Folder: %1$s</string>

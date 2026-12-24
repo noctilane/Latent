@@ -202,15 +202,21 @@ are on the mandatory-review list; the pull request's description keeps the list 
   added to `PRIVACY.md`, which is the owner's to accept. The file format is unchanged and neither the folder nor
   the list of names is carried in a backup. A first read by a second Claude session (same family, so no review)
   found the cases since fixed in the commit after `052b3f0`'s; `AutomaticBackupTest` was seen failing with each of
-  the own-names rule, the stop on turning off, the look at the folder before the rename, the hour's wait and the
-  `NonCancellable` end taken out. Not run: a phone, a card, a folder that a cloud app provides (whether such a
+  the own-names rule, the look at the folder before the rename, the hour's wait and the `NonCancellable` end taken
+  out. A second such read found that the stop on turning off was not pinned by its test (the look before the
+  rename gave the same result), and more: since then a file of this minute's name that is not its own is no backup
+  made, a rename that fails once done still counts, a backup that cannot be noted in the settings does not stay,
+  a failed sync of a file is a failed backup, and names from a clock that was ahead go first; each of the five
+  with a test seen failing alone when its line is taken out. Not run: a phone, a card, a folder that a cloud app provides (whether such a
   provider renames, syncs, or hands out a pipe is unknown here).
 - **A backup saved by hand over an older one** (the backup; a file of the person's deleted). `BackupViewModel.backUp`
   deleted the chosen document on any `IOException`, also when `openOutputStream` itself failed, so an older backup
   picked in the save dialog to be written over was deleted untouched; it now deletes only what it emptied or found
-  empty (`OpenableColumns.SIZE` of 0), and reports whatever else a provider throws. On `main` before this PR; two
-  cases in `BackupSettingsTest` were seen failing first. Please check the cancelled path's message when nothing was
-  opened yet.
+  empty (`OpenableColumns.SIZE` of 0, asked again after a failure: `holdsNothing`), and reports whatever else a
+  provider throws. On `main` before this PR; two cases in `BackupSettingsTest` were seen failing first. The
+  clean-up after a failure is no longer cancellable (a cancel during a failing write left the screen with its
+  buttons off and no message, by reading; no test), and a backup cancelled before the file was opened says that the
+  file is as it was.
 
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 

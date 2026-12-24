@@ -65,6 +65,7 @@ class AutomaticBackupTest {
         settings.update { AppSettings() }
         SystemFilesProvider.openFails = null
         SystemFilesProvider.beforeRename = null
+        SystemFilesProvider.afterRename = null
         folder.deleteRecursively()
         LutStore.directory = null
         MaskStore.directory = null
@@ -227,13 +228,68 @@ class AutomaticBackupTest {
     }
 
     @Test
-    fun aBackupOfThisVeryMinuteStandsForTheNewOne() = runBlocking {
+    fun itsOwnBackupOfThisVeryMinuteStandsForTheNewOne() = runBlocking {
+        // By a clock that went back within the minute.
         put(FIRST, "made a moment ago")
+        wrote(listOf(FIRST))
 
         assertTrue(automatic().runIfDue())
 
         assertEquals(listOf(FIRST), names())
         assertEquals("made a moment ago", File(folder, FIRST).readText())
+        assertEquals(NOW, lastAt())
+        assertEquals(setOf(FIRST), own())
+    }
+
+    @Test
+    fun anothersFileOfThisVeryMinuteIsNoBackupOfThisLibrary() = runBlocking {
+        // A second installation given the same folder, or a copy: not counted as made, not taken as its own, not touched.
+        put(FIRST, "another library's")
+        val automatic = automatic()
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(AutomaticBackupFailure.NOT_WRITTEN, automatic.failure.value)
+        assertEquals(0L, lastAt())
+        assertEquals(emptySet<String>(), own())
+        assertEquals("another library's", File(folder, FIRST).readText())
+
+        // The next try has a name of its own.
+        now = NOW + AutomaticBackup.RETRY_AFTER
+        assertTrue(automatic.runIfDue())
+        assertEquals(listOf(FIRST, "latent-backup-auto-20251020-0946.zip"), names())
+        assertEquals(setOf("latent-backup-auto-20251020-0946.zip"), own())
+        assertEquals("another library's", File(folder, FIRST).readText())
+    }
+
+    @Test
+    fun backupsNamedByAClockThatWasAheadMakeWayBeforeTheTrueOnes() = runBlocking {
+        val ahead = listOf("20990101-0000", "20990108-0000", "20990115-0000").map { "latent-backup-auto-$it.zip" }
+        ahead.forEach { put(it) }
+        wrote(ahead)
+        val automatic = automatic()
+
+        val made = (0..3).map { week ->
+            now = NOW + week * AutomaticBackup.EVERY
+            assertTrue(automatic.runIfDue())
+            (names() - ahead.toSet()).last()
+        }
+
+        // Not the newest by name for ever: after four weeks the four are the four last made.
+        assertEquals(made, names())
+        assertEquals(made.toSet(), own())
+    }
+
+    @Test
+    fun aRenameThatFailsOnceItIsDoneStillCountsTheBackup() = runBlocking {
+        SystemFilesProvider.afterRename = { throw IllegalStateException("answered too late") }
+        val automatic = automatic()
+
+        assertTrue(automatic.runIfDue())
+
+        assertEquals(listOf(FIRST), names())
+        assertEquals(1, phone.restorer().inspect(File(folder, FIRST)).filters)
+        assertEquals(setOf(FIRST), own())
         assertEquals(NOW, lastAt())
     }
 
@@ -392,6 +448,28 @@ class AutomaticBackupTest {
     }
 
     @Test
+    fun stoppingIsNotLeftToTheLookBeforeTheFileGetsItsName() = runBlocking {
+        lateinit var automatic: AutomaticBackup
+        // Turned off and on again while one is written: the folder is the one chosen once more by the time the file
+        // would get its name, so only the stop itself keeps that file away.
+        val writer = BackupWriter(phone.database, settings, phone.library, AppIdentity("p", "v", 1), phoneRelativePath = { it }, clock = {
+            runBlocking {
+                automatic.useFolder(null)
+                automatic.useFolder(tree.toString())
+            }
+            now
+        })
+        automatic = automatic(writer)
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(emptyList<String>(), names())
+        assertEquals(0L, lastAt())
+        assertNull(automatic.failure.value)
+        assertEquals(tree.toString(), settings.settings.first().backupFolder)
+    }
+
+    @Test
     fun aFolderGivenUpByAnotherWayGetsNoFileEither() = runBlocking {
         // The setting changed under a write that was not told: it is looked at once more before the file gets its name.
         val writer = BackupWriter(phone.database, settings, phone.library, AppIdentity("p", "v", 1), phoneRelativePath = { it }, clock = {
@@ -404,6 +482,27 @@ class AutomaticBackupTest {
 
         assertEquals(emptyList<String>(), names())
         assertEquals(0L, lastAt())
+        assertNull(automatic.failure.value)
+    }
+
+    @Test
+    fun aFolderGivenUpJustBeforeTheWriteIsNotWrittenIntoAtAll() = runBlocking {
+        var written = false
+        val writer = BackupWriter(phone.database, settings, phone.library, AppIdentity("p", "v", 1), phoneRelativePath = { it }, clock = {
+            written = true
+            now
+        })
+        put("latent-backup-auto-20251001-0000.zip.part", "what a try would clear away")
+        // Between the look at the settings and the start of the write: the zone is asked for at that start.
+        val automatic = AutomaticBackup(context.contentResolver, settings, writer, clock = { now }, zone = {
+            runBlocking { settings.update { it.copy(backupFolder = null) } }
+            ZoneOffset.UTC
+        })
+
+        assertFalse(automatic.runIfDue())
+
+        assertFalse(written)
+        assertEquals(listOf("latent-backup-auto-20251001-0000.zip.part"), names())
         assertNull(automatic.failure.value)
     }
 

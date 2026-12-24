@@ -734,6 +734,7 @@
     <string name="backup_too_large">このライブラリは1つのバックアップに収まる大きさ（ファイル200,000個または4 GB）を超え、復元できないため、保存しませんでした。</string>
     <string name="backup_cancelled">バックアップをキャンセルし、途中までのファイルを削除しました。</string>
     <string name="backup_cancelled_left">バックアップをキャンセルしました。途中までのファイルを削除できなかったので、手動で削除してください。そのファイルからは復元できません。</string>
+    <string name="backup_cancelled_untouched">バックアップをキャンセルしました。選んだファイルは元のままです。</string>
     <string name="backup_auto">自動バックアップ</string>
     <string name="backup_auto_hint">選んだフォルダに Latent が自動でバックアップを保存します。週に一度、アプリを開いたときに作成します。新しい 4 つだけを残して古いものは削除し、自分で保存したバックアップには触れません。カードや、ほかのアプリが別の場所へコピーするフォルダなど、このスマートフォンがなくても残る場所を選び、バックアップファイルと同じく自分だけで保管してください。</string>
     <string name="backup_auto_folder">フォルダ: %1$s</string>

@@ -23,7 +23,8 @@ file with a backup's name can be restored. The newest four that this installatio
 it notes the names it wrote (`AppSettings.automaticBackups`, with the folder they are in) and deletes whole backups
 only from that list, so a backup of another phone, of the app before it was installed again, or of a second
 installation given the same folder (the debug build beside the nightly) is never deleted, whatever its name; such a
-folder then holds four of each. Of unfinished files, any `latent-backup-auto-….zip.part` is cleared away. The
+folder then holds four of each. A name later than the backup just made is of a clock that was ahead once, and such
+a backup makes way first. Of unfinished files, any `latent-backup-auto-….zip.part` is cleared away. The
 folder, the time of the last one and the list of names are settings of this phone and are not in a backup, so after
 a reinstall the backups already in the folder stay until the person deletes them.
 

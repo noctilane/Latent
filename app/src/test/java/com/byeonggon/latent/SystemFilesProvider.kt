@@ -88,11 +88,14 @@ internal class SystemFilesProvider : DocumentsProvider() {
         var number = 0
         while (renamed.exists()) renamed = File(file.parentFile, "${displayName.substringBeforeLast('.')} (${++number}).${displayName.substringAfterLast('.')}")
         if (!file.renameTo(renamed)) throw FileNotFoundException(documentId)
+        afterRename?.invoke()
         return documentId.substringBeforeLast('/') + "/" + renamed.name
     }
 
     override fun deleteDocument(documentId: String) {
-        if (!fileOf(documentId).deleteRecursively()) throw FileNotFoundException(documentId)
+        val file = fileOf(documentId)
+        // As the real one: a document that is not there cannot be deleted.
+        if (!file.exists() || !file.deleteRecursively()) throw FileNotFoundException(documentId)
     }
 
     companion object {
@@ -103,6 +106,10 @@ internal class SystemFilesProvider : DocumentsProvider() {
         /** Called as a document is about to be renamed. */
         @Volatile
         var beforeRename: (() -> Unit)? = null
+
+        /** Called once a document has been renamed, before the provider answers: what it throws is a rename that failed after it was done. */
+        @Volatile
+        var afterRename: (() -> Unit)? = null
 
         /** Puts the provider in place of the system's, for this test. */
         fun install() {
