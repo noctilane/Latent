@@ -595,6 +595,35 @@ class EditorFlowTest {
         }
     }
 
+    /** The files come from another app's provider, which also fails in ways that are no IOException: that is a file not read, no more. */
+    @Test
+    fun aFileItsProviderCannotGiveIsSaidNotToBeReadWhenImported() {
+        SystemFilesProvider.install()
+        val folder = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DCIM).parentFile, "Looks").apply { mkdirs() }
+        File(folder, "Evening.xmp").writeText("a preset")
+        File(folder, "Film.cube").writeText("a LUT")
+        fun document(name: String) = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Looks/$name")
+        try {
+            openEditor("DSC00001.JPG")
+            val viewModel = ViewModelProvider(compose.activity)[EditorViewModel::class.java]
+            for (thrown in listOf(IllegalStateException("gone"), SecurityException("no longer granted"))) {
+                SystemFilesProvider.openFails = thrown
+
+                compose.runOnUiThread { viewModel.importPresets(listOf(document("Evening.xmp"))) }
+                waitForText("프리셋 0개를 내 필터에 추가했습니다. 파일 1개에는 가져올 프리셋이 없었습니다.")
+                compose.runOnUiThread { viewModel.consumeMessage() }
+
+                compose.runOnUiThread { viewModel.importLuts(listOf(document("Film.cube"))) }
+                waitForText("Film.cube: 파일을 읽을 수 없습니다.")
+                compose.runOnUiThread { viewModel.consumeMessage() }
+                compose.waitForIdle()
+            }
+        } finally {
+            SystemFilesProvider.openFails = null
+            folder.deleteRecursively()
+        }
+    }
+
     @Test
     fun keepsALookAsAFilterOfOnesOwn() {
         openEditor("DSC00001.JPG")

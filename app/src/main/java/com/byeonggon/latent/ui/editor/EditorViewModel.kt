@@ -714,7 +714,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     } catch (e: UnusableLutException) {
                         if (e.line > 0) text(R.string.lut_problem_at_line, text(e.problem.label), e.line) else text(e.problem.label)
-                    } catch (e: IOException) {
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Not only IOException: what the file's provider throws comes over as it is.
                         text(LutProblem.UNREADABLE.label)
                     }
                     if (reason != null) refused += text(R.string.lut_not_imported, fileName, reason)
@@ -736,10 +739,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** The name the file at [uri] goes by, for messages and as a name of last resort. */
-    private fun displayName(uri: android.net.Uri): String =
-        getApplication<Application>().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+    /** The name of the file at [uri] as its provider gives it; the end of its address when the provider gives none. */
+    private fun displayName(uri: android.net.Uri): String = try {
+        getApplication<Application>().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: uri.lastPathSegment.orEmpty()
+        }
+    } catch (e: Exception) {
+        // The provider is another app, and fails in ways of its own.
+        null
+    } ?: uri.lastPathSegment.orEmpty()
 
     /** Keeps the look the photo has now as a filter of the user's own. */
     fun saveFilter(name: String) {
@@ -762,7 +770,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     val fileName = displayName(uri)
                     val preset = try {
                         resolver.openInputStream(uri)?.use { edits.importPreset(it, fileName.substringBeforeLast('.')) }
-                    } catch (e: java.io.IOException) {
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Not only IOException: what the file's provider throws comes over as it is.
                         null
                     }
                     if (preset != null) imported += preset else unreadable++
