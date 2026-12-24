@@ -19,6 +19,10 @@ Smaller improvements after the first release: editing, consistency of the interf
 - **Find by aperture and shutter speed:** the search has a row for each beside ISO and focal length: wider than
   f/2.8, f/2.8 to f/8 or narrower, and exposures of a second or longer, slower than 1/60 s, 1/60 to 1/500 s or
   faster. After the update the app reads each photo's details once more, in the background, to learn the two.
+- **Save a look as a Lightroom preset:** "Save as Lightroom preset…" under the filters writes the look the photo
+  has now into an `.xmp` file, named as the file is, with the settings Lightroom shares: light, colour, the mixer,
+  grading, curves, vignette, grain, sharpening and noise reduction. A LUT, masks, healed spots and glow have no place
+  in a preset and are named when they are left out.
 - **Compare, from many:** up to twelve selected photos can be opened in Compare. More than four are looked over
   small, each to be picked, rejected or taken out with its ✕ until the few worth comparing are left, which then
   get their stars. Taking a photo out changes nothing about it.

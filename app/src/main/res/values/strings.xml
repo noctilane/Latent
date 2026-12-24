@@ -711,6 +711,14 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
         <item quantity="other">%d presets were added to your filters.</item>
     </plurals>
     <string name="presets_not_taken">Not taken over: %s.</string>
+    <string name="export_preset">Save as Lightroom preset…</string>
+    <string name="preset_saved">Saved as a Lightroom preset.</string>
+    <string name="preset_left_out">Not in it: %s.</string>
+    <string name="preset_save_failed">Could not save the preset.</string>
+    <string name="preset_left_lut">the LUT</string>
+    <string name="preset_left_masks">masks</string>
+    <string name="preset_left_spots">healed spots</string>
+    <string name="preset_left_glow">glow</string>
     <plurals name="presets_unreadable">
         <item quantity="one">%d file had no preset to take.</item>
         <item quantity="other">%d files had no preset to take.</item>

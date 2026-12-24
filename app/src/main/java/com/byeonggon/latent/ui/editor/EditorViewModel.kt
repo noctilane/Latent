@@ -34,6 +34,7 @@ import com.byeonggon.latent.enhance.bitmapOf
 import com.byeonggon.latent.enhance.framedAs
 import com.byeonggon.latent.raw.RawRenderer
 import com.byeonggon.latent.enhance.ImportedPreset
+import com.byeonggon.latent.enhance.LightroomPreset
 import com.byeonggon.latent.data.db.LutEntity
 import com.byeonggon.latent.enhance.CubeLut
 import com.byeonggon.latent.enhance.LutLook
@@ -773,6 +774,42 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 append(app.resources.getQuantityString(R.plurals.presets_added, imported.size, imported.size))
                 if (skipped.isNotEmpty()) append(' ').append(text(R.string.presets_not_taken, skipped))
                 if (unreadable > 0) append(' ').append(app.resources.getQuantityString(R.plurals.presets_unreadable, unreadable, unreadable))
+            }
+            ui.update { it.copy(message = message) }
+        }
+    }
+
+    /**
+     * Writes the look the photo has now into the file at [uri] as a Lightroom preset, named as the file is, and says
+     * what of the edit a preset has no place for. A file that could not be written is deleted again.
+     */
+    fun exportPreset(uri: android.net.Uri) {
+        val edit = ui.value.edit
+        viewModelScope.launch {
+            val resolver = getApplication<Application>().contentResolver
+            val saved = withContext(Dispatchers.IO) {
+                val written = try {
+                    val name = displayName(uri).substringBeforeLast('.')
+                    resolver.openOutputStream(uri, "wt")?.use { it.write(LightroomPreset.write(name, edit).toByteArray()) } != null
+                } catch (e: IOException) {
+                    false
+                } catch (e: SecurityException) {
+                    false
+                }
+                if (!written) {
+                    try {
+                        android.provider.DocumentsContract.deleteDocument(resolver, uri)
+                    } catch (e: Exception) {
+                        // A provider says that it cannot in its own way; the empty file then stays where it is.
+                    }
+                }
+                written
+            }
+            val leftOut = LightroomPreset.leftOut(edit).joinToString(", ") { text(it.label) }
+            val message = when {
+                !saved -> text(R.string.preset_save_failed)
+                leftOut.isEmpty() -> text(R.string.preset_saved)
+                else -> text(R.string.preset_saved) + " " + text(R.string.preset_left_out, leftOut)
             }
             ui.update { it.copy(message = message) }
         }

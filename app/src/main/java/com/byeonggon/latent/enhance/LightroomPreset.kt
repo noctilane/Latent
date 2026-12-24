@@ -7,6 +7,8 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
 import java.io.InputStream
+import java.util.Locale
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -23,6 +25,14 @@ enum class Unsupported(@StringRes val label: Int) {
     PROFILE(R.string.preset_skip_profile),
     MASKS(R.string.preset_skip_masks),
     OTHER(R.string.preset_skip_other),
+}
+
+/** What an edit holds that a Lightroom preset has no place for, so that [LightroomPreset.write] leaves it out. */
+enum class LeftOut(@StringRes val label: Int) {
+    LUT(R.string.preset_left_lut),
+    MASKS(R.string.preset_left_masks),
+    SPOTS(R.string.preset_left_spots),
+    GLOW(R.string.preset_left_glow),
 }
 
 /** A look read from a Lightroom preset or a photo's develop settings: its [name] if it has one, the [edit] it comes to, how many [used] settings went into it, and what was [skipped]. */
@@ -256,6 +266,124 @@ object LightroomPreset {
         key.startsWith("ColorGrade") || key.startsWith("SplitToning") -> Unsupported.GRADING
         key.contains("Corrections") || key.startsWith("Mask") -> Unsupported.MASKS
         else -> Unsupported.OTHER
+    }
+
+    /** What of [edit] [write] cannot put into a preset. Crop, straightening and lens correction are the photo's, not a look's. */
+    fun leftOut(edit: PhotoEdit): Set<LeftOut> = buildSet {
+        if (edit.lut?.takeIf { it.intensity > 0f } != null) add(LeftOut.LUT)
+        if (edit.locals.isNotEmpty()) add(LeftOut.MASKS)
+        if (edit.spots.isNotEmpty()) add(LeftOut.SPOTS)
+        if (edit.adjustments.glow != 0f) add(LeftOut.GLOW)
+    }
+
+    /**
+     * The look of [edit] as a Lightroom preset called [name]: [parse] the other way round, on the same scales, so
+     * that reading it back gives the look again to the step of Lightroom's own sliders. Only the settings the look
+     * moves are written; a preset says nothing about the others, and Lightroom then leaves them as the photo has them.
+     * What [leftOut] names is not in it. Lightroom's own reading of the file has not been tried.
+     */
+    fun write(name: String, edit: PhotoEdit, uuid: String = UUID.randomUUID().toString().replace("-", "").uppercase(Locale.ROOT)): String {
+        val settings = LinkedHashMap<String, String>()
+        // A setting held to its slider and counted in Lightroom's steps; one that is no number counts as untouched.
+        fun steps(value: Float, low: Float, high: Float, scale: Float): Int = if (value.isNaN()) 0 else (value.coerceIn(low, high) * scale).roundToInt()
+        fun signed(key: String, value: Float) {
+            val number = steps(value, -1f, 1f, 100f)
+            if (number != 0) settings[key] = if (number > 0) "+$number" else "$number"
+        }
+        fun plain(key: String, value: Float, scale: Float = 100f): Boolean {
+            val number = steps(value, 0f, 1f, scale)
+            if (number != 0) settings[key] = "$number"
+            return number != 0
+        }
+        val adjustments = edit.adjustments
+        // In stops, to a hundredth as Lightroom shows it, and within the three stops this app's own slider has.
+        val exposure = steps(adjustments.exposure, -3f, 3f, 100f)
+        if (exposure != 0) settings["Exposure2012"] = String.format(Locale.ROOT, "%+.2f", exposure / 100f)
+        signed("Contrast2012", adjustments.contrast)
+        signed("Highlights2012", adjustments.highlights)
+        signed("Shadows2012", adjustments.shadows)
+        signed("Whites2012", adjustments.whites)
+        signed("Blacks2012", adjustments.blacks)
+        signed("Texture", adjustments.texture)
+        signed("Clarity2012", adjustments.clarity)
+        signed("Dehaze", adjustments.dehaze)
+        signed("Vibrance", adjustments.vibrance)
+        signed("Saturation", adjustments.saturation)
+        signed("IncrementalTemperature", adjustments.temperature)
+        signed("IncrementalTint", adjustments.tint)
+        if (plain("Sharpness", adjustments.sharpening, 150f)) plain("SharpenEdgeMasking", adjustments.sharpeningMasking)
+        plain("LuminanceSmoothing", adjustments.noiseReduction)
+        plain("ColorNoiseReduction", adjustments.colorNoiseReduction)
+        signed("PostCropVignetteAmount", adjustments.vignette)
+        if ("PostCropVignetteAmount" in settings) {
+            // Both are written with a vignette, also where they are Lightroom's own middle of 50.
+            settings["PostCropVignetteMidpoint"] = (50 + steps(adjustments.vignetteMidpoint, -1f, 1f, 50f)).toString()
+            settings["PostCropVignetteFeather"] = (50 + steps(adjustments.vignetteFeather, -1f, 1f, 50f)).toString()
+        }
+        if (plain("GrainAmount", adjustments.grain)) {
+            // Lightroom's size is 25 untouched, with 25 below it and 75 above.
+            settings["GrainSize"] = (25 + steps(adjustments.grainSize, -1f, 0f, 25f) + steps(adjustments.grainSize, 0f, 1f, 75f)).toString()
+        }
+        if (edit.monochrome) settings["ConvertToGrayscale"] = "True"
+        BANDS.forEachIndexed { band, colour ->
+            signed("HueAdjustment$colour", edit.mixer.hue[band])
+            signed("SaturationAdjustment$colour", edit.mixer.saturation[band])
+            // In black and white the mix of the colours is the gray mixer's.
+            signed(if (edit.monochrome) "GrayMixer$colour" else "LuminanceAdjustment$colour", edit.mixer.luminance[band])
+        }
+        fun tint(hue: String, saturation: String, tint: Tint) {
+            // A colour that nothing is left of has no hue to speak of.
+            if (plain(saturation, tint.amount)) settings[hue] = (if (tint.hue.isFinite()) tint.hue.roundToInt().mod(360) else 0).toString()
+        }
+        tint("SplitToningShadowHue", "SplitToningShadowSaturation", edit.grading.shadows)
+        tint("SplitToningHighlightHue", "SplitToningHighlightSaturation", edit.grading.highlights)
+        tint("ColorGradeMidtoneHue", "ColorGradeMidtoneSat", edit.grading.midtones)
+        signed("SplitToningBalance", edit.grading.balance)
+
+        val curves = listOf(edit.curves.all, edit.curves.red, edit.curves.green, edit.curves.blue)
+        return buildString {
+            append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Latent\">\n")
+            append(" <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n")
+            append("  <rdf:Description rdf:about=\"\"\n    xmlns:crs=\"$CRS\"\n")
+            append("   crs:PresetType=\"Normal\"\n   crs:Cluster=\"\"\n   crs:UUID=\"${escaped(uuid)}\"\n")
+            append("   crs:SupportsAmount=\"False\"\n   crs:SupportsColor=\"True\"\n   crs:SupportsMonochrome=\"True\"\n")
+            append("   crs:SupportsHighDynamicRange=\"True\"\n   crs:SupportsNormalDynamicRange=\"True\"\n")
+            append("   crs:SupportsSceneReferred=\"True\"\n   crs:SupportsOutputReferred=\"True\"\n")
+            append("   crs:CameraModelRestriction=\"\"\n   crs:Copyright=\"\"\n   crs:ContactInfo=\"\"\n")
+            append("   crs:Version=\"14.0\"\n   crs:ProcessVersion=\"11.0\"\n")
+            for ((key, value) in settings) append("   crs:$key=\"$value\"\n")
+            append("   crs:HasSettings=\"True\">\n")
+            append("   <crs:Name>\n    <rdf:Alt>\n     <rdf:li xml:lang=\"x-default\">${escaped(name.take(MOST_NAME))}</rdf:li>\n    </rdf:Alt>\n   </crs:Name>\n")
+            CURVES.forEachIndexed { index, key ->
+                val points = curves[index].points
+                if (points.size < 2 || points.size > MOST_POINTS || isDiagonal(points) || points.any { it.x.isNaN() || it.y.isNaN() }) return@forEachIndexed
+                append("   <crs:$key>\n    <rdf:Seq>\n")
+                for (point in points) append("     <rdf:li>${steps(point.x, 0f, 1f, 255f)}, ${steps(point.y, 0f, 1f, 255f)}</rdf:li>\n")
+                append("    </rdf:Seq>\n   </crs:$key>\n")
+            }
+            append("  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n")
+        }
+    }
+
+    /** A preset's name is one line, and no longer than this many characters in the file. */
+    private const val MOST_NAME = 200
+
+    /** One point for each level of a curve drawn from 0 to 255: more cannot be a curve of this app's. */
+    private const val MOST_POINTS = 256
+
+    /** [text] as it stands in XML, between tags or quotes; what XML cannot hold at all is left out. */
+    private fun escaped(text: String): String = buildString {
+        text.codePoints().forEach { point ->
+            when {
+                point == '&'.code -> append("&amp;")
+                point == '<'.code -> append("&lt;")
+                point == '>'.code -> append("&gt;")
+                point == '"'.code -> append("&quot;")
+                // A line break or a tab in a name becomes a space; other control characters and halves of a pair have no place in XML.
+                point == '\n'.code || point == '\r'.code || point == '\t'.code -> append(' ')
+                point in 0x20..0xD7FF || point in 0xE000..0xFFFD || point in 0x10000..0x10FFFF -> appendCodePoint(point)
+            }
+        }
     }
 
     /** The settings as a percentage, for showing: 0.37 as "37". */

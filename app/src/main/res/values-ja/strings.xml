@@ -670,6 +670,14 @@
         <item quantity="other">プリセット %d 件をマイフィルターに追加しました。</item>
     </plurals>
     <string name="presets_not_taken">取り込めなかった設定: %s。</string>
+    <string name="export_preset">Lightroom プリセットとして保存…</string>
+    <string name="preset_saved">Lightroom プリセットとして保存しました。</string>
+    <string name="preset_left_out">含まれないもの: %s。</string>
+    <string name="preset_save_failed">プリセットを保存できませんでした。</string>
+    <string name="preset_left_lut">LUT</string>
+    <string name="preset_left_masks">マスク</string>
+    <string name="preset_left_spots">修復</string>
+    <string name="preset_left_glow">グロー</string>
     <plurals name="presets_unreadable">
         <item quantity="other">%d 件のファイルには取り込めるプリセットがありませんでした。</item>
     </plurals>

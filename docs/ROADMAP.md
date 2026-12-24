@@ -87,8 +87,9 @@ Each is small or medium, works offline, and needs no new permission.
    real-photo judgement and CPU/GPU parity on a phone remain pending.
 5. ~~**Import Lightroom presets (`.xmp`).**~~ *Done 2026-10-15 (import only):* the settings that map are taken (exposure to
    dehaze, vibrance, saturation, relative white balance, the eight colour bands, colour grading, point curves,
-   vignette, grain, sharpening and noise reduction), the rest is skipped and said so. Not done: sharing one's own
-   looks as `.xmp` files (the reverse mapping; Lightroom's reading of it cannot be tried here), `.lrtemplate`.
+   vignette, grain, sharpening and noise reduction), the rest is skipped and said so. *2026-12-24 (PR #77):* the look
+   of an edit is saved as an `.xmp` preset, the same mapping the other way, read back by the importer to the step of
+   Lightroom's sliders; Lightroom's own reading of the file is still to be tried. Not done: `.lrtemplate`.
 
 - ~~**Import from a card reader**~~ or a camera in Mass Storage mode, for those who cannot or do not use MTP. *Done
   2026-10-22 ([PR #13](https://github.com/noctilane/Latent/pull/13)), to be tried with a card reader:* a folder

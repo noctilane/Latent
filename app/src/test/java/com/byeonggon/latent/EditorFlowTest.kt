@@ -533,6 +533,26 @@ class EditorFlowTest {
     }
 
     @Test
+    fun savesTheLookAsALightroomPresetNamedAsItsFile() {
+        val chosen = File(RuntimeEnvironment.getApplication().cacheDir, "picked/Evening.xmp").apply { parentFile!!.mkdirs() }
+        openEditor("DSC00001.JPG")
+        slide("노출", to = 0.5f)
+        compose.onNodeWithText("필터").performClick()
+
+        compose.onNodeWithText("Lightroom 프리셋으로 저장…").assertIsEnabled().performClick()
+        val asked = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivityForResult
+        assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, asked.intent.action)
+        assertEquals("Latent.xmp", asked.intent.getStringExtra(android.content.Intent.EXTRA_TITLE))
+        org.robolectric.Shadows.shadowOf(compose.activity)
+            .receiveResult(asked.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(android.net.Uri.fromFile(chosen)))
+
+        waitForText("Lightroom 프리셋으로 저장했습니다.")
+        val read = chosen.inputStream().use { com.byeonggon.latent.enhance.LightroomPreset.parse(it) }!!
+        assertEquals("Evening", read.name)
+        assertEquals(PhotoEdit(Adjustments(exposure = 0.5f)), read.edit)
+    }
+
+    @Test
     fun keepsALookAsAFilterOfOnesOwn() {
         openEditor("DSC00001.JPG")
         slide("노출", to = 0.5f)

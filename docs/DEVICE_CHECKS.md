@@ -251,6 +251,12 @@ a build from the computer".
       format and tested with a hand-made file. Compare the same photo in Lightroom and here with a preset applied: the
       look should be near, not equal (the processing differs); report which settings are far off. Other apps' file
       pickers may not offer `.xmp` by type; any file can be picked.
+- [ ] **New (2026-12-24).** "Save as Lightroom preset…" (editor → Filters, enabled once the edit changes the colours):
+      the save dialog suggests `Latent.xmp`; rename it and save. The message says it was saved and, with a LUT, a
+      mask, healed spots or glow in the edit, that those are not in it. **Not tried with Lightroom itself:** import
+      the file in Lightroom Mobile or Classic (Presets → Import), check that it appears under the file's name and
+      that its sliders read as here (exposure in stops, the others in hundredths), and compare the same photo with
+      the look here and the preset there. Import it back here too: it comes back as the same look.
 - [ ] LUTs (editor → Filters → "Import LUT…"): pick one or several `.cube` files, a usual 33-point one (a film look
       from a LUT pack) and a 65-point one. They show up in a row of their own under the filters, each on the picture;
       tapping one lays it over the photo, the "LUT intensity" slider doses it, and a filter chosen afterwards leaves it

@@ -799,6 +799,7 @@ private fun EditorPanel(
                         onSave = viewModel::saveFilter,
                         onDelete = viewModel::deleteFilter,
                         onImport = viewModel::importPresets,
+                        onExportPreset = viewModel::exportPreset,
                         onApplyLut = viewModel::applyLut,
                         onLutIntensity = viewModel::setLutIntensity,
                         onDeleteLut = viewModel::deleteLut,
