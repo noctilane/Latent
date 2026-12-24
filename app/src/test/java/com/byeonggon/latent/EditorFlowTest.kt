@@ -839,7 +839,7 @@ class EditorFlowTest {
         compose.onNodeWithContentDescription("DSC00001.JPG").performTouchInput { longClick() }
         compose.onNodeWithContentDescription("DSC00002.ARW").performClick()
         compose.selectionAction("RAW를 JPEG로").performClick()
-        waitForText("1장을 JPEG로 내보냈습니다.")
+        waitForText("1장을 JPEG로 저장했습니다.")
         assertEquals(3, runBlocking { mediaDao.all() }.size)
         val developed = runBlocking { mediaDao.all() }.single { it.fileName == "DSC00002_developed.jpg" }
         assertEquals(MediaKind.PHOTO, developed.kind)
