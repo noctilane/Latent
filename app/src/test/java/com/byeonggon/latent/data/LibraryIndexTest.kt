@@ -176,6 +176,26 @@ class LibraryIndexTest {
     }
 
     /**
+     * The same of a photo whose own name begins as a kept original's does in the trash: it is found there by the
+     * entry's name, where a file of such a name is otherwise never taken for a photo.
+     */
+    @Test
+    fun aPhotoOnItsWayToTheTrashIsTakenThereThoughItIsNamedAsAnOriginalIs() = runBlocking {
+        val photo = addToLibrary("original-DSC00004.JPG", onDisk = false, edited = true)
+        val id = database.mediaDao().all().single().id
+        val kept = File(storage.trashRoot, "$id/original-DSC00004.JPG").apply { parentFile!!.mkdirs() }
+        kept.writeText("edited picture")
+
+        index.forgetMissingFiles()
+        assertEquals(0, Trash(storage, database.mediaDao()).rediscover())
+
+        val entry = database.mediaDao().byId(id)!!
+        assertEquals(kept.path, entry.path)
+        assertEquals(photo.path, entry.trashedFrom)
+        assertEquals("original picture", File(kept.parentFile, "original-original-DSC00004.JPG").readText())
+    }
+
+    /**
      * What had already followed the photo into the trash before the app was gone comes back with it, when the move
      * cannot be finished: left there without the photo, nothing would look for it again.
      */

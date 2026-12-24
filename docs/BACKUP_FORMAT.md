@@ -20,10 +20,13 @@ A backup the app makes by itself is the same file under a name of its own, `late
 in a folder the person chose once (`OpenDocumentTree`, kept with a persisted permission; `AutomaticBackup`): one when
 the library is opened and the last is a week old. It is written as `….zip.part`, synced and renamed once whole, so a
 file with a backup's name can be restored. The newest four that this installation wrote into that folder are kept:
-it notes the names it wrote (`AppSettings.automaticBackups`, with the folder they are in) and deletes whole backups
-only from that list, so a backup of another phone, of the app before it was installed again, or of a second
-installation given the same folder (the debug build beside the nightly) is never deleted, whatever its name; such a
-folder then holds four of each. A name later than the backup just made is of a clock that was ahead once, and such
+it notes each name it wrote with the length and SHA-256 of what it wrote under it (`AppSettings.automaticBackups`,
+`BackupMark`, with the folder they are in) and deletes whole backups only from that list, and only after reading
+the file once more and finding it the same, so a backup of another phone, of the app before it was installed again,
+or of a second installation given the same folder (the debug build beside the nightly) is never deleted, whatever
+its name, and neither is a file that has taken the name of one of its own since; such a folder then holds four of
+each. A file that no longer holds what was written is dropped from the list; one that cannot be read, or whose name
+two files have, waits. A folder turned off or changed while a backup is given its name keeps no file of that try. A name later than the backup just made is of a clock that was ahead once, and such
 a backup makes way first. Of unfinished files, any `latent-backup-auto-….zip.part` is cleared away. The
 folder, the time of the last one and the list of names are settings of this phone and are not in a backup, so after
 a reinstall the backups already in the folder stay until the person deletes them.

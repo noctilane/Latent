@@ -54,10 +54,14 @@ class Trash(
                 // Do not follow a symlink into another folder, even one elsewhere in the library.
                 if (folder.canonicalFile != File(root.canonicalFile, folder.name)) continue
                 val children = storage.children(folder) ?: continue
+                // A photo thrown away whose entry never came to say so, the app not having lived to: it is no photo
+                // found without one, and is looked for by its entry's own name, which may begin as a kept original's does.
+                val unfinished = idOf(folder.name)?.let { mediaDao.byId(it) }?.takeIf { it.trashedAt == null && it.origin == MediaOrigin.LIBRARY && !storage.exists(File(it.path)) }
+                val expected = unfinished?.let { item -> children.firstOrNull { !it.isDirectory && it.file.name == File(item.path).name }?.file }
                 val candidates = children.filter {
                     !it.isDirectory && !it.file.name.startsWith(".") && !it.file.name.startsWith(ORIGINAL) && MediaKind.fromFileName(it.file.name) != null
                 }
-                val photo = candidates.singleOrNull()?.file ?: continue
+                val photo = expected ?: candidates.singleOrNull()?.file ?: continue
                 // Let makeOwn finish or restart its own interrupted copies, but never register one as a photo.
                 val allowed = setOf(
                     photo.name, ORIGINAL + photo.name, sidecarOf(photo).name,
@@ -68,12 +72,8 @@ class Trash(
                     ".$ORIGINAL${photo.nameWithoutExtension}-copied.${photo.extension}",
                 )
                 if (children.any { it.isDirectory || it.file.name !in allowed || it.file.canonicalFile != File(folder.canonicalFile, it.file.name) }) continue
-                // A photo thrown away whose entry never came to say so, the app not having lived to: it is no photo
-                // found without one. What belongs to it follows now, and the entry says where it is and was.
-                val unfinished = idOf(folder.name)?.let { mediaDao.byId(it) }?.takeIf {
-                    it.trashedAt == null && it.origin == MediaOrigin.LIBRARY && File(it.path).name == photo.name && !storage.exists(File(it.path))
-                }
-                if (unfinished != null) {
+                // What belongs to it follows now, and the entry says where it is and was.
+                if (unfinished != null && expected != null) {
                     try {
                         finishThrowingAway(unfinished, photo)
                         knownFolders.add(folder.path)

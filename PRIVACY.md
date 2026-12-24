@@ -68,8 +68,9 @@ backup holds, and deletes that copy once the restore is done or you cancel it. R
 **Automatic backups** are off until you choose a folder for them in the settings. From then on the app saves the same
 kind of file into that folder by itself, once a week when you open it, keeps the newest four it wrote there and
 deletes its own older ones: only files this installation of the app wrote into that folder itself, never a backup of
-another phone or of the app before it was installed again. It reads the folder's list of files for that and nothing
-else in it. Turning them off, or choosing another folder, leaves the files already saved where they are, and stops a
+another phone or of the app before it was installed again. It reads the folder's list of files for that, and one of
+its own backups once more before deleting it, to see that the file is still the one it wrote, and nothing else in
+the folder. Turning them off, or choosing another folder, leaves the files already saved where they are, and stops a
 backup that is being written at that moment, which leaves no file. The same holds as for a backup you save yourself: whoever can
 read the folder can see where you have been, and a folder that another app or service copies elsewhere is kept under
 that service's terms.

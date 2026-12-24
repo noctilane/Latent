@@ -23,8 +23,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.FilterOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.io.SyncFailedException
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 
@@ -126,6 +129,30 @@ internal class BackupFolder(private val resolver: ContentResolver, private val t
         null
     }
 
+    /**
+     * Whether [file] holds what [mark] is the mark of ([BackupMark]); null when it cannot be read now. No more of it
+     * is read than the backup was long: a large file under a backup's name costs no more than the backup did.
+     */
+    fun holds(file: Uri, mark: String): Boolean? {
+        val length = BackupMark.lengthOf(mark) ?: return false
+        return try {
+            resolver.openInputStream(file)?.use { input ->
+                val digest = BackupMark.digest()
+                val buffer = ByteArray(64 * 1024)
+                var left = length
+                while (left > 0) {
+                    val read = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                    if (read < 0) return false
+                    digest.update(buffer, 0, read)
+                    left -= read
+                }
+                input.read() < 0 && BackupMark.of(length, digest) == mark
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Deletes [file]. Returns whether it is gone. */
     fun delete(file: Uri): Boolean = try {
         DocumentsContract.deleteDocument(resolver, file)
@@ -136,14 +163,53 @@ internal class BackupFolder(private val resolver: ContentResolver, private val t
 }
 
 /**
+ * What a backup this installation wrote is known again by: its length and the SHA-256 of what is in it, as
+ * `LENGTH-HEX`. Its name is not enough for that: another file can come to have it, in a folder two phones save into
+ * or that another app copies into, and so is the place a provider keeps it at, which a file put there later takes over.
+ */
+internal object BackupMark {
+    fun digest(): MessageDigest = MessageDigest.getInstance("SHA-256")
+
+    fun of(length: Long, digest: MessageDigest): String = "$length-" + digest.digest().joinToString("") { "%02x".format(it) }
+
+    /** The mark of [bytes], for what is already in memory. */
+    fun of(bytes: ByteArray): String = of(bytes.size.toLong(), digest().apply { update(bytes) })
+
+    /** How long what [mark] is of is; null for what is no mark. */
+    fun lengthOf(mark: String): Long? = mark.substringBefore('-', "").toLongOrNull()?.takeIf { it >= 0 }
+
+    /** Passes on what is written to it and marks it. */
+    class Marking(out: OutputStream) : FilterOutputStream(out) {
+        private val digest = digest()
+        private var length = 0L
+
+        override fun write(byte: Int) {
+            out.write(byte)
+            digest.update(byte.toByte())
+            length++
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, count: Int) {
+            out.write(bytes, offset, count)
+            digest.update(bytes, offset, count)
+            length += count
+        }
+
+        /** The mark of all that was written; asked for once, at the end. */
+        fun mark(): String = of(length, digest)
+    }
+}
+
+/**
  * The backups the app makes by itself: one into the folder the person chose when the last is [EVERY] old, under a
  * name of its own ([BackupFormat.automaticFileName]), and the newest [KEPT] of them stay. A backup is written under
  * another name and given its own once it is whole, so that a file with a backup's name can be restored.
  *
- * The only whole backups ever deleted are those this installation wrote into this folder itself and still knows by
- * name ([com.byeonggon.latent.data.AppSettings.automaticBackups]): a backup the person saved or renamed, one of
- * another phone or of the app before it was installed again, and anything else kept in the folder, stays. Of
- * unfinished files, only those with the name an automatic backup has while it is written are cleared away.
+ * The only whole backups ever deleted are those this installation wrote into this folder itself and still knows, by
+ * name and by what is in them ([com.byeonggon.latent.data.AppSettings.automaticBackups], [BackupMark]): a backup the
+ * person saved or renamed, one of another phone or of the app before it was installed again, a file that has taken
+ * the name of one of its own since, and anything else kept in the folder, stays. Of unfinished files, only those
+ * with the name an automatic backup has while it is written are cleared away.
  */
 class AutomaticBackup(
     private val resolver: ContentResolver,
@@ -192,7 +258,7 @@ class AutomaticBackup(
             when {
                 tree == null -> it.copy(backupFolder = null)
                 tree == it.automaticBackupsFolder -> it.copy(backupFolder = tree, automaticBackupAt = 0)
-                else -> it.copy(backupFolder = tree, automaticBackupAt = 0, automaticBackupsFolder = tree, automaticBackups = emptySet())
+                else -> it.copy(backupFolder = tree, automaticBackupAt = 0, automaticBackupsFolder = tree, automaticBackups = emptyMap())
             }
         }
         _failure.value = null
@@ -213,7 +279,7 @@ class AutomaticBackup(
         // A clock that was ahead when the last was made would otherwise keep the next away until it is right again.
         if (current.automaticBackupAt in (now - EVERY + 1)..now) return false
         failedAt?.let { if (now in it until it + RETRY_AFTER) return false }
-        val own = if (current.automaticBackupsFolder == tree) current.automaticBackups else emptySet()
+        val own = if (current.automaticBackupsFolder == tree) current.automaticBackups else emptyMap()
         _writing.value = true
         try {
             val outcome = try {
@@ -250,7 +316,7 @@ class AutomaticBackup(
         }
     }
 
-    private suspend fun write(folder: BackupFolder, tree: String, own: Set<String>, now: Long): Outcome {
+    private suspend fun write(folder: BackupFolder, tree: String, own: Map<String, String>, now: Long): Outcome {
         if (folder.name() == null) return Outcome.Failed(AutomaticBackupFailure.FOLDER_GONE)
         val name = BackupFormat.automaticFileName(Instant.ofEpochMilli(now), zone())
         // Turned off or changed between the look at the settings and here, before [useFolder] could know of this write.
@@ -264,11 +330,13 @@ class AutomaticBackup(
         val (unfinished, backups) = before.partition { it.name.endsWith(BackupFormat.UNFINISHED_SUFFIX) }
         unfinished.forEach { folder.delete(it.uri) }
         val mine = backups.filter { it.name in own }
+        val known = own.filterKeys { key -> mine.any { it.name == key } }
         if (backups.any { it.name == name }) {
             // Its own, made within this very minute by a clock that went back: it stands for this one. Another's of
-            // that name (a second installation in the folder, a copy) is no backup of this library: the name is
-            // free again at the next try.
-            return if (name in own) withContext(NonCancellable) { done(tree, now, mine.map { it.name }.toSet()) } else Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
+            // that name (a second installation in the folder, a copy, a file put in its place) is no backup of this
+            // library: the name is free again at the next try.
+            val standing = backups.singleOrNull { it.name == name }?.takeIf { file -> own[name]?.let { folder.holds(file.uri, it) } == true }
+            return if (standing != null) withContext(NonCancellable) { commit(tree, now, known) } else Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
         }
 
         val partName = name + BackupFormat.UNFINISHED_SUFFIX
@@ -278,14 +346,17 @@ class AutomaticBackup(
             return Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
         }
         var whole = false
+        var mark = ""
         try {
             // A provider gives a file another name when the one asked for is taken, here by a folder or by what
             // could not be deleted above: under such a name it would never be cleared away again.
             if (folder.nameOf(part) != partName) return Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
             folder.open(part).use { descriptor ->
                 ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { output ->
-                    writer.write(output)
-                    output.flush()
+                    val marking = BackupMark.Marking(output)
+                    writer.write(marking)
+                    marking.flush()
+                    mark = marking.mark()
                     try {
                         // On the card before older backups make way for it.
                         output.fd.sync()
@@ -316,9 +387,10 @@ class AutomaticBackup(
             }
             val named = folder.rename(part, name)
             val landed = when {
-                // A provider can fail after it has renamed: a file that is there under the new name, which was free
-                // a moment ago, is the backup. Otherwise it is still the unfinished one, and goes.
-                named == null -> folder.find(name) ?: run {
+                // A provider can fail after it has renamed: a file under the new name that holds what was just written
+                // is the backup. One that holds something else is another's, put there while this one was written,
+                // and is left alone. Otherwise the backup is still the unfinished one, and goes.
+                named == null -> folder.find(name)?.takeIf { folder.holds(it, mark) == true } ?: run {
                     folder.delete(part)
                     null
                 }
@@ -330,9 +402,9 @@ class AutomaticBackup(
                 else -> named
             } ?: return@withContext Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
             // Counted before older ones make way for it: one that cannot be noted (the phone is full) does not stay,
-            // or each try would leave another that no later one knows to delete.
-            val known = mine.map { it.name }.toSet() + name
-            val noted = done(tree, now, known)
+            // or each try would leave another that no later one knows to delete. Nor does one whose folder was
+            // turned off or changed while it got its name, after the look above: the note is where that shows last.
+            val noted = commit(tree, now, known + (name to mark))
             if (noted != Outcome.Saved) {
                 folder.delete(landed)
                 return@withContext noted
@@ -340,9 +412,20 @@ class AutomaticBackup(
             // The one just made always stays, and of the others the newest by their names, which sort by their
             // time. A name later than the one just made is of a clock that was ahead once: such a backup is older
             // than it says, and goes first.
-            val deleted = mine.sortedWith(compareBy<FolderFile> { it.name > name }.thenByDescending { it.name })
-                .drop(KEPT - 1).filter { folder.delete(it.uri) }.map { it.name }
-            if (deleted.isNotEmpty()) done(tree, now, known - deleted.toSet())
+            val leaving = mine.sortedWith(compareBy<FolderFile> { it.name > name }.thenByDescending { it.name }).drop(KEPT - 1)
+            // No longer its own: deleted, or holding something else than it wrote under that name.
+            val gone = HashSet<String>()
+            for (file in leaving) {
+                // Two files of one name, as some providers allow: which is whose is not for this to guess.
+                if (backups.count { it.name == file.name } > 1) continue
+                when (folder.holds(file.uri, known.getValue(file.name))) {
+                    true -> if (folder.delete(file.uri)) gone += file.name
+                    false -> gone += file.name
+                    // Cannot be read now: it waits for another time.
+                    null -> Unit
+                }
+            }
+            if (gone.isNotEmpty()) note(tree, known + (name to mark) - gone)
             Outcome.Saved
         }
     }
@@ -357,21 +440,29 @@ class AutomaticBackup(
     }
 
     /**
-     * Notes which backups in the folder [tree] are this installation's, and, while it is still the folder chosen,
-     * that the backup of [now] is in it. A folder turned off in the last moment keeps its list: what was written
-     * there is still known as this installation's when it is chosen again.
+     * Notes that the backup of [now] is in the folder [tree], and which backups there are this installation's, if
+     * that is still the folder chosen at this moment; [Outcome.GivenUp] and nothing noted if it is not. The look
+     * and the note are one step, so that a folder turned off beside it is either told of in time or was turned off
+     * after its backup was made.
      */
-    private suspend fun done(tree: String, now: Long, own: Set<String>): Outcome = try {
+    private suspend fun commit(tree: String, now: Long, own: Map<String, String>): Outcome = try {
+        var chosen = false
         settings.update {
-            when {
-                it.backupFolder == tree -> it.copy(automaticBackupAt = now, automaticBackupsFolder = tree, automaticBackups = own)
-                it.automaticBackupsFolder == tree -> it.copy(automaticBackups = own)
-                else -> it
-            }
+            chosen = it.backupFolder == tree
+            if (chosen) it.copy(automaticBackupAt = now, automaticBackupsFolder = tree, automaticBackups = own) else it
         }
-        Outcome.Saved
+        if (chosen) Outcome.Saved else Outcome.GivenUp
     } catch (e: IOException) {
         Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
+    }
+
+    /** Notes which backups in the folder [tree] are still this installation's, while its list is that folder's. */
+    private suspend fun note(tree: String, own: Map<String, String>) {
+        try {
+            settings.update { if (it.automaticBackupsFolder == tree) it.copy(automaticBackups = own) else it }
+        } catch (e: IOException) {
+            // What stays noted of a backup that is gone names no file, and costs nothing.
+        }
     }
 
     companion object {

@@ -66,10 +66,11 @@ data class AppSettings(
     /** The time the last backup the app made by itself is of, in milliseconds since 1970; 0 before the first. */
     val automaticBackupAt: Long = 0,
     /**
-     * The names of the backups this installation wrote by itself into [automaticBackupsFolder] and has not deleted
-     * since: the only whole backups it ever deletes. Kept on this phone only, as the folder is.
+     * The backups this installation wrote by itself into [automaticBackupsFolder] and has not deleted since, each
+     * name with the mark of what was written under it ([com.byeonggon.latent.backup.BackupMark]): the only whole
+     * backups it ever deletes, and only while they still hold that. Kept on this phone only, as the folder is.
      */
-    val automaticBackups: Set<String> = emptySet(),
+    val automaticBackups: Map<String, String> = emptyMap(),
     val automaticBackupsFolder: String? = null,
 ) {
     fun exportOptions() = ExportOptions(jpegQuality.coerceIn(1, 100), removeLocationWhenSharing)
@@ -116,7 +117,8 @@ class SettingsRepository(private val context: Context) {
             if (next.cardFolder == null) preferences.remove(CARD_FOLDER) else preferences[CARD_FOLDER] = next.cardFolder
             if (next.backupFolder == null) preferences.remove(BACKUP_FOLDER) else preferences[BACKUP_FOLDER] = next.backupFolder
             preferences[AUTOMATIC_BACKUP_AT] = next.automaticBackupAt
-            preferences[AUTOMATIC_BACKUPS] = next.automaticBackups
+            // A name has no slash in it, so the first one parts it from its mark.
+            preferences[AUTOMATIC_BACKUPS] = next.automaticBackups.mapTo(HashSet()) { (name, mark) -> "$name/$mark" }
             if (next.automaticBackupsFolder == null) preferences.remove(AUTOMATIC_BACKUPS_FOLDER) else preferences[AUTOMATIC_BACKUPS_FOLDER] = next.automaticBackupsFolder
         }
     }
@@ -145,7 +147,8 @@ class SettingsRepository(private val context: Context) {
             cardFolder = this[CARD_FOLDER],
             backupFolder = this[BACKUP_FOLDER],
             automaticBackupAt = this[AUTOMATIC_BACKUP_AT] ?: defaults.automaticBackupAt,
-            automaticBackups = this[AUTOMATIC_BACKUPS] ?: defaults.automaticBackups,
+            // One noted without a mark is known by name only, which is not enough to delete it by: it stays.
+            automaticBackups = this[AUTOMATIC_BACKUPS]?.associate { it.substringBefore('/') to it.substringAfter('/', "") } ?: defaults.automaticBackups,
             automaticBackupsFolder = this[AUTOMATIC_BACKUPS_FOLDER],
         )
     }

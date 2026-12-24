@@ -81,10 +81,12 @@ class AutomaticBackupTest {
 
     private suspend fun lastAt() = settings.settings.first().automaticBackupAt
 
-    /** Has the installation know [names] as backups it wrote into the folder itself. */
-    private suspend fun wrote(names: List<String>) = settings.update { it.copy(automaticBackupsFolder = tree.toString(), automaticBackups = names.toSet()) }
+    /** Has the installation know [names], files of the folder as they are now, as backups it wrote into it itself. */
+    private suspend fun wrote(names: List<String>) = settings.update { current ->
+        current.copy(automaticBackupsFolder = tree.toString(), automaticBackups = names.associateWith { BackupMark.of(File(folder, it).readBytes()) })
+    }
 
-    private suspend fun own() = settings.settings.first().automaticBackups
+    private suspend fun own() = settings.settings.first().automaticBackups.keys
 
     @Test
     fun savesABackupThatRestoresAndNoOtherWithinAWeek() = runBlocking {
@@ -181,6 +183,46 @@ class AutomaticBackupTest {
         assertEquals(made.takeLast(4).toSet(), own())
     }
 
+    /**
+     * A backup it wrote is known by what is in it, not by its name alone: a file that took the name of one that is
+     * gone (another phone's of that minute in a folder two share, a copy put back) is not its own to delete.
+     */
+    @Test
+    fun aFileThatTookTheNameOfABackupThatIsGoneIsNotDeleted() = runBlocking {
+        val automatic = automatic()
+        assertTrue(automatic.runIfDue())
+        assertTrue(File(folder, FIRST).delete())
+        put(FIRST, "another phone's backup of that minute")
+
+        val made = (1..4).map { week ->
+            now = NOW + week * AutomaticBackup.EVERY
+            assertTrue(automatic.runIfDue())
+            (names() - FIRST).last()
+        }
+
+        assertEquals((made + FIRST).sorted(), names())
+        assertEquals("another phone's backup of that minute", File(folder, FIRST).readText())
+        // No longer counted as its own either, once it was looked at.
+        assertEquals(made.toSet(), own())
+    }
+
+    /** The same of a file that only grew or shrank: it is not read to its end to be told from the backup. */
+    @Test
+    fun aBackupThatWasChangedSinceIsNotDeleted() = runBlocking {
+        val automatic = automatic()
+        assertTrue(automatic.runIfDue())
+        File(folder, FIRST).appendText("added by another app")
+        val changed = File(folder, FIRST).readBytes()
+
+        repeat(4) { week ->
+            now = NOW + (week + 1) * AutomaticBackup.EVERY
+            assertTrue(automatic.runIfDue())
+        }
+
+        assertEquals(5, names().size)
+        assertTrue(changed.contentEquals(File(folder, FIRST).readBytes()))
+    }
+
     @Test
     fun knowsItsBackupsByTheFolderTheyAreIn() = runBlocking {
         val automatic = automatic()
@@ -259,6 +301,20 @@ class AutomaticBackupTest {
     }
 
     @Test
+    fun aFileInThePlaceOfItsOwnOfThisVeryMinuteDoesNotStandForTheNewOne() = runBlocking {
+        put(FIRST, "made a moment ago")
+        wrote(listOf(FIRST))
+        put(FIRST, "put in its place since")
+        val automatic = automatic()
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(AutomaticBackupFailure.NOT_WRITTEN, automatic.failure.value)
+        assertEquals(0L, lastAt())
+        assertEquals("put in its place since", File(folder, FIRST).readText())
+    }
+
+    @Test
     fun anothersFileOfThisVeryMinuteIsNoBackupOfThisLibrary() = runBlocking {
         // A second installation given the same folder, or a copy: not counted as made, not taken as its own, not touched.
         put(FIRST, "another library's")
@@ -308,6 +364,28 @@ class AutomaticBackupTest {
         assertEquals(1, phone.restorer().inspect(File(folder, FIRST)).filters)
         assertEquals(setOf(FIRST), own())
         assertEquals(NOW, lastAt())
+    }
+
+    /**
+     * A rename that failed with a file of the wanted name in the folder is the backup only if that file holds what
+     * was just written: another's, put there while the backup was written, is not counted, not kept for later
+     * deletion, and does not put the next backup off for a week.
+     */
+    @Test
+    fun aRenameThatFailsBesideAnothersFileOfThatNameDoesNotTakeItForTheBackup() = runBlocking {
+        SystemFilesProvider.beforeRename = {
+            put(FIRST, "another's, put there meanwhile")
+            throw IllegalStateException("cannot rename")
+        }
+        val automatic = automatic()
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(AutomaticBackupFailure.NOT_WRITTEN, automatic.failure.value)
+        assertEquals(listOf(FIRST), names())
+        assertEquals("another's, put there meanwhile", File(folder, FIRST).readText())
+        assertEquals(emptySet<String>(), own())
+        assertEquals(0L, lastAt())
     }
 
     @Test
@@ -484,6 +562,26 @@ class AutomaticBackupTest {
         assertEquals(0L, lastAt())
         assertNull(automatic.failure.value)
         assertEquals(tree.toString(), settings.settings.first().backupFolder)
+    }
+
+    /**
+     * Turned off while the file is being given its name, after the last look at the settings: the backup, which holds
+     * where the photos were taken, does not stay in a folder the person has just taken away, and is not said to be made.
+     */
+    @Test
+    fun aFolderTurnedOffWhileTheFileGetsItsNameKeepsNoBackup() = runBlocking {
+        lateinit var automatic: AutomaticBackup
+        SystemFilesProvider.beforeRename = { runBlocking { automatic.useFolder(null) } }
+        automatic = automatic()
+        put("notes.txt")
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(listOf("notes.txt"), names())
+        assertNull(settings.settings.first().backupFolder)
+        assertNull(automatic.failure.value)
+        assertEquals(0L, lastAt())
+        assertEquals(emptySet<String>(), own())
     }
 
     @Test

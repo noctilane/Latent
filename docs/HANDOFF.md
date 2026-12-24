@@ -195,6 +195,24 @@ are on the mandatory-review list; the pull request's description keeps the list 
 - Nit 3: the size is the owner's to split (the row above); the authoring model is not put in pull request text by
   this session's own rules, and the commits' trailers name it.
 
+**Codex's review at `9651431`** (2026-12-24, [on the pull request](https://github.com/noctilane/Latent/pull/77#pullrequestreview-6499237597); GPT-6.3-Astra by its harness, effort unverified) asked for three P2 in the automatic backups to be fixed before merging, and named one P3. All four held and are answered in the commit after it, each with a case seen failing first:
+
+- P2, a file that took the name of a backup of its own was deleted in its turn: a backup is noted with its length
+  and SHA-256 (`BackupMark`) and read once more before it is deleted; one that holds something else is dropped from
+  the list, one that cannot be read or whose name two files have waits.
+- P2, a folder turned off while the file got its name kept the backup: whether the folder is still the one chosen
+  is decided in the same step that notes the backup (`commit`), and a backup not noted is deleted, before any older
+  one makes way. Turned off and on again within that moment, the folder keeps the backup and it is noted: not the
+  generation the review suggested, since the folder is then the one chosen and is asked for a backup at once anyway.
+- P2, a rename that failed beside another's file of the wanted name took that file for the backup: only a file
+  that holds what was just written is.
+- P3, a photo named as a kept original is (`original-…`) stayed half way to the trash for ever: the trash looks
+  for an unfinished move by its entry's own name before the filter for photos found without one.
+- **Not closed, to weigh:** between the last read of a backup and its deletion another writer can still replace it;
+  a document provider offers no delete-if-unchanged. A provider that keeps a file's address through a rename and
+  allows two files of one name can have a failed rename read as failed though it was done; the backup is then
+  deleted and tried again, and nothing of another's is touched.
+
 - **`3172694`, find by aperture and shutter speed** (the Room schema and a migration). Schema 14 adds `aperture` and
   `exposureTime` to `media_items`, and `MIGRATION_13_14` sets `exifRead = 0` on every row so that `ExifIndex` reads
   each file once more for the two. Please check: that nothing but `withoutExif` reads `exifRead`; that the second
