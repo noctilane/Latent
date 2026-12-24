@@ -284,7 +284,7 @@
     <string name="vertical_perspective">垂直方向のパース</string>
     <string name="horizontal_perspective">水平方向のパース</string>
     <string name="rotate_90">90°回転</string>
-    <string name="flip_horizontal">反転</string>
+    <string name="flip_horizontal">左右反転</string>
     <string name="flip_vertical">上下反転</string>
     <string name="swap_orientation">縦横切替</string>
     <string name="reset_crop">切り抜きをリセット</string>
@@ -443,7 +443,7 @@
     <plurals name="stored_points">
         <item quantity="other">位置情報 %d 件を保存</item>
     </plurals>
-    <string name="storage_needed">ライブラリの設定</string>
+    <string name="storage_needed">ライブラリの準備</string>
     <string name="storage_intro">Latent は写真を %1$s に保存します。ギャラリーやバックアップのアプリからも見られます。そのために、2つの許可が必要です。</string>
     <string name="storage_step_media">ステップ 1/2 · アプリが写真や動画を位置情報つきで読めるように「すべて許可」を選んでください。</string>
     <string name="storage_refused">許可されていません。アプリの設定の「権限」から許可してください。</string>
@@ -478,7 +478,7 @@
     <string name="map_zoom_in">拡大</string>
     <string name="map_zoom_out">縮小</string>
     <string name="map_attribution">© OpenStreetMap contributors</string>
-    <string name="map_no_places">場所のある写真がまだありません。</string>
+    <string name="map_no_places">位置情報のある写真がまだありません。</string>
     <plurals name="map_photos_here">
         <item quantity="other">ここで撮った写真 %1$d 枚</item>
     </plurals>
@@ -557,7 +557,7 @@
     <string name="language_change">変更</string>
     <string name="online_maps">オンライン地図</string>
     <string name="online_maps_hint">OpenStreetMap から地図の画像をダウンロードします。オフにすると、アプリはネットワークに接続しません。</string>
-    <string name="theme">明るさ</string>
+    <string name="theme">ライトまたはダーク</string>
     <string name="theme_system">端末の設定に合わせる</string>
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
@@ -592,9 +592,9 @@
     <string name="quality_balanced">標準 · 90</string>
     <string name="quality_high">高め · 95</string>
     <string name="quality_maximum">最高 · 100</string>
-    <string name="jpeg_quality_hint">共有用に作る JPEG と、RAW ファイルや他のアプリの写真から保存するコピーに適用されます。ライブラリの写真をそのまま共有するときは、ファイルは変わりません。</string>
+    <string name="jpeg_quality_hint">共有用に作る JPEG と、RAW ファイルやほかのアプリの写真から保存するコピーに適用されます。ライブラリの写真をそのまま共有するときは、ファイルは変わりません。</string>
     <string name="remove_location_when_sharing">共有するときに位置情報を除く</string>
-    <string name="remove_location_when_sharing_hint">共有で送る写真には GPS の位置情報が入りません。ライブラリに保存するコピー、「他のアプリで編集」、動画、そのまま送る RAW ファイルは変わりません。</string>
+    <string name="remove_location_when_sharing_hint">共有で送る写真には GPS の位置情報が入りません。ライブラリに保存するコピー、「ほかのアプリで編集」、動画、そのまま送る RAW ファイルは変わりません。</string>
     <string name="find">検索</string>
     <string name="find_clear">クリア</string>
     <string name="find_name">ファイル名の一部</string>
@@ -610,9 +610,9 @@
     <string name="focal_standard">24–70mm</string>
     <string name="focal_tele">望遠、70mm 超</string>
     <string name="find_aperture">絞り</string>
-    <string name="aperture_wide">f/2.8 より開放</string>
+    <string name="aperture_wide">f/2.8 未満</string>
     <string name="aperture_middle">f/2.8–8</string>
-    <string name="aperture_narrow">f/8 より絞り込み</string>
+    <string name="aperture_narrow">f/8 超</string>
     <string name="find_shutter">シャッター速度</string>
     <string name="shutter_long">1 秒以上</string>
     <string name="shutter_slow">1/60 秒より遅い</string>
@@ -660,7 +660,7 @@
     <string name="preset_skip_lens">レンズ補正</string>
     <string name="preset_skip_geometry">切り抜きと遠近</string>
     <string name="preset_skip_detail">シャープとノイズの詳細</string>
-    <string name="preset_skip_effects">ビネットと粒子の形</string>
+    <string name="preset_skip_effects">周辺光量補正と粒子の形</string>
     <string name="preset_skip_grading">カラーグレーディングの詳細</string>
     <string name="preset_skip_profile">プロファイルまたは LUT</string>
     <string name="preset_skip_masks">部分補正</string>
