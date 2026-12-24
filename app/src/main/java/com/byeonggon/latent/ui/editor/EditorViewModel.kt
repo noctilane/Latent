@@ -41,6 +41,7 @@ import com.byeonggon.latent.enhance.LutLook
 import com.byeonggon.latent.enhance.LutProblem
 import com.byeonggon.latent.enhance.UnusableLutException
 import com.byeonggon.latent.data.DetectionResult
+import com.byeonggon.latent.data.holdsNothing
 import com.byeonggon.latent.enhance.DetectedKind
 import com.byeonggon.latent.enhance.Detection
 import com.byeonggon.latent.enhance.Mask
@@ -738,11 +739,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { edits.deleteLut(lut) }
     }
 
-    /** The name the file at [uri] goes by, for messages and as a name of last resort. */
-    /** The name of the file at [uri] as its provider gives it; the end of its address when the provider gives none. */
+    /** The name the file at [uri] goes by, for messages and as a name of last resort: as its provider gives it, or the end of its address. */
     private fun displayName(uri: android.net.Uri): String = try {
         getApplication<Application>().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
+            // By its name: a provider may answer with other columns than the one asked for.
+            val column = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
         }
     } catch (e: Exception) {
         // The provider is another app, and fails in ways of its own.
@@ -803,12 +805,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 // itself has nothing left. A preset the person chose to replace, and that was never opened, is whole.
                 var emptied = false
                 val written = try {
-                    val (fileName, size) = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) cursor.getString(0) to (if (cursor.isNull(1)) null else cursor.getLong(1)) else null
-                    } ?: (uri.lastPathSegment to null)
-                    emptied = size == 0L
+                    emptied = resolver.holdsNothing(uri)
                     // Only the ending the dialog put there goes: "Portra v1.5" keeps its dot.
-                    val name = fileName.orEmpty().let { if (it.endsWith(".xmp", ignoreCase = true)) it.dropLast(4) else it }
+                    val name = displayName(uri).let { if (it.endsWith(".xmp", ignoreCase = true)) it.dropLast(4) else it }
                     val preset = LightroomPreset.write(name, edit).toByteArray()
                     resolver.openOutputStream(uri, "wt")?.use {
                         emptied = true
@@ -818,7 +817,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     // Not only IOException: a document provider is another app, and what it throws comes over as it is.
                     false
                 }
-                if (!written && emptied) {
+                // Looked at again: a provider that failed after it had emptied the file leaves nothing of the old preset to keep.
+                if (!written && (emptied || resolver.holdsNothing(uri))) {
                     try {
                         android.provider.DocumentsContract.deleteDocument(resolver, uri)
                     } catch (e: Exception) {

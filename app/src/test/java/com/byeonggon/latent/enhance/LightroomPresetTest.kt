@@ -342,5 +342,8 @@ class LightroomPresetTest {
         assertTrue(large.edit.curves.all.isStraight)
         assertEquals(0.2f, large.edit.adjustments.contrast, 1e-5f)
         assertEquals(1, large.used)
+        // Said, as any setting that is not taken.
+        assertEquals(setOf(Unsupported.OTHER), large.skipped)
+        assertEquals(emptySet<Unsupported>(), parse(preset(256))!!.skipped)
     }
 }

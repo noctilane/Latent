@@ -267,6 +267,8 @@ object LightroomPreset {
             skipped += unsupportedGroupOf(key)
         }
         for (key in lists.keys) if (key !in taken && key !in CURVES && key !in ABOUT_THE_FILE) skipped += unsupportedGroupOf(key)
+        // A curve left out for its length is said to be: a straight one, or none, is nothing left out.
+        if (CURVES.any { (lists[it]?.size ?: 0) > MOST_POINTS }) skipped += Unsupported.OTHER
         // Settings that are present but come to nothing do not count as used.
         val used = taken.count { key -> key in CURVES || !isNeutral(values[key] ?: "x") }
         return ImportedPreset(name = lists["Name"]?.firstOrNull()?.takeIf { it.isNotBlank() } ?: values["Name"], edit = edit, used = used, skipped = skipped)
