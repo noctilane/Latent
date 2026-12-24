@@ -23,7 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,8 +59,25 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
-/** The most photos that are set side by side: more would be too small to tell apart. */
+/** The most photos that are set side by side with their stars: more would be too small to tell apart. */
 const val MOST_COMPARED = 4
+
+/**
+ * The most photos looked over at once, to be narrowed down to those worth comparing: three across and four down on
+ * a phone held upright. A choice, not a measurement.
+ */
+const val MOST_SURVEYED = 12
+
+/** How many of [count] photos stand in a row; [wide] is a window wider than it is tall enough for tabs at its side. */
+internal fun photosAcross(count: Int, wide: Boolean): Int = when {
+    count <= 1 -> 1
+    // Two stand side by side where the window is wide, one above the other where it is tall.
+    count == 2 -> if (wide) 2 else 1
+    count <= 4 -> 2
+    count <= 6 -> if (wide) 3 else 2
+    count <= 9 -> 3
+    else -> if (wide) 4 else 3
+}
 
 class CompareViewModel(application: Application) : AndroidViewModel(application) {
     private val mediaDao = application.appContainer.database.mediaDao()
@@ -84,14 +104,21 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
 }
 
 /**
- * Two to four photos side by side to choose between, zoomed and moved together: pinch one and all follow,
- * so that the same detail of each can be compared. Each can be picked, rejected and given stars on the spot.
+ * Photos side by side to choose between, zoomed and moved together: pinch one and all follow, so that the same
+ * detail of each can be compared. Up to [MOST_COMPARED] can each be picked, rejected and given stars on the spot;
+ * more, up to [MOST_SURVEYED], are a survey, picked and rejected and taken out one by one until the few worth
+ * comparing are left. A photo taken out is only out of this screen: nothing about it changes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Unit, viewModel: CompareViewModel = viewModel()) {
     BackHandler(onBack = onClose)
-    val items by remember(ids) { viewModel.items(ids) }.collectAsStateWithLifecycle(emptyList())
+    val all by remember(ids) { viewModel.items(ids) }.collectAsStateWithLifecycle(emptyList())
+    // The photos taken out, as their ids written out with commas: a saved state holds text more surely than lists.
+    var takenOut by rememberSaveable(ids) { mutableStateOf("") }
+    val out = remember(takenOut) { takenOut.split(',').mapNotNull { it.toLongOrNull() }.toSet() }
+    val items = all.filter { it.id !in out }
+    val survey = items.size > MOST_COMPARED
     val zoom = rememberZoomState(ids)
     Scaffold(
         contentWindowInsets = SafeInsets,
@@ -102,8 +129,7 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
             )
         },
     ) { padding ->
-        // Two stand side by side where the window is wide, one above the other where it is tall; more, in a grid of two across.
-        val across = if (items.size <= 1) 1 else if (items.size == 2 && !rememberWindowLayout().sideNavigation) 1 else 2
+        val across = photosAcross(items.size, wide = rememberWindowLayout().sideNavigation)
         val rows = items.chunked(across)
         Column(Modifier.fillMaxSize().padding(padding).background(Color.Black), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             rows.forEach { row ->
@@ -123,8 +149,19 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
+                            // Two are the fewest there is anything to compare between.
+                            if (items.size > 2) {
+                                Icon(
+                                    painterResource(R.drawable.ic_close),
+                                    contentDescription = stringResource(R.string.compare_take_out),
+                                    tint = Color.White.copy(alpha = 0.8f),
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                                        .clickable(role = Role.Button) { takenOut = (out + item.id).joinToString(",") }.padding(7.dp).size(20.dp),
+                                )
+                            }
                             Verdict(
                                 item = item,
+                                stars = !survey,
                                 onFlag = { viewModel.setFlag(item.id, it, partners[item.id]) },
                                 onRate = { viewModel.setRating(item.id, it) },
                                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -139,9 +176,9 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
     }
 }
 
-/** Under each photo: its name, whether it is picked or rejected, and its stars. */
+/** Under each photo: its name, whether it is picked or rejected, and its [stars] where there is room for them. */
 @Composable
-private fun Verdict(item: MediaItemEntity, onFlag: (Int) -> Unit, onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun Verdict(item: MediaItemEntity, stars: Boolean, onFlag: (Int) -> Unit, onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
         Text(item.fileName, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,14 +194,16 @@ private fun Verdict(item: MediaItemEntity, onFlag: (Int) -> Unit, onRate: (Int) 
                 tint = if (item.flag == FLAG_REJECTED) MaterialTheme.colorScheme.error else Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { onFlag(FLAG_REJECTED) }.padding(7.dp).size(20.dp),
             )
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                for (stars in 1..5) {
-                    Icon(
-                        painterResource(if (stars <= item.rating) R.drawable.ic_star_filled else R.drawable.ic_star),
-                        contentDescription = pluralStringResource(R.plurals.stars, stars, stars),
-                        tint = if (stars <= item.rating) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { onRate(stars) }.padding(3.dp).size(20.dp),
-                    )
+            if (stars) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                    for (count in 1..5) {
+                        Icon(
+                            painterResource(if (count <= item.rating) R.drawable.ic_star_filled else R.drawable.ic_star),
+                            contentDescription = pluralStringResource(R.plurals.stars, count, count),
+                            tint = if (count <= item.rating) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
+                            modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { onRate(count) }.padding(3.dp).size(20.dp),
+                        )
+                    }
                 }
             }
         }

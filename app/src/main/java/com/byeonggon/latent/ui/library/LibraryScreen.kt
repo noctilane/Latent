@@ -88,7 +88,7 @@ import com.byeonggon.latent.ui.common.ActionRow
 import com.byeonggon.latent.ui.common.BarAction
 import com.byeonggon.latent.ui.common.OverPhoto
 import com.byeonggon.latent.ui.common.tabular
-import com.byeonggon.latent.ui.compare.MOST_COMPARED
+import com.byeonggon.latent.ui.compare.MOST_SURVEYED
 import com.byeonggon.latent.data.AppSettings
 import com.byeonggon.latent.data.db.FLAG_PICKED
 import com.byeonggon.latent.data.db.FLAG_REJECTED
@@ -365,8 +365,8 @@ private fun SelectionBar(state: LibraryUiState, viewModel: LibraryViewModel, onC
     val actions = buildList {
         add(BarAction(stringResource(R.string.share), onClick = viewModel::shareSelected))
         add(BarAction(stringResource(R.string.delete), onClick = viewModel::trashSelected))
-        // Two to four photos can be set side by side to choose between.
-        add(BarAction(stringResource(R.string.compare), enabled = state.selected.size in 2..MOST_COMPARED) { onCompare(state.selected.toList()) })
+        // Two to four photos can be set side by side to choose between; up to twelve to narrow down to those.
+        add(BarAction(stringResource(R.string.compare), enabled = state.selected.size in 2..MOST_SURVEYED) { onCompare(state.selected.toList()) })
         add(BarAction(stringResource(R.string.rating)) { rating = true })
         add(BarAction(stringResource(R.string.flags)) { flagging = true })
         add(BarAction(stringResource(R.string.album_add)) { choosingAlbum = true })

@@ -716,6 +716,7 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
         <item quantity="other">%d files had no preset to take.</item>
     </plurals>
     <string name="compare">Compare</string>
+    <string name="compare_take_out">Take out of the comparison</string>
     <string name="lut_problem_unreadable">The file could not be read.</string>
     <string name="lut_problem_too_large">The file is larger than 20 MB, too large for a LUT.</string>
     <string name="lut_problem_not_a_lut">There is no LUT in this file.</string>

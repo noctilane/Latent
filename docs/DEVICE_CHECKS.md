@@ -155,6 +155,11 @@ a build from the computer".
       picture is the file as it is, a raw file only by its thumbnail. Note whether a full-size 24 MP JPEG four times at
       once is too heavy for the S24 (memory, how long until sharp), and whether zoom stays in step when the photos
       differ in shape.
+- [ ] **New (2026-12-24).** Compare with five to twelve photos selected: they stand small, three across on the phone
+      held upright and four across in a wide window, each with Pick, Reject and a ✕ at its corner and no stars; the ✕
+      takes a photo out of the screen only. At four the stars come back, at two the ✕ goes. Note whether twelve
+      full-size JPEGs open quickly enough on the S24, whether the ✕ is easy to hit without moving the picture, and
+      whether zooming twelve together stays smooth. Turning the phone keeps what was taken out.
 - [ ] Selecting several photos: rating, paste edit, share, delete, RAW to JPEG.
 - [ ] Right click menu, with a mouse on a tablet or laptop window: open, select, paste, share, delete.
 - [ ] Albums: "Add to album" from the selection (also with the typed name of a new album: the name box could not be

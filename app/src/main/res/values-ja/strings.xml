@@ -674,6 +674,7 @@
         <item quantity="other">%d 件のファイルには取り込めるプリセットがありませんでした。</item>
     </plurals>
     <string name="compare">比較</string>
+    <string name="compare_take_out">比較から外す</string>
     <string name="lut_problem_unreadable">ファイルを読み込めませんでした。</string>
     <string name="lut_problem_too_large">ファイルが 20 MB を超えていて、LUT としては大きすぎます。</string>
     <string name="lut_problem_not_a_lut">このファイルには LUT がありません。</string>

@@ -144,8 +144,9 @@ Each is small or medium, works offline, and needs no new permission.
    tetrahedral interpolation, 1D LUTs, choosing a LUT inside a mask, saving a look as a `.cube`, video. The
    video stage is also where 10-bit starts to matter (item 12).
 8. ~~**Compare and survey view.**~~ *Done 2026-10-15:* two to four selected photos side by side, zoomed together, with
-   pick, reject and stars under each. Not done: a survey of many small photos, edited versions shown rendered (the
-   file as it is), raw files at full size.
+   pick, reject and stars under each. *2026-12-24:* five to twelve selected photos are a survey, each picked, rejected
+   or taken out until the few to compare are left (PR #77). Raw files and photos edited as settings are shown
+   rendered, at the size of their thumbnails. Not done: those at full size.
 9. **Point colour and colour calibration.** Used by those who grade by eye. The colour mixer (eight bands) and the
    colour range mask (any hue, with a range, and its own exposure, saturation, temperature and tint) cover most of
    it; what is left is a hue shift on a hue of one's choosing, and calibration of the primaries. Held back until

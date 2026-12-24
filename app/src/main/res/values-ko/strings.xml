@@ -674,6 +674,7 @@
         <item quantity="other">파일 %d개에는 가져올 프리셋이 없었습니다.</item>
     </plurals>
     <string name="compare">비교</string>
+    <string name="compare_take_out">비교에서 빼기</string>
     <string name="lut_problem_unreadable">파일을 읽을 수 없습니다.</string>
     <string name="lut_problem_too_large">파일이 20MB보다 커서 LUT로 쓸 수 없습니다.</string>
     <string name="lut_problem_not_a_lut">이 파일에는 LUT가 없습니다.</string>
