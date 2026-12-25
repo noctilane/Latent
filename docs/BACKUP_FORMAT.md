@@ -27,7 +27,9 @@ or of a second installation given the same folder (the debug build beside the ni
 its name, and neither is a file that has taken the name of one of its own since; such a folder then holds four of
 each. A file that no longer holds what was written is dropped from the list and is none of the four; one that
 cannot be read, or whose name two files have, is neither counted nor deleted, so an older backup makes way only once
-three newer ones have been read and found whole. A folder turned off or changed while a backup is given its name
+three newer ones have been read and found whole. The backup just made is read back as well before it is counted:
+a file that holds something else in its place is not a backup made, and while it cannot be read nothing older is
+deleted for it. A folder turned off or changed while a backup is given its name
 keeps no file of that try: the file is deleted while it still holds what was written, and when that cannot be told
 or done, the settings say that a backup may have been left (`AutomaticBackupFailure.LEFT_BEHIND`). A name later than the backup just made is of a clock that was ahead once, and such
 a backup makes way first. Of unfinished files, any `latent-backup-auto-….zip.part` is cleared away. The

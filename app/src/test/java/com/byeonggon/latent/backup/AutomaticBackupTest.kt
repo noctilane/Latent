@@ -230,6 +230,50 @@ class AutomaticBackupTest {
         assertEquals((made.dropLast(1) + newest).toSet(), own())
     }
 
+    /**
+     * The backup just made is looked at too before anything makes way for it: a file another writer put in its place
+     * as it got its name is no backup made, costs no older one, and is not this installation's to delete later.
+     */
+    @Test
+    fun aFileInThePlaceOfTheBackupJustMadeIsNoBackupMadeAndCostsNoOlderOne() = runBlocking {
+        val automatic = automatic()
+        val made = (0..3).map { week ->
+            now = NOW + week * AutomaticBackup.EVERY
+            assertTrue(automatic.runIfDue())
+            names().last()
+        }
+        now = NOW + 4 * AutomaticBackup.EVERY
+        SystemFilesProvider.afterRename = { File(folder, (names() - made.toSet()).single()).writeText("another's, put in its place") }
+
+        assertFalse(automatic.runIfDue())
+
+        val newest = (names() - made.toSet()).single()
+        assertEquals("another's, put in its place", File(folder, newest).readText())
+        made.forEach { assertEquals(it, 1, phone.restorer().inspect(File(folder, it)).filters) }
+        assertEquals(made.toSet(), own())
+        assertEquals(NOW + 3 * AutomaticBackup.EVERY, lastAt())
+        assertEquals(AutomaticBackupFailure.NOT_WRITTEN, automatic.failure.value)
+    }
+
+    /** One that cannot be read just then is taken as made, and nothing makes way until it can be. */
+    @Test
+    fun nothingMakesWayForABackupThatCannotBeReadJustThen() = runBlocking {
+        val automatic = automatic()
+        val made = (0..3).map { week ->
+            now = NOW + week * AutomaticBackup.EVERY
+            assertTrue(automatic.runIfDue())
+            names().last()
+        }
+        now = NOW + 4 * AutomaticBackup.EVERY
+        SystemFilesProvider.afterRename = { SystemFilesProvider.openFails = IllegalStateException("cannot be read now") }
+
+        assertTrue(automatic.runIfDue())
+
+        assertEquals(5, names().size)
+        assertEquals(names().toSet(), own())
+        assertTrue(names().containsAll(made))
+    }
+
     /** The same of a file that only grew or shrank: it is not read to its end to be told from the backup. */
     @Test
     fun aBackupThatWasChangedSinceIsNotDeleted() = runBlocking {
@@ -645,6 +689,27 @@ class AutomaticBackupTest {
         assertEquals(AutomaticBackupFailure.LEFT_BEHIND, automatic.failure.value)
         assertNull(settings.settings.first().backupFolder)
         assertEquals(emptySet<String>(), own())
+    }
+
+    /**
+     * The same when the provider gave the file its name and then failed to say so: a file of that name that cannot
+     * be read may be the backup, and is not taken for another's that needs no word.
+     */
+    @Test
+    fun saysWhenABackupWhoseRenameWasLostMayStillBeInAFolderTurnedOff() = runBlocking {
+        lateinit var automatic: AutomaticBackup
+        SystemFilesProvider.afterRename = {
+            SystemFilesProvider.openFails = IllegalStateException("cannot be read now")
+            runBlocking { automatic.useFolder(null) }
+            throw IllegalStateException("lost response")
+        }
+        automatic = automatic()
+
+        assertFalse(automatic.runIfDue())
+
+        assertEquals(listOf(FIRST), names())
+        assertEquals(AutomaticBackupFailure.LEFT_BEHIND, automatic.failure.value)
+        assertNull(settings.settings.first().backupFolder)
     }
 
     @Test

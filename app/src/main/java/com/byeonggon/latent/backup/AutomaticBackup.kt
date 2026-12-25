@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.util.Log
 import androidx.core.net.toUri
 import com.byeonggon.latent.data.SettingsRepository
 import kotlinx.coroutines.CancellationException
@@ -391,31 +392,34 @@ class AutomaticBackup(
             // Not only IOException: a document provider is another app, and what it throws comes over as it is.
             return Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
         } finally {
-            // Also when cancelled: nothing unfinished stays in the person's folder.
-            if (!whole) withContext(NonCancellable) { folder.delete(part) }
+            // Also when cancelled: nothing unfinished stays in the person's folder, or it is said that it may.
+            if (!whole) withContext(NonCancellable) { clear(folder, part) }
         }
         // The backup is whole: it gets its name and is counted even if the app is being left just now.
         return withContext(NonCancellable) {
             if (folderNow(tree) != tree) {
-                folder.delete(part)
+                clear(folder, part)
                 return@withContext Outcome.GivenUp
             }
             val named = folder.rename(part, name)
-            val landed = when {
-                // A provider can fail after it has renamed: a file under the new name that holds what was just written
-                // is the backup. One that holds something else is another's, put there while this one was written,
-                // and is left alone. Otherwise the backup is still the unfinished one, and goes.
-                named == null -> folder.find(name)?.takeIf { folder.holds(it, mark) == true } ?: run {
-                    folder.delete(part)
-                    null
-                }
-                // Under another name than the one asked for it would never be counted or deleted again, so it does not stay.
-                folder.nameOf(named) != name -> {
-                    if (!discard(folder, named, mark)) return@withContext leftBehind()
-                    null
-                }
-                else -> named
-            } ?: return@withContext Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
+            // A provider can fail after it has renamed: a file under the new name may be the backup all the same.
+            val there = named ?: folder.find(name)
+            // Under another name than the one asked for it would never be counted or deleted again, so it does not stay.
+            if (named != null && folder.nameOf(named) != name) {
+                return@withContext if (discard(folder, named, mark)) Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN) else leftBehind()
+            }
+            // The backup is the file that holds what was just written, looked at before it is counted and before
+            // anything makes way for it: another writer may have put a file of its own in that place meanwhile.
+            val verified = there?.let { folder.holds(it, mark) }
+            if (named == null && verified != true) {
+                // Still the unfinished one, which goes. If it cannot be deleted it may have got its name after all,
+                // and so may a file of that name that cannot be read: either way a backup may be there unknown.
+                val cleared = clear(folder, part)
+                return@withContext if (!cleared || (there != null && verified == null)) leftBehind() else Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
+            }
+            // Another's by now: left alone, not counted and not noted, and the backup is tried again.
+            if (there == null || verified == false) return@withContext Outcome.Failed(AutomaticBackupFailure.NOT_WRITTEN)
+            val landed: Uri = there
             // Counted before older ones make way for it: one that cannot be noted (the phone is full) does not stay,
             // or each try would leave another that no later one knows to delete. Nor does one whose folder was
             // turned off or changed while it got its name, after the look above: the note is where that shows last.
@@ -424,8 +428,10 @@ class AutomaticBackup(
             // The one just made always stays, and of the others the newest by their names, which sort by their
             // time, that still hold what was written under them: a file in the place of one is none of the [KEPT],
             // and no older backup makes way for it. A name later than the one just made is of a clock that was
-            // ahead once: such a backup is older than it says, and goes first. With no more than stay, none is read.
-            val newestFirst = mine.sortedWith(compareBy<FolderFile> { it.name > name }.thenByDescending { it.name }).takeIf { it.size >= KEPT }.orEmpty()
+            // ahead once: such a backup is older than it says, and goes first. With no more than stay, none is read;
+            // and while the one just made cannot be read to be sure of it, none makes way for it.
+            if (verified == null) Log.w("AutomaticBackup", "The backup just made cannot be read back: nothing older is deleted for it")
+            val newestFirst = mine.sortedWith(compareBy<FolderFile> { it.name > name }.thenByDescending { it.name }).takeIf { it.size >= KEPT && verified == true }.orEmpty()
             // No longer its own: deleted, or holding something else than it wrote under that name.
             val gone = HashSet<String>()
             var staying = 1
@@ -460,6 +466,12 @@ class AutomaticBackup(
         _failure.value = AutomaticBackupFailure.LEFT_BEHIND
         return Outcome.Failed(AutomaticBackupFailure.LEFT_BEHIND)
     }
+
+    /**
+     * Deletes the unfinished file [part]. One that cannot be deleted may still be there, which is said at once: the
+     * next try in this folder clears it away and says how that try went, but a folder turned off has no next try.
+     */
+    private fun clear(folder: BackupFolder, part: Uri): Boolean = folder.delete(part).also { if (!it) _failure.value = AutomaticBackupFailure.LEFT_BEHIND }
 
     /** The folder chosen now; taken as unchanged, still [tree], when the settings cannot be read, so that a whole backup is not deleted for that. */
     private suspend fun folderNow(tree: String): String? = settingsNow().let { if (it == null) tree else it.backupFolder }
