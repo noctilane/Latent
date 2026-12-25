@@ -16,16 +16,16 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 
 | # | What | Who | Size | Review |
 |---|---|---|---|---|
-| 1 | In review: auto colour for a raw, start from the camera's as-shot white balance and move only a little from it; try gray-edge and white-patch against gray-world on the same photos, scenes with a meant colour (a sunset, a tungsten room) included; no learned model or automatic grading | Claude Code | M | Codex (colour) |
+| 1 | Done ([PR #56](https://github.com/noctilane/Latent/pull/56)): auto colour for a raw, start from the camera's as-shot white balance and move only a little from it; try gray-edge and white-patch against gray-world on the same photos, scenes with a meant colour (a sunset, a tungsten room) included; no learned model or automatic grading | Claude Code | M | Codex (colour) |
 | 2 | Moved to 0.3.0 (owner, 2026-12-01; the CPU fallback works meanwhile). Sky mask on the GPU: convert the model again without `BROADCAST_TO` and `GATHER_ND`, which LiteRT's GPU delegate refuses (S24 report); CPU fallback and the numerical tests stay | Codex | S–M | Claude Code |
-| 3 | Sliders (UI guide task 3, §8.6): the fill runs from the reference (*Feather* at 0 fills from the middle today), "As Shot" at the centre of temperature and tint, a dot on a changed slider | Claude Code | S | – |
-| 4 | Filter panel: the Log LUT note only by the LUT row, not under every look | Claude Code | S | – |
-| 5 | Choices (UI guide task 4, §8.3): segmented buttons for theme and tab position; one selected style for filter chips (the library's kind chips are black today) | Claude Code | S | – |
-| 6 | One icon family (§7): the eight filled Material icons (close, more, delete, place, play, arrows, add) replaced by outline ones | Claude Code | S | – |
-| 7 | Empty states, the map's off card and button hierarchy (§8.2, §8.11, §8.14) checked screen by screen | Claude Code | S | – |
-| 8 | Done: find by a range of dates picked on a calendar. Shutter speed and aperture need new columns in the Exif index (a Room migration, so a review) and wait | Claude Code | S | – |
+| 3 | Done (`4c07d56`): sliders (UI guide task 3, §8.6): the fill runs from the reference (*Feather* at 0 fills from the middle today), "As Shot" at the centre of temperature and tint, a dot on a changed slider | Claude Code | S | – |
+| 4 | Done (`c281ea3`): filter panel: the Log LUT note only by the LUT row, not under every look | Claude Code | S | – |
+| 5 | Done (`7e81b2a`): choices (UI guide task 4, §8.3): segmented buttons for theme and tab position; one selected style for filter chips (the library's kind chips are black today) | Claude Code | S | – |
+| 6 | Done (`36579f2`): one icon family (§7): the eight filled Material icons (close, more, delete, place, play, arrows, add) replaced by outline ones | Claude Code | S | – |
+| 7 | Done (`c782cc6`): empty states, the map's off card and button hierarchy (§8.2, §8.11, §8.14) checked screen by screen | Claude Code | S | – |
+| 8 | Done: find by a range of dates picked on a calendar. Shutter speed and aperture, which needed new columns in the Exif index (a Room migration, so a review), are in [PR #77](https://github.com/noctilane/Latent/pull/77), waiting for that review | Claude Code | S | Codex (the migration) |
 | 9 | Done (PR #68): share at a long side typed in, beside the fixed sizes (taken by Claude Code on the owner's word, 2026-12-01); the dialog is still to be tried on a phone | Claude Code | S | – |
-| 10 | Implemented in PR #58, Opus LGTM; CI/merge pending: rediscover intact trash bundles after reinstall; recovered entries do not expire, restore into capture-date folders, and retain originals/XMP | Codex | S–M | Claude Code |
+| 10 | Done ([PR #58](https://github.com/noctilane/Latent/pull/58)): rediscover intact trash bundles after reinstall; recovered entries do not expire, restore into capture-date folders, and retain originals/XMP | Codex | S–M | Claude Code |
 | 11 | Done: after an import, "N photos without a place" with a way to the Location screen (UX guide §10) | Claude Code | S | – |
 | 12 | Done: EOS 7D full-resolution 14-bit Canon CR2 (PR #51); other bodies and sRAW/mRAW development unsupported, CR3 waits for 0.3.0 | Codex | M | Claude Code |
 | 13 | Store: English screenshots, the new short descriptions, the closed test | Claude Code, owner | S | – |
@@ -33,7 +33,7 @@ Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's aut
 | 15 | Phone-made DNGs: Open Camera's and MotionCam's open as the phone took them (orientation, white balance, crop, opcode lists); Latent takes no photos itself, so these apps are how a phone without a raw mode of its own shoots one | Codex | S | Claude Code |
 | 16 | Done (PR #53): render version, before the release ([decision of 2026-10-29](architecture/decisions.md)): each saved edit, kept version and backup records the render version it was made with, 1 for 0.2.0; an edit without one is 0.1.0's and renders as today | Claude Code | S | Codex (edits and backups) |
 
-Order of Claude Code's items left (owner, 2026-10-29): 16 first, as the release needs it (done, PR #53), then 8 (done), 11 (done) and 1 (in review; [evaluation](auto-colour-evaluation.md)). Item 12
+Order of Claude Code's items left (owner, 2026-10-29): 16 first, as the release needs it (done, PR #53), then 8 (done), 11 (done) and 1 (done, PR #56; [evaluation](auto-colour-evaluation.md)). Of Claude Code's items only 13, the store, is open (2026-12-24). Item 12
 ([PR #51](https://github.com/noctilane/Latent/pull/51)) is merged at `f24232e`, including the reviewed
 Adobe two-illuminant profile and PR #55's tone correction (blue-to-black P2 resolved). Build and licence CI pass
 on integrated head `54dd6a7`; its tree matches the reviewed `4c1a183`. The owner judged both samples beside their
@@ -43,8 +43,8 @@ illuminant, picture-style and physical-device performance coverage remains open.
 four public phone samples and emulator exports pass; a real nonempty distortion opcode and S24 colour/performance
 checks remain outstanding.
 
-Not in 0.2.0: the sky mask on the GPU (item 2, to 0.3.0), the colour-pipeline stages (item 13 below), backups made by themselves, carrying an Ultra HDR gain map through an edit, tap to select, video trim
-and LUTs, CR3, searching by shutter speed and aperture. The UI guide's tasks 4–7, handed to Codex before 0.1.0, are
+Not in 0.2.0: the sky mask on the GPU (item 2, to 0.3.0), the colour-pipeline stages (item 13 below), carrying an Ultra HDR gain map through an edit, tap to select, video trim
+and LUTs, CR3. Searching by shutter speed and aperture was left out of the plan and came all the same (PR #77, 2026-12-24). The UI guide's tasks 4–7, handed to Codex before 0.1.0, are
 items 5–7 here and come back to Claude Code; Codex does not do them.
 
 ## Where the app stands, by stage of a typical edit
@@ -76,7 +76,8 @@ Each is small or medium, works offline, and needs no new permission.
 3. ~~**Find photos.**~~ *Done 2026-10-15:* by file name, camera, lens, ISO range, focal length (35 mm terms), when (7 and 30
    days, a year), with or without a place, edited or not; flags, stars, kinds and albums are filters of their own.
    The Exif is read once per file in the background into the database (`ExifIndex`). A range of dates picked on a
-   calendar came with 0.2.0. Not done: place names (a network service), shutter speed and aperture.
+   calendar came with 0.2.0, ranges of aperture and shutter speed after it (PR #77). Not done: place names (a
+   network service).
 4. ~~**Colour range mask.**~~ *Done 2026-10-15, to be judged on a phone:* "+ Colour" is a mask of the whole picture held to a
    hue (eight swatches, the mixer's) with a range slider; any mask can be held to one colour the same way, like the
    tone range. *Updated 2026-10-27:* pick from the photo with a crosshair/magnifier and explicit Apply/Cancel;
@@ -86,8 +87,11 @@ Each is small or medium, works offline, and needs no new permission.
    real-photo judgement and CPU/GPU parity on a phone remain pending.
 5. ~~**Import Lightroom presets (`.xmp`).**~~ *Done 2026-10-15 (import only):* the settings that map are taken (exposure to
    dehaze, vibrance, saturation, relative white balance, the eight colour bands, colour grading, point curves,
-   vignette, grain, sharpening and noise reduction), the rest is skipped and said so. Not done: sharing one's own
-   looks as `.xmp` files (the reverse mapping; Lightroom's reading of it cannot be tried here), `.lrtemplate`.
+   vignette, grain, sharpening and noise reduction), the rest is skipped and said so. *2026-12-24 (PR #77):* the look
+   of an edit is saved as an `.xmp` preset, the same mapping the other way, read back by the importer to the step of
+   Lightroom's sliders; Lightroom's own reading of the file is still to be tried. The `.lrtemplate` presets of
+   Lightroom Classic before 7.3 are read too (the same settings under the same names, written as a Lua table), to be
+   tried with one of Lightroom's own.
 
 - ~~**Import from a card reader**~~ or a camera in Mass Storage mode, for those who cannot or do not use MTP. *Done
   2026-10-22 ([PR #13](https://github.com/noctilane/Latent/pull/13)), to be tried with a card reader:* a folder
@@ -143,8 +147,9 @@ Each is small or medium, works offline, and needs no new permission.
    tetrahedral interpolation, 1D LUTs, choosing a LUT inside a mask, saving a look as a `.cube`, video. The
    video stage is also where 10-bit starts to matter (item 12).
 8. ~~**Compare and survey view.**~~ *Done 2026-10-15:* two to four selected photos side by side, zoomed together, with
-   pick, reject and stars under each. Not done: a survey of many small photos, edited versions shown rendered (the
-   file as it is), raw files at full size.
+   pick, reject and stars under each. *2026-12-24:* five to twelve selected photos are a survey, each picked, rejected
+   or taken out until the few to compare are left (PR #77). Raw files and photos edited as settings are shown
+   rendered, at the size of their thumbnails. Not done: those at full size.
 9. **Point colour and colour calibration.** Used by those who grade by eye. The colour mixer (eight bands) and the
    colour range mask (any hue, with a range, and its own exposure, saturation, temperature and tint) cover most of
    it; what is left is a hue shift on a hue of one's choosing, and calibration of the primaries. Held back until
@@ -203,7 +208,7 @@ Each is small or medium, works offline, and needs no new permission.
 
 - ~~**Backup and restore**~~ of what lives only in the database, into one file the person keeps. *Done 2026-10-20, to be
   tried on the phones:* the way across a reinstall, a new phone, the release key and the package name
-  ([`BACKUP_FORMAT.md`](BACKUP_FORMAT.md)). Trash rediscovery is implemented in PR #58 (Opus LGTM; CI/merge pending); it cannot reconstruct lost database-only edits or the original restore path. Not done: a backup made by itself now and then into a folder the person chose, a file with a password.
+  ([`BACKUP_FORMAT.md`](BACKUP_FORMAT.md)). Trash rediscovery came with PR #58; it cannot reconstruct lost database-only edits or the original restore path. A backup made by itself once a week into a folder the person chose came with PR #77 (2026-12-24, to be tried on the phones). Not done: a file with a password.
 
 ## How the work is split
 

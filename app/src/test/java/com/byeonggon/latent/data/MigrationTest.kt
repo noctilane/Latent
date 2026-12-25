@@ -61,8 +61,10 @@ class MigrationTest {
             // How the photo was taken is read in later, once, and can be searched by then.
             assertEquals(false, item.exifRead)
             assertNull(item.camera)
-            database.mediaDao().setExif(item.id, "ZV-E10", null, 400, 35.0)
+            database.mediaDao().setExif(item.id, "ZV-E10", null, 400, 35.0, 2.8, 1.0 / 60)
             assertEquals("ZV-E10", database.mediaDao().byId(item.id)!!.camera)
+            assertEquals(2.8, database.mediaDao().byId(item.id)!!.aperture!!, 0.0)
+            assertEquals(1.0 / 60, database.mediaDao().byId(item.id)!!.exposureTime!!, 0.0)
             assertEquals(true, database.mediaDao().byId(item.id)!!.exifRead)
             database.mediaDao().setFlag(listOf(item.id), FLAG_REJECTED)
             assertEquals(listOf(item.id), database.mediaDao().rejectedIds())

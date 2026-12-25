@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -21,13 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.byeonggon.latent.R
+import com.byeonggon.latent.backup.AutomaticBackupFailure
 import com.byeonggon.latent.backup.BackupFormat
 import com.byeonggon.latent.backup.BackupStep
 import com.byeonggon.latent.backup.RestorePlan
 import com.byeonggon.latent.ui.common.localFormat
+import java.time.Instant
 import java.time.ZoneId
 
 /** Types a backup file may be listed under by the app that keeps it. */
@@ -71,6 +76,52 @@ internal fun BackupSection(viewModel: BackupViewModel = viewModel()) {
     }
     state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     state.plan?.let { plan -> RestoreDialog(plan, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::dismissPlan) }
+    AutomaticBackups(viewModel)
+}
+
+/** The backups the app makes by itself: the folder they go to, how the last went, and turning them on and off. */
+@Composable
+private fun AutomaticBackups(viewModel: BackupViewModel) {
+    val automatic by viewModel.automatic.collectAsStateWithLifecycle()
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree -> tree?.let(viewModel::useBackupFolder) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.checkBackupFolder() }
+
+    Text(stringResource(R.string.backup_auto), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+    Hint(R.string.backup_auto_hint)
+    if (automatic.on) {
+        val folder = automatic.folder
+        if (folder == null) {
+            Text(stringResource(R.string.backup_auto_folder_gone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        } else {
+            Text(stringResource(R.string.backup_auto_folder, folder), style = MaterialTheme.typography.bodyMedium)
+        }
+        val last = remember(automatic.lastAt) { localFormat("yMMMdjmm").format(Instant.ofEpochMilli(automatic.lastAt).atZone(ZoneId.systemDefault())) }
+        Hint(
+            when {
+                automatic.writing -> stringResource(R.string.backup_running)
+                automatic.lastAt > 0 -> stringResource(R.string.backup_auto_last, last)
+                else -> stringResource(R.string.backup_auto_none_yet)
+            },
+        )
+        val failure = when (automatic.failure) {
+            // Said above while the folder is away; here when it has come back since and no backup was made yet.
+            AutomaticBackupFailure.FOLDER_GONE -> if (folder == null) null else R.string.backup_auto_failed
+            AutomaticBackupFailure.NOT_WRITTEN -> R.string.backup_auto_failed
+            AutomaticBackupFailure.TOO_LARGE -> R.string.backup_too_large
+            // Said below, also when the backups are off by now.
+            AutomaticBackupFailure.LEFT_BEHIND, null -> null
+        }
+        if (failure != null && !automatic.writing) Text(stringResource(failure), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+    if (automatic.failure == AutomaticBackupFailure.LEFT_BEHIND && !automatic.writing) {
+        Text(stringResource(R.string.backup_auto_left_behind), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(enabled = !automatic.writing, onClick = { pickFolder.launch(null) }) {
+            Text(stringResource(if (automatic.on) R.string.backup_auto_choose_another else R.string.backup_auto_choose))
+        }
+        if (automatic.on) TextButton(onClick = viewModel::stopAutomaticBackups) { Text(stringResource(R.string.backup_auto_stop)) }
+    }
 }
 
 /** What a restore of [plan] will do, to be confirmed. */

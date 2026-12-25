@@ -637,6 +637,10 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="find">Find</string>
     <string name="find_clear">Clear</string>
     <string name="find_name">Part of the file name</string>
+    <plurals name="find_reading">
+        <item quantity="one">Still reading the details of %d photo. Until then it may not be found by camera, lens or exposure.</item>
+        <item quantity="other">Still reading the details of %d photos. Until then they may not be found by camera, lens or exposure.</item>
+    </plurals>
     <string name="find_camera">Camera</string>
     <string name="find_lens">Lens</string>
     <string name="find_iso">ISO</string>
@@ -648,6 +652,15 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="focal_wide">Wide, under 24 mm</string>
     <string name="focal_standard">24–70 mm</string>
     <string name="focal_tele">Long, over 70 mm</string>
+    <string name="find_aperture">Aperture</string>
+    <string name="aperture_wide">Wider than f/2.8</string>
+    <string name="aperture_middle">f/2.8–8</string>
+    <string name="aperture_narrow">Narrower than f/8</string>
+    <string name="find_shutter">Shutter speed</string>
+    <string name="shutter_long">1 s or longer</string>
+    <string name="shutter_slow">Slower than 1/60 s</string>
+    <string name="shutter_middle">1/60–1/500 s</string>
+    <string name="shutter_fast">Faster than 1/500 s</string>
     <string name="find_when">When</string>
     <string name="period_any">Any time</string>
     <string name="period_week">Last 7 days</string>
@@ -702,11 +715,21 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
         <item quantity="other">%d presets were added to your filters.</item>
     </plurals>
     <string name="presets_not_taken">Not taken over: %s.</string>
+    <string name="export_preset">Save as Lightroom preset…</string>
+    <string name="preset_saved">Saved as a Lightroom preset.</string>
+    <string name="preset_left_out">Not in it: %s.</string>
+    <string name="preset_save_failed">Could not save the preset.</string>
+    <string name="preset_left_lut">the LUT</string>
+    <string name="preset_left_masks">masks</string>
+    <string name="preset_left_spots">healed spots</string>
+    <string name="preset_left_glow">glow</string>
+    <string name="preset_left_old_auto">the old auto correction</string>
     <plurals name="presets_unreadable">
         <item quantity="one">%d file had no preset to take.</item>
         <item quantity="other">%d files had no preset to take.</item>
     </plurals>
     <string name="compare">Compare</string>
+    <string name="compare_take_out">Take out of the comparison</string>
     <string name="lut_problem_unreadable">The file could not be read.</string>
     <string name="lut_problem_too_large">The file is larger than 20 MB, too large for a LUT.</string>
     <string name="lut_problem_not_a_lut">There is no LUT in this file.</string>
@@ -755,6 +778,19 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="backup_too_large">This library is larger than one backup can hold (200,000 files or 4 GB), so it could not be restored. Nothing was saved.</string>
     <string name="backup_cancelled">The backup was cancelled, and the unfinished file deleted.</string>
     <string name="backup_cancelled_left">The backup was cancelled. The unfinished file could not be deleted; delete it yourself, as it cannot be restored.</string>
+    <string name="backup_cancelled_untouched">Backup cancelled. The file you chose is as it was.</string>
+    <string name="backup_auto">Automatic backups</string>
+    <string name="backup_auto_hint">Latent can save a backup by itself into a folder you choose: once a week, when you open the app. The newest four stay there and older ones are deleted; backups you saved yourself are never touched. Choose a folder that outlives this phone, on a card or one that another app copies away, and keep it as private as the file.</string>
+    <string name="backup_auto_folder">Folder: %1$s</string>
+    <string name="backup_auto_folder_gone">The folder chosen for backups cannot be read now. Put its card or drive in, or choose a folder again.</string>
+    <string name="backup_auto_folder_refused">The app that holds this folder does not let Latent keep using it, so backups cannot be saved there by themselves. Choose another folder.</string>
+    <string name="backup_auto_last">Last automatic backup: %1$s</string>
+    <string name="backup_auto_none_yet">No automatic backup has been made yet.</string>
+    <string name="backup_auto_failed">The last automatic backup could not be saved into the folder. Latent will try again later.</string>
+    <string name="backup_auto_left_behind">A backup that Latent gave up may still be in the folder it was being saved into: Latent could not make sure that it is gone. To remove it, look there for the newest file whose name begins with latent-backup-auto.</string>
+    <string name="backup_auto_choose">Choose folder…</string>
+    <string name="backup_auto_choose_another">Choose another…</string>
+    <string name="backup_auto_stop">Turn off</string>
     <string name="backup_restore_question">Restore this backup?</string>
     <string name="backup_restore_made">Made %1$s by Latent %2$s.</string>
     <string name="backup_restore_photos">Photos and videos found on this phone: %1$s of %2$s.</string>

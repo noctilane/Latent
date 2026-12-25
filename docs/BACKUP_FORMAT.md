@@ -16,6 +16,26 @@ One zip, `latent-backup-YYYYMMDD-HHMM.zip` (the phone's time when it was made), 
 file dialogs (`CreateDocument`, `OpenDocument`): no permission, no network. It is the app's own format, not a copy of the
 SQLite file, so that it outlives changes to the database's schema.
 
+A backup the app makes by itself is the same file under a name of its own, `latent-backup-auto-YYYYMMDD-HHMM.zip`,
+in a folder the person chose once (`OpenDocumentTree`, kept with a persisted permission; `AutomaticBackup`): one when
+the library is opened and the last is a week old. It is written as `….zip.part`, synced and renamed once whole, so a
+file with a backup's name can be restored. The newest four that this installation wrote into that folder are kept:
+it notes each name it wrote with the length and SHA-256 of what it wrote under it (`AppSettings.automaticBackups`,
+`BackupMark`, with the folder they are in) and deletes whole backups only from that list, and only after reading
+the file once more and finding it the same, so a backup of another phone, of the app before it was installed again,
+or of a second installation given the same folder (the debug build beside the nightly) is never deleted, whatever
+its name, and neither is a file that has taken the name of one of its own since; such a folder then holds four of
+each. A file that no longer holds what was written is dropped from the list and is none of the four; one that
+cannot be read, or whose name two files have, is neither counted nor deleted, so an older backup makes way only once
+three newer ones have been read and found whole. The backup just made is read back as well before it is counted:
+a file that holds something else in its place is not a backup made, and while it cannot be read nothing older is
+deleted for it. A folder turned off or changed while a backup is given its name
+keeps no file of that try: the file is deleted while it still holds what was written, and when that cannot be told
+or done, the settings say that a backup may have been left (`AutomaticBackupFailure.LEFT_BEHIND`). A name later than the backup just made is of a clock that was ahead once, and such
+a backup makes way first. Of unfinished files, any `latent-backup-auto-….zip.part` is cleared away. The
+folder, the time of the last one and the list of names are settings of this phone and are not in a backup, so after
+a reinstall the backups already in the folder stay until the person deletes them.
+
 **In it:** the entries below. **Not in it:** photos and videos; thumbnails; the map's tiles; anything under the cache
 folders; the trash (its files stay in `DCIM/Latent/.trash`, but its entries are not carried); what the library reads
 from the files themselves whenever it takes them in (time, size, a place the file records, the Exif index for Find);

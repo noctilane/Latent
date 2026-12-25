@@ -52,7 +52,7 @@ import com.byeonggon.latent.R
 /**
  * The filters, each shown on the picture itself. Tapping one gives the photo its look, which can then
  * be dosed; holding one of the user's own offers to delete it. The look the photo has can be saved
- * as a new filter. Under them, the LUTs the person imported, chosen apart from the filters and dosed
+ * as a new filter, or as a Lightroom preset in a file. Under them, the LUTs the person imported, chosen apart from the filters and dosed
  * on their own, and taken off the list the same way.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -66,14 +66,17 @@ internal fun FilterPanel(
     onSave: (String) -> Unit,
     onDelete: (Filter) -> Unit,
     onImport: (List<Uri>) -> Unit,
+    onExportPreset: (Uri) -> Unit,
     onApplyLut: (LutEntity?) -> Unit,
     onLutIntensity: (Float) -> Unit,
     onDeleteLut: (LutEntity) -> Unit,
     onImportLuts: (List<Uri>) -> Unit,
 ) {
-    // Lightroom's presets are XMP files, and LUTs .cube files, which the phone has no type of its own for, so any file may be picked.
+    // Lightroom's presets are XMP or .lrtemplate files, and LUTs .cube files, which the phone has no type of its own for, so any file may be picked.
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), onImport)
     val lutImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), onImportLuts)
+    // Any other type would have the phone add an extension of its own choosing to the name.
+    val presetSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let(onExportPreset) }
     val listLabel = stringResource(R.string.filter_list)
     val lutListLabel = stringResource(R.string.lut_list)
     val nameLabel = stringResource(R.string.filter_name)
@@ -185,6 +188,11 @@ internal fun FilterPanel(
             enabled = enabled && state.edit.changesColors,
         ) { Text(stringResource(R.string.save_as_my_filter)) }
         TextButton(onClick = { importer.launch(arrayOf("*/*")) }, enabled = enabled) { Text(stringResource(R.string.import_presets)) }
+        // The file's name, as the person leaves or changes it in the dialog, is the preset's.
+        TextButton(
+            onClick = { presetSaver.launch("Latent.xmp") },
+            enabled = enabled && state.edit.changesColors,
+        ) { Text(stringResource(R.string.export_preset)) }
         TextButton(onClick = { lutImporter.launch(arrayOf("*/*")) }, enabled = enabled) { Text(stringResource(R.string.import_lut)) }
     }
 

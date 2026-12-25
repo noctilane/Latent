@@ -533,6 +533,98 @@ class EditorFlowTest {
     }
 
     @Test
+    fun savesTheLookAsALightroomPresetNamedAsItsFile() {
+        val chosen = File(RuntimeEnvironment.getApplication().cacheDir, "picked/Evening.xmp").apply { parentFile!!.mkdirs() }
+        openEditor("DSC00001.JPG")
+        slide("노출", to = 0.5f)
+        compose.onNodeWithText("필터").performClick()
+
+        compose.onNodeWithText("Lightroom 프리셋으로 저장…").assertIsEnabled().performClick()
+        val asked = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivityForResult
+        assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, asked.intent.action)
+        assertEquals("Latent.xmp", asked.intent.getStringExtra(android.content.Intent.EXTRA_TITLE))
+        org.robolectric.Shadows.shadowOf(compose.activity)
+            .receiveResult(asked.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(android.net.Uri.fromFile(chosen)))
+
+        waitForText("Lightroom 프리셋으로 저장했습니다.")
+        val read = chosen.inputStream().use { com.byeonggon.latent.enhance.LightroomPreset.parse(it) }!!
+        assertEquals("Evening", read.name)
+        assertEquals(PhotoEdit(Adjustments(exposure = 0.5f)), read.edit)
+    }
+
+    /** The file the dialog hands over may be a preset the person chose to replace: one that could not be opened is still theirs. */
+    @Test
+    fun aPresetThatCannotBeSavedLeavesTheOneItWasToReplace() {
+        SystemFilesProvider.install()
+        val folder = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DCIM).parentFile, "Presets").apply { mkdirs() }
+        val kept = File(folder, "Portra v1.5").apply { writeText("the preset kept there") }
+        val made = File(folder, "New.xmp").apply { createNewFile() }
+        fun document(file: File) = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Presets/${file.name}")
+        fun saveInto(file: File) {
+            compose.onNodeWithText("Lightroom 프리셋으로 저장…").performClick()
+            val asked = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivityForResult
+            org.robolectric.Shadows.shadowOf(compose.activity).receiveResult(asked.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(document(file)))
+        }
+        try {
+            openEditor("DSC00001.JPG")
+            slide("노출", to = 0.5f)
+            compose.onNodeWithText("필터").performClick()
+
+            // The provider fails in a way of its own, which is no IOException.
+            SystemFilesProvider.openFails = IllegalStateException("gone")
+            saveInto(kept)
+            waitForText("프리셋을 저장하지 못했습니다.")
+            assertEquals("the preset kept there", kept.readText())
+            compose.runOnUiThread { ViewModelProvider(compose.activity)[EditorViewModel::class.java].consumeMessage() }
+            // The empty file the dialog made for it does not stay.
+            saveInto(made)
+            waitForText("프리셋을 저장하지 못했습니다.")
+            compose.waitUntil(5_000) { !made.exists() }
+            compose.runOnUiThread { ViewModelProvider(compose.activity)[EditorViewModel::class.java].consumeMessage() }
+
+            // Once it can be written, the name is the file's own, dot and all, without an ending it does not have.
+            SystemFilesProvider.openFails = null
+            saveInto(kept)
+            waitForText("Lightroom 프리셋으로 저장했습니다.")
+            val read = kept.inputStream().use { com.byeonggon.latent.enhance.LightroomPreset.parse(it) }!!
+            assertEquals("Portra v1.5", read.name)
+            assertEquals(PhotoEdit(Adjustments(exposure = 0.5f)), read.edit)
+        } finally {
+            SystemFilesProvider.openFails = null
+            folder.deleteRecursively()
+        }
+    }
+
+    /** The files come from another app's provider, which also fails in ways that are no IOException: that is a file not read, no more. */
+    @Test
+    fun aFileItsProviderCannotGiveIsSaidNotToBeReadWhenImported() {
+        SystemFilesProvider.install()
+        val folder = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DCIM).parentFile, "Looks").apply { mkdirs() }
+        File(folder, "Evening.xmp").writeText("a preset")
+        File(folder, "Film.cube").writeText("a LUT")
+        fun document(name: String) = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Looks/$name")
+        try {
+            openEditor("DSC00001.JPG")
+            val viewModel = ViewModelProvider(compose.activity)[EditorViewModel::class.java]
+            for (thrown in listOf(IllegalStateException("gone"), SecurityException("no longer granted"))) {
+                SystemFilesProvider.openFails = thrown
+
+                compose.runOnUiThread { viewModel.importPresets(listOf(document("Evening.xmp"))) }
+                waitForText("프리셋 0개를 내 필터에 추가했습니다. 파일 1개에는 가져올 프리셋이 없었습니다.")
+                compose.runOnUiThread { viewModel.consumeMessage() }
+
+                compose.runOnUiThread { viewModel.importLuts(listOf(document("Film.cube"))) }
+                waitForText("Film.cube: 파일을 읽을 수 없습니다.")
+                compose.runOnUiThread { viewModel.consumeMessage() }
+                compose.waitForIdle()
+            }
+        } finally {
+            SystemFilesProvider.openFails = null
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun keepsALookAsAFilterOfOnesOwn() {
         openEditor("DSC00001.JPG")
         slide("노출", to = 0.5f)
@@ -839,7 +931,7 @@ class EditorFlowTest {
         compose.onNodeWithContentDescription("DSC00001.JPG").performTouchInput { longClick() }
         compose.onNodeWithContentDescription("DSC00002.ARW").performClick()
         compose.selectionAction("RAW를 JPEG로").performClick()
-        waitForText("1장을 JPEG로 내보냈습니다.")
+        waitForText("1장을 JPEG로 저장했습니다.")
         assertEquals(3, runBlocking { mediaDao.all() }.size)
         val developed = runBlocking { mediaDao.all() }.single { it.fileName == "DSC00002_developed.jpg" }
         assertEquals(MediaKind.PHOTO, developed.kind)

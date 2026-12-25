@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.byeonggon.latent.backup.AppIdentity
+import com.byeonggon.latent.backup.AutomaticBackup
 import com.byeonggon.latent.backup.BackupWriter
 import com.byeonggon.latent.backup.Restorer
 import com.byeonggon.latent.camera.SyncEngine
@@ -116,6 +117,17 @@ class AppContainer(private val context: Context) {
         },
         hasOriginal = { storage.keepsOriginal(File(it.path)) },
     )
+
+    val automaticBackup = AutomaticBackup(context.contentResolver, settings, backupWriter)
+
+    /**
+     * Saves a backup into the folder chosen for it when one is due; whether it did. Not while a camera sync is adding
+     * to the library, and not through a restore, which holds the same lock: the backup is of one state of the two.
+     */
+    suspend fun backUpIfDue(): Boolean {
+        if (syncEngine.state.value.isRunning) return false
+        return phoneListing.withLock { automaticBackup.runIfDue() }
+    }
 
     private fun appIdentity(): AppIdentity {
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))

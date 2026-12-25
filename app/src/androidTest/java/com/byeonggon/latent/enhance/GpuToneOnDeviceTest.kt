@@ -72,6 +72,25 @@ class GpuToneOnDeviceTest {
         ),
     )
 
+    /** A vignette that starts late and ends hard, where a table read without mixing shows as rings, under coarse grain. */
+    private val lateVignette = PhotoEdit(
+        Adjustments(vignette = -0.6f, vignetteMidpoint = 0.6f, vignetteFeather = -0.8f, grain = 0.4f, grainSize = 1f),
+    )
+
+    /** The other way: a bright vignette from near the centre, as soft as it goes, under the finest grain. */
+    private val earlyVignette = PhotoEdit(
+        Adjustments(vignette = 0.5f, vignetteMidpoint = -0.7f, vignetteFeather = 0.9f, grain = 0.3f, grainSize = -1f),
+    )
+
+    /** Masks with whites, blacks and vibrance of their own, vibrance down to nothing in one of them. */
+    private val localTones = PhotoEdit(
+        Adjustments(exposure = 0.2f, vibrance = 0.3f),
+        locals = listOf(
+            LocalEdit(Mask(MaskShape.RADIAL, 0.5f, 0.5f, 0.8f, 0.9f), Adjustments(whites = 0.5f, blacks = -0.4f, vibrance = -1f)),
+            LocalEdit(Mask(MaskShape.LINEAR, 0.5f, 0.2f, 0.5f, 0.6f), Adjustments(whites = -0.3f, blacks = 0.3f, vibrance = 0.8f)),
+        ),
+    )
+
     private fun compare(name: String, picture: LinearImage, edit: PhotoEdit) {
         val framed = picture.framed(edit.framing)
         val overview = framed.downscaled(ToneRenderer.OVERVIEW_EDGE)
@@ -134,6 +153,9 @@ class GpuToneOnDeviceTest {
         val levelled = Framing(angle = 3f, vertical = 0.3f, horizontal = -0.2f, flipped = true).largestOf(proxy.width.toFloat() / proxy.height, proxy.width.toFloat(), proxy.height.toFloat())
         compare("levelled and tilted", proxy, everything.copy(framing = levelled))
         compare("turned", proxy, everything.copy(framing = Framing().turnedClockwise()))
+        compare("a late, hard vignette under coarse grain", proxy, lateVignette)
+        compare("an early, soft vignette under fine grain", proxy, earlyVignette)
+        compare("whites, blacks and vibrance in masks", proxy, localTones)
 
         // LUTs, kept aside from the app's own.
         LutStore.directory = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "test-luts").apply { mkdirs() }
@@ -164,6 +186,7 @@ class GpuToneOnDeviceTest {
 
         val full = PhotoEnhancer.load(sample, 8000)
         compare("everything at full size", full, everything)
+        compare("a late, hard vignette under coarse grain at full size", full, lateVignette)
         compare("the largest LUT at full size", full, PhotoEdit(lut = LutLook(LARGEST_LUT)))
     }
 

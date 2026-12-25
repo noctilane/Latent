@@ -37,8 +37,20 @@ interface MediaDao {
     @Query("SELECT * FROM media_items WHERE exifRead = 0 AND id > :after ORDER BY id LIMIT :limit")
     suspend fun withoutExif(after: Long, limit: Int): List<MediaItemEntity>
 
-    @Query("UPDATE media_items SET camera = :camera, lens = :lens, iso = :iso, focalLength = :focalLength, exifRead = 1 WHERE id = :id")
-    suspend fun setExif(id: Long, camera: String?, lens: String?, iso: Int?, focalLength: Double?)
+    @Query("SELECT COUNT(*) FROM media_items WHERE exifRead = 0")
+    suspend fun countWithoutExif(): Int
+
+    /**
+     * Notes what a read of the file's Exif found. A value the read did not find keeps what an earlier read left: a
+     * schema that adds a value has every file read again, and a file that gives nothing that time (cut short since,
+     * or being written by another app) must not lose the camera and lens it is found by.
+     */
+    @Query(
+        "UPDATE media_items SET camera = COALESCE(:camera, camera), lens = COALESCE(:lens, lens), iso = COALESCE(:iso, iso), " +
+            "focalLength = COALESCE(:focalLength, focalLength), aperture = COALESCE(:aperture, aperture), " +
+            "exposureTime = COALESCE(:exposureTime, exposureTime), exifRead = 1 WHERE id = :id",
+    )
+    suspend fun setExif(id: Long, camera: String?, lens: String?, iso: Int?, focalLength: Double?, aperture: Double?, exposureTime: Double?)
 
     @Query("SELECT camera AS name, COUNT(*) AS count FROM media_items WHERE camera IS NOT NULL AND trashedAt IS NULL GROUP BY camera ORDER BY count DESC, camera")
     fun observeCameras(): Flow<List<NameCount>>
@@ -353,7 +365,7 @@ interface BackupDao {
         EditVersionEntity::class,
         LutEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -470,10 +482,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `aperture` REAL")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `exposureTime` REAL")
+                // The files read before were not asked for these two, so each is read once more, in the background as the
+                // first time. The camera, lens, ISO and focal length found then stay until it is.
+                db.execSQL("UPDATE `media_items` SET `exifRead` = 0")
+            }
+        }
+
         /** Every schema change since version 1. The library on the phone must survive app updates. */
         val MIGRATIONS = arrayOf<Migration>(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
         )
     }
 }

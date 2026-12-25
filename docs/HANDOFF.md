@@ -153,9 +153,6 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
-| Claude Code (computer) | Gemini 4 Neon takes Argon's third-family review role (owner's decision after the blind benchmark) | `claude/neon-role` | `AGENTS.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-11-19 |
-| Claude Code (cloud) | The three agents become peers in authoring: any area once claimed, Antigravity no longer only on owner-assigned items, "another agent's area" off the mandatory-review list (owner's decision, 2026-12-23; governance, so through a reviewed pull request) | `claude/kind-turing-j6vfzj` | `AGENTS.md`, `docs/DEVELOPMENT_GUIDE.md`, `docs/agents/hydrogen.md`, `docs/architecture/decisions.md`, `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md` | 2026-12-23 |
-| Antigravity (Gemini 4 Hydrogen) | Fix intermittent failures in `DngTiffReproductionTest` on CI (pending Codex review) | [PR #62](https://github.com/noctilane/Latent/pull/62), `agy/dng-tiff-test-isolation` | `app/src/test/java/com/byeonggon/latent/DngTiffReproductionTest.kt`, `docs/HANDOFF.md` | 2026-11-18 |
 
 ## For Codex
 
@@ -174,6 +171,88 @@ stream is read whole as before. Same samples as before and as libjxl 0.13.0 on t
 streams; 288 MB of heap; `JpegXlTest.readsAPictureTooLargeToHoldAsOneFrame` ran out of the tests' 2 GB before.
 Please check the conditions under which a frame is taken by groups, the RCT shared between the whole picture and one
 group, and what a stream cut short or refused part way leaves behind. Not run here: Robolectric, lint, a phone.
+
+### Review PR #77: what needs review in it (2026-12-24)
+
+[PR #77](https://github.com/noctilane/Latent/pull/77), branch `claude/kind-turing-j6vfzj`, by Claude Code (cloud). Most
+of its commits are documentation, wording and tests that would have gone straight to `main` from a computer. These
+are on the mandatory-review list; the pull request's description keeps the list current:
+
+**Antigravity's supplemental review at `b2f172f`** (2026-12-24, [on the pull request](https://github.com/noctilane/Latent/pull/77#pullrequestreview-6498991767); model and effort unverified, so by its own word not the review this needs) found no P0 to P2, four P3 and three nits. Answered in the commit after it, each P3 with a case seen failing first but the second:
+
+- P3 1, what had already followed a photo into the trash was left there when the move could not be finished: it is
+  counted as moved and comes back with the photo.
+- P3 2, `takePersistableUriPermission` not caught for a folder its app gives once only: such a folder is not taken,
+  with a message (`backup_auto_folder_refused`). No test: Robolectric's resolver takes any folder.
+- P3 3, the viewer did not say when only one of a pair went into the system's question: it does.
+- P3 4, `BackupFolder` read its columns by place: by name, as the other readers.
+- Nit 1, `folderNow` deleted a whole backup when the settings could not be read, against its own comment: unreadable
+  settings now count as the folder unchanged. No test: the settings have no seam to fail through.
+- Nit 2, **open**: a `.lrtemplate` that turns a panel off (`EnableDetail = false` and its like) has that panel's
+  settings applied here all the same, and nothing says so. Which settings belong to which switch wants a real
+  file with a panel off to check against Lightroom, not a guess.
+- Nit 3: the size is the owner's to split (the row above); the authoring model is not put in pull request text by
+  this session's own rules, and the commits' trailers name it.
+
+**Codex's review at `9651431`** (2026-12-24, [on the pull request](https://github.com/noctilane/Latent/pull/77#pullrequestreview-6499237597); GPT-6.3-Astra by its harness, effort unverified) asked for three P2 in the automatic backups to be fixed before merging, and named one P3. All four held and are answered in the commit after it, each with a case seen failing first:
+
+- P2, a file that took the name of a backup of its own was deleted in its turn: a backup is noted with its length
+  and SHA-256 (`BackupMark`) and read once more before it is deleted; one that holds something else is dropped from
+  the list, one that cannot be read or whose name two files have waits.
+- P2, a folder turned off while the file got its name kept the backup: whether the folder is still the one chosen
+  is decided in the same step that notes the backup (`commit`), and a backup not noted is deleted, before any older
+  one makes way. Turned off and on again within that moment, the folder keeps the backup and it is noted: not the
+  generation the review suggested, since the folder is then the one chosen and is asked for a backup at once anyway.
+- P2, a rename that failed beside another's file of the wanted name took that file for the backup: only a file
+  that holds what was just written is.
+- P3, a photo named as a kept original is (`original-…`) stayed half way to the trash for ever: the trash looks
+  for an unfinished move by its entry's own name before the filter for photos found without one.
+- **Its second review, at `e92f504`** ([on the pull request](https://github.com/noctilane/Latent/pull/77#pullrequestreview-6499575115)): two P2 and a P3, answered in the commit after it, the two P2 with cases seen failing first. A backup that is not to stay (its folder turned off as it got its name) was deleted by its place alone, which the first answer brought in: it is deleted only while it holds what was written, and when that cannot be told the settings say a backup may have been left (`LEFT_BEHIND`, a new message in three languages). A file in the place of one of the newest took one of the four places, so an older whole backup made way for it: only backups read and found whole count, which reads up to four of them a week once the folder holds four. `PRIVACY.md` says which files may be read and when, no longer "nothing else".
+- **Its third review, at `9531c69`** ([review](https://github.com/noctilane/Latent/pull/77#pullrequestreview-6503986870), [corrected to LGTM](https://github.com/noctilane/Latent/pull/77#issuecomment-8057551394) with both findings as P3 follow-ups): answered in the commit after it, each with a case seen failing first, **and not read by Codex since**. The backup just made is read back before it is counted and before anything makes way for it: a file in its place is no backup made, and one that cannot be read is taken as made but nothing older is deleted for it (a line in the log, no message). A rename whose answer was lost beside a file of that name that cannot be read, and an unfinished file that cannot be deleted, are said as a backup that may have been left. No case for the unfinished file that cannot be deleted: the test provider always deletes.
+- **One CI run of `9531c69` failed and passed when run again**, the code unchanged: `PhoneDeletionTest.movesOnOnceTheSystemHasDeletedThePhoto` waited ten seconds for the entry of a deleted photo to go. Not reproduced in eleven local runs of the class, three under load (0.3 to 0.7 s each), and the commit touched nothing on that path, so this reads as something blocked now and then after the system's answer, not as slowness. Open, with no cause found; the run's report could not be fetched from the cloud session.
+- **Not closed, to weigh:** between the last read of a backup and its deletion another writer can still replace it;
+  a document provider offers no delete-if-unchanged. A provider that keeps a file's address through a rename and
+  allows two files of one name can have a failed rename read as failed though it was done; the backup is then
+  deleted and tried again, and nothing of another's is touched.
+
+- **`3172694`, find by aperture and shutter speed** (the Room schema and a migration). Schema 14 adds `aperture` and
+  `exposureTime` to `media_items`, and `MIGRATION_13_14` sets `exifRead = 0` on every row so that `ExifIndex` reads
+  each file once more for the two. Please check: that nothing but `withoutExif` reads `exifRead`; that the second
+  read cannot cost what the first found (`setExif` keeps a value the read does not find, since `fd146c5`:
+  `ExifInterface` swallows a read that fails part way and reports no tags, which would have erased camera, lens,
+  ISO and focal length for good); what the one-time second read costs (it is the last step of
+  `LibraryViewModel.refresh()` since `fd146c5`, but a refresh asked for meanwhile is still dropped until it ends);
+  and the two ranges' arithmetic at their edges (`ApertureBand`, `ShutterBand`: thirds of a stop on the APEX
+  scale). `CommittedSchemaTest` brings a database made from `13.json` to `14.json` with what it held;
+  `ExifIndexTest` reads a file again that has been cut short since. Not run: a phone.
+- **Automatic backups** (privacy and location data; deleting files from a folder of the person's). `AutomaticBackup`
+  writes the existing backup file into a folder picked once (`OpenDocumentTree`, persisted read and write), when
+  `LibraryViewModel.refresh()` finds the last a week old, as `latent-backup-auto-….zip.part` renamed once whole, and
+  keeps the newest four of those it wrote there itself (their names are noted in the settings, with the folder:
+  a whole backup is deleted only from that list). Please check: that no whole backup this installation did not
+  write, no file of another name and no folder can be deleted; each way out of `write` (too large, anything a
+  provider throws, a `.part` or a rename answered with another name, cancellation before and after the file is
+  whole, the folder turned off or changed meanwhile, which stops the write through `useFolder`); the hour's wait
+  after a failed try, which is in memory only; the clock (a last time in the future, names from the future, the
+  wrap-free due check); that it holds `phoneListing` as a restore does and stays out of a sync; and the wording
+  added to `PRIVACY.md`, which is the owner's to accept. The file format is unchanged and neither the folder nor
+  the list of names is carried in a backup. A first read by a second Claude session (same family, so no review)
+  found the cases since fixed in the commit after `052b3f0`'s; `AutomaticBackupTest` was seen failing with each of
+  the own-names rule, the look at the folder before the rename, the hour's wait and the `NonCancellable` end taken
+  out. A second such read found that the stop on turning off was not pinned by its test (the look before the
+  rename gave the same result), and more: since then a file of this minute's name that is not its own is no backup
+  made, a rename that fails once done still counts, a backup that cannot be noted in the settings does not stay,
+  a failed sync of a file is a failed backup, and names from a clock that was ahead go first; each of the five
+  with a test seen failing alone when its line is taken out. Not run: a phone, a card, a folder that a cloud app provides (whether such a
+  provider renames, syncs, or hands out a pipe is unknown here).
+- **A backup saved by hand over an older one** (the backup; a file of the person's deleted). `BackupViewModel.backUp`
+  deleted the chosen document on any `IOException`, also when `openOutputStream` itself failed, so an older backup
+  picked in the save dialog to be written over was deleted untouched; it now deletes only what it emptied or found
+  empty (`OpenableColumns.SIZE` of 0, asked again after a failure: `holdsNothing`), and reports whatever else a
+  provider throws. On `main` before this PR; two cases in `BackupSettingsTest` were seen failing first. The
+  clean-up after a failure is no longer cancellable (a cancel during a failing write left the screen with its
+  buttons off and no message, by reading; no test), and a backup cancelled before the file was opened says that the
+  file is as it was.
 
 ### Review PR #62: Isolate `DngTiffReproductionTest` from background `MainActivity` refresh (2026-11-18)
 
@@ -364,6 +443,79 @@ corrected three details in Argon's account (the crop's largest side is 16, not 1
   frame, a choice to make on the owner's files.
 
 ## For Claude Code
+
+### Storage audit 2026-12-24 — what a step that fails part way leaves behind (open)
+
+Read on PR #77's branch at `a357e4a` (these files are as on `main`) by a Claude session with fresh context, after the backup that deleted the file it
+was to replace (PR #77). **By reading only: none was reproduced, and none is fixed** but the two exceptions noted at
+the end. Each is on the mandatory-review list (the owner's photos), so each wants a failing test first and a pull
+request of its own; whoever is free takes one by claiming it under *In progress*.
+
+- **SA-01: done in PR #77**, below, for the two states found; what else may leave a row without its file was
+  not looked for.
+- **SA-02, P1 if the branch is taken on a phone: a place is written into another installation's photo in place.**
+  `Geotagger.writeExifInLibrary` copies and renames only when `file.canWrite()`; otherwise it opens the photo `"rw"`
+  through the granted folder and `ExifInterface.saveAttributes()` rewrites that descriptor from its start, putting
+  the old bytes back only if it catches a failure itself. The app swiped away during "tag pending" then leaves one
+  JPEG with a new head over an old tail, and an unedited photo has no other copy. To check first on a phone:
+  whether a library file of an earlier installation really reads as not writable; then write into a copy made
+  through the provider and rename, as for the app's own files.
+- **SA-03, P2: what is left of it.** `Trash.throwAway` now puts back what it moved when a later move or the entry
+  fails (PR #77, below). Still open: the process dying in `restore` after the photo has moved strands
+  `original-NAME` alone in its bundle, which `rediscover` skips.
+- **SA-04: done in PR #77**, below; that the system then asks, for a JPEG, a raw and a video, waits for a phone.
+- **SA-05: done in PR #77**, below; whether a card in a reader really reads as not mounted to
+  `Environment.getExternalStorageState(File)` once it is out waits for a phone.
+- **SA-06, P3: leftovers and a result not looked at.** `SyncEngine` ignores `writeExif`'s `false` (a file damaged
+  by a failed write of its place would still be recorded as imported); `PhotoEnhancer.saveEdited` leaves a partial
+  `.NAME-edited.jpg` when its write fails; an `.xmp` made but not written makes `Geotagger.writeSidecar` skip that
+  file from then on. Each needs a second fault. `LocationViewModel.tagPending` and the callers of
+  `TimelineImporter.import` do not catch everything a provider can throw.
+
+Done in PR #77, with tests seen failing first, **for Codex's review with the rest of it**:
+
+- A card pulled out between two files of a folder import (`FolderCameraSource.download` let the provider's
+  exception through to a scope with no handler; a `SecurityException` still ends the whole sync, as before), and
+  `GrantedFolder`'s three ways of opening a file, which now give the `IOException` their callers catch.
+- `Trash.throwAway` puts back the photo and its sidecar when the original cannot go along or the entry cannot be
+  written, by the steps `Trash.restore` already took (now one `putBack` for both), without stopping for a cancel
+  between the moves (a cancel is taken between two photos). The photo goes back first: if it cannot, what went with
+  it stays with it in the trash, as before this change, since a kept original put back without its photo would be
+  deleted at the next look at the library. A second case closes the database so that the entry cannot be written. The test uses a name of 250 bytes, for which `original-` plus the name is one no file can
+  have: such a photo with a kept original could not be thrown away before either, and lost its place in the
+  library trying.
+- `LibraryIndex.forgetMissingFiles` no longer takes for deleted elsewhere what the app did not live to finish
+  (SA-01). A save cut short (no photo, its original kept, the picture written beside its place as
+  `.NAME-edited.EXT`): the original goes back to the photo's place and the entry stays without the edit, the state
+  before the save. A photo on its way to the trash (in a folder of the trash numbered for its entry that no entry
+  speaks of): entry and original stay, and `Trash.rediscover`, which the library runs next, moves what belongs to
+  it and writes the entry, where it used to list the photo as one found without an entry, unedited and with no way
+  back to its place; if what belongs to it cannot follow, the photo goes back to its place instead, by
+  `throwAway`'s own rollback. `PhotoEnhancer.saveEdited` keeps the picture beside the place until the photo is
+  there again, since it is what the library tells a save cut short by, and clears a picture it could not write
+  whole. Both cases were seen deleting the original first. To weigh:
+  - a leftover `.NAME-edited.EXT` (the process dying after writing it, before the swap) beside a photo later
+    deleted in another app brings that photo back once as its original, shown to gallery apps, where a hidden
+    original never was; nothing is lost by it;
+  - the photo in the trash is known for the entry's by the folder's number and the file's name alone (the size
+    is not compared: writing a place into a photo does not update the entry's), so an earlier installation's
+    photo of that number and name, in a folder nothing has claimed, would be taken for it;
+  - an entry whose move can neither be finished nor undone stays, a photo without a picture, until one can.
+- `PhoneLibrary` keeps the rows of photos whose volume is out (`Environment.getExternalStorageState(File)` says
+  anything but mounted) while their folder stays chosen, and drops them as before once the volume is back without
+  them. **A limit to weigh:** a card that never comes back (lost, or formatted in the camera and so another volume
+  to the phone) leaves its photos listed until its folder is unticked under "Photos on this phone", which forgets
+  them edited or not; the system gives no way to tell such a card from one that is out for an hour. To look at: a state of
+  `null`, which the system does not give and Robolectric does for a folder it was not told about, counts as
+  mounted, so that every other test's phone storage needs no word.
+- Deleting a photo listed from the phone names it to the system as a picture or a video
+  (`content://media/external/images/media/…`), not as a file: MediaProvider's `createRequest` takes item addresses
+  of pictures, videos and sound, and of files only subtitles, as recalled from its source (not looked up here: the
+  host is not one this session reaches) and as `MediaStore.createTrashRequest`'s documentation says of "media
+  items". A request the system refuses is a photo not put in the trash, in the viewer and the library, where it
+  was an exception nobody caught. `PhoneLibrary.trashRequest` holds both. A file the system takes for neither
+  (a `.dng.tiff` it does not count as a picture, say) is left out of the request, which goes on for the rest, and
+  is said not to have been put in the trash.
 
 ### 0.2.0: Claude Code's part (set by the owner, 2026-10-28)
 
@@ -597,6 +749,8 @@ without those temporary files. None use private photos.
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
+| 2026-12-25 | Claude Code (cloud) | After the six editor pull requests of 2026-12-23: their changelog entries, phone checks and wording; find by aperture and shutter speed (Room 13 to 14); automatic backups into a chosen folder, known again by their length and SHA-256; Compare with up to twelve photos; Lightroom presets written and `.lrtemplate` read; and what a step that fails part way leaves behind (the storage audit SA-01, SA-03 in part, SA-04, SA-05 below under *For Claude Code*). Reviewed by Antigravity (supplemental, at `b2f172f`) and by Codex in four rounds (LGTM at `9531c69`, with two P3 follow-ups that the last commit answers and Codex has not read). Merged on the owner's word of 2026-12-25. Unverified on a phone: the items added to `docs/DEVICE_CHECKS.md`. | [#77](https://github.com/noctilane/Latent/pull/77) |
+| 2026-12-23 | Claude Code (cloud) | The three agents are peers in authoring (owner's decision): any area once claimed on the board, Antigravity through Gemini 4 Hydrogen on `agy/` without an item assigned by the owner, and "another agent's area" off the mandatory-review list; who reviews whom, Hydrogen's level as a reviewer and the model names are unchanged. Antigravity's review LGTM with two nits left open (its model and effort unverified); merged on the owner's word before Codex had reviewed | [PR #76](https://github.com/noctilane/Latent/pull/76), merged `01a1f58` |
 | 2026-12-23 | Antigravity | Vignette midpoint & feather (bit-exact legacy lookup at 0, linear CPU/GPU interpolation when non-zero, `onset >= 0` centre protection), grain size, sharpening masking (`smoothstep` knee preserving crisp edges at 100%, wired into `withoutDetail()`), unified `EditorTab.controlsFor` with stable `GestureLayer` swipe tracking, and Lightroom `.xmp` preset import. Reviewed by Claude Fable 5.2 (two P2s and three P3s fixed across `4856462` and `1578acf`, LGTM); CI green, merged on the owner's instruction. Phone GPU execution, grain coarseness feel, and Lightroom parity remain unverified | [PR #75](https://github.com/noctilane/Latent/pull/75) |
 | 2026-12-23 | Antigravity | White balance eyedropper (`Pick neutral` and `W` keyboard shortcut) neutralizing linear pre-edit patches via exact closed-form `WhiteEstimate.neutralFromPatch` (rejecting clipped/dark patches while keeping last good sample) plus conditional `Reset WB` button. Reviewed by Claude Fable 5.2 (Auto WB and fixed-offset presets removed in `a098024`, LGTM); CI green, merged on the owner's instruction (`c580442`). Real-phone ARW/DNG/JPEG accuracy remains unverified | [PR #72](https://github.com/noctilane/Latent/pull/72), merged `c580442` |
 | 2026-12-23 | Antigravity | Universal mask overlay visualization (shape + tone + colour range, `MaskOverlay` identity guard preventing stale veil flash and brush drag lag, raster masks ON by default and shape/colour masks OFF by default with `O` toggle, monochrome/renderVersion parity), Duplicate/Reset mask actions, and local Whites/Blacks/Vibrance with CPU/GPU negative-vibrance floor (`max(0, ...)`). Reviewed by Claude Fable 5.2 (P2 and two P3s fixed in `ed7f647`, LGTM); CI green, merged on the owner's instruction (`61a577f`). Phone visual check of overlay alpha and GPU vibrance remains unverified | [PR #71](https://github.com/noctilane/Latent/pull/71), merged `61a577f` |

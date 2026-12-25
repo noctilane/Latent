@@ -2,6 +2,7 @@ package com.byeonggon.latent.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.database.SQLException
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -10,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.byeonggon.latent.R
 import com.byeonggon.latent.appContainer
+import com.byeonggon.latent.backup.AutomaticBackupFailure
 import com.byeonggon.latent.backup.BackupCounts
 import com.byeonggon.latent.backup.BackupFormat
 import com.byeonggon.latent.backup.BackupProgress
@@ -23,13 +25,19 @@ import com.byeonggon.latent.backup.NotABackupException
 import com.byeonggon.latent.backup.RestorePlan
 import com.byeonggon.latent.backup.RestoreResult
 import com.byeonggon.latent.data.PhoneLibrary
+import com.byeonggon.latent.data.holdsNothing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +58,19 @@ data class BackupUiState(
     val message: String? = null,
 )
 
+/** How the backups the app makes by itself stand. */
+data class AutomaticBackupUiState(
+    /** Whether a folder is chosen for them. */
+    val on: Boolean = false,
+    /** The folder's name; null when it cannot be read now. */
+    val folder: String? = null,
+    /** When the last was made, in milliseconds since 1970; 0 before the first. */
+    val lastAt: Long = 0,
+    val writing: Boolean = false,
+    /** Why the last try made none. */
+    val failure: AutomaticBackupFailure? = null,
+)
+
 /**
  * Backs up into a file the person chose and restores from one, off the main thread. Kept by the activity, so that
  * the work goes on when the settings are left or the screen turns.
@@ -64,35 +85,95 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     /** A copy of the chosen file, which a restore reads twice, in any order. Nothing of it stays. */
     private val staged get() = File(getApplication<Application>().cacheDir, "restore/backup.zip")
 
+    // Looked at again when the screen comes back: the folder's card may have been put in or taken out meanwhile.
+    private val folderChecks = MutableStateFlow(0)
+
+    val automatic: StateFlow<AutomaticBackupUiState> = combine(
+        container.settings.settings.map { it.backupFolder to it.automaticBackupAt }.distinctUntilChanged(),
+        container.automaticBackup.writing,
+        container.automaticBackup.failure,
+        folderChecks,
+    ) { (folder, lastAt), writing, failure, _ ->
+        AutomaticBackupUiState(
+            on = folder != null,
+            folder = folder?.let { container.automaticBackup.folderName(it) },
+            lastAt = lastAt,
+            writing = writing,
+            failure = failure,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AutomaticBackupUiState())
+
+    fun checkBackupFolder() {
+        folderChecks.value++
+    }
+
+    /**
+     * Saves a backup into [tree] by itself from now on, keeping access to it, and the first one at once: whether the
+     * folder takes one shows while the person is looking. The access to a folder picked before is kept too: it may
+     * be the library's own or the card's, which letting go would take from them.
+     */
+    fun useBackupFolder(tree: Uri) {
+        try {
+            resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            // A folder some app gives for this once only: next week it could not be written into, so it is not taken.
+            _state.update { it.copy(message = text(R.string.backup_auto_folder_refused)) }
+            return
+        }
+        viewModelScope.launch {
+            container.automaticBackup.useFolder(tree.toString())
+            container.backUpIfDue()
+        }
+    }
+
+    /** No more backups by themselves, and none that is being written just now. Those in the folder stay. */
+    fun stopAutomaticBackups() {
+        viewModelScope.launch { container.automaticBackup.useFolder(null) }
+    }
+
     /** The name the save dialog suggests, such as latent-backup-20261020-1530.zip. */
     fun suggestedName(): String = BackupFormat.fileName(Instant.now())
 
     fun backUp(uri: Uri) = start(restoring = false) {
+        // Whether the file is this try's to delete: the one the dialog just made is empty, and one it emptied itself
+        // holds part of a backup at most. An older backup chosen to be written over, and never opened, is still whole.
+        var unfinished = false
         val message = try {
             val counts = withContext(Dispatchers.IO) {
+                unfinished = resolver.holdsNothing(uri)
                 // Truncated: a file chosen to be written over would otherwise keep the end of the backup before.
                 val output = resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open $uri")
+                unfinished = true
                 output.use { container.backupWriter.write(it, progress(restoring = false)) }
             }
             text(R.string.backup_done) + "\n" + describe(counts)
         } catch (e: CancellationException) {
-            val deleted = withContext(NonCancellable + Dispatchers.IO) { discard(uri) }
-            _state.update { BackupUiState(message = text(if (deleted) R.string.backup_cancelled else R.string.backup_cancelled_left)) }
+            val said = when (withContext(NonCancellable + Dispatchers.IO) { discardUnfinished(uri, unfinished) }) {
+                true -> R.string.backup_cancelled
+                false -> R.string.backup_cancelled_left
+                // Stopped before the file was opened: an older backup chosen to be written over is as it was.
+                null -> R.string.backup_cancelled_untouched
+            }
+            _state.update { BackupUiState(message = text(said)) }
             throw e
         } catch (e: BackupTooLargeException) {
-            withContext(Dispatchers.IO) { discard(uri) }
+            // Not to be cancelled: stopped here, the screen would be left without a message and with its buttons off.
+            withContext(NonCancellable + Dispatchers.IO) { discardUnfinished(uri, unfinished) }
             text(R.string.backup_too_large)
-        } catch (e: IOException) {
-            withContext(Dispatchers.IO) { discard(uri) }
-            text(R.string.backup_failed, e.message.orEmpty())
-        } catch (e: SecurityException) {
-            text(R.string.backup_failed, e.message.orEmpty())
-        } catch (e: SQLException) {
-            withContext(Dispatchers.IO) { discard(uri) }
+        } catch (e: Exception) {
+            // Not only IOException and SQLException: a document provider is another app, and what it throws comes over as it is.
+            withContext(NonCancellable + Dispatchers.IO) { discardUnfinished(uri, unfinished) }
             text(R.string.backup_failed, e.message.orEmpty())
         }
         _state.update { BackupUiState(message = message) }
     }
+
+    /**
+     * Deletes the file at [uri] if it is this try's to delete: one it opened ([unfinished]), or one that holds
+     * nothing now, as a provider leaves a file it emptied before it failed. Returns whether it is gone; null when it
+     * was left alone as a file of the person's.
+     */
+    private fun discardUnfinished(uri: Uri, unfinished: Boolean): Boolean? = if (unfinished || resolver.holdsNothing(uri)) discard(uri) else null
 
     /** Reads the backup at [uri] and says what restoring it would do; the restore waits for [confirmRestore]. */
     fun inspect(uri: Uri) = start(restoring = true) {

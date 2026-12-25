@@ -16,12 +16,46 @@ Smaller improvements after the first release: editing, consistency of the interf
   sRAW/mRAW files can be imported but cannot yet be developed. CR3 is not supported.
 - **Find by dates:** besides the last 7 or 30 days and a year, the library can be searched for the days picked on a
   calendar, from one day to any range.
+- **Find by aperture and shutter speed:** the search has a row for each beside ISO and focal length: wider than
+  f/2.8, f/2.8 to f/8 or narrower, and exposures of a second or longer, slower than 1/60 s, 1/60 to 1/500 s or
+  faster. After the update the app reads each photo's details once more, in the background, to learn the two;
+  the search says how many it has still to read.
+- **Save a look as a Lightroom preset:** "Save as Lightroom preset…" under the filters writes the look the photo
+  has now into an `.xmp` file, named as the file is, with the settings Lightroom shares: light, colour, the mixer,
+  grading, curves, vignette, grain, sharpening and noise reduction. A LUT, masks, healed spots and glow have no place
+  in a preset and are named when they are left out.
+- **Older Lightroom presets:** "Import Lightroom presets…" also takes the `.lrtemplate` files Lightroom Classic
+  wrote before version 7.3, with the same settings as an `.xmp` preset.
+- **Compare, from many:** up to twelve selected photos can be opened in Compare. More than four are looked over
+  small, each to be picked, rejected or taken out with its ✕ until the few worth comparing are left, which then
+  get their stars. Taking a photo out changes nothing about it.
+- **Automatic backups:** under Backup and restore in the settings, choose a folder and Latent saves a backup into
+  it by itself, once a week when the app is opened, and keeps the newest four it wrote there. Backups you saved
+  yourself, those of another phone or of the app before a reinstall, and anything else in the folder, are never
+  touched. Turning it off stops a backup that is being written and leaves no file. Off until a folder is chosen.
 - **Photos without a place after an import:** the import's result says how many files came in without a location,
   with a way to the Location screen, where a Google Timeline export or the camera clock set right can still place
   them.
 - **Share at a size of one's own:** besides full size, 2048 and 1080 pixels, the viewer's Share menu takes a long side
   typed in, from 100 to 20,000 pixels. A picture smaller than that is shared at its own size; a raw file is developed
   at full size where the side asked for is more than the screen's rendering holds.
+- **White balance from the photo:** *Pick neutral* (or `W`) under temperature and tint takes a white or grey spot
+  of the picture and sets both so that it comes out neutral; a spot too bright or too dark to tell is refused, and
+  *Reset WB* goes back to As Shot.
+- **Before and after, side by side:** a button on the picture (or `Y`) splits it with a divider to drag, the
+  unedited picture on one side and the edit on the other, in the same crop.
+- **Curves** show the picture's histogram behind the curve; *Linear*, *Medium contrast*, *Strong contrast* and
+  *Matte* set a curve to start from, and a double tap takes a point off.
+- **Crop:** 5:4 and 7:5 beside the other shapes, *Swap ratio* for the same shape lying the other way, *Flip
+  vertically*, *Reset crop* for the rectangle alone (turns, flips and straightening stay), and guides to compose
+  by: thirds, the golden ratio, diagonals or a 6×6 grid (`O` goes through them).
+- **Masks** can be shown on the picture as a red veil (*Show overlay*, or `O`), which follows the mask's tone and
+  colour range too; a mask can be duplicated, its adjustments reset, and it has Whites, Blacks and Vibrance of its
+  own.
+- **Effects and detail:** a vignette has a *midpoint* (how far from the centre it starts) and a *feather* (how
+  gradually), grain a *size*, and sharpening a *masking* that keeps it to edges and off smooth areas such as a sky.
+  A photo edited before has all four at 0 and looks as it did. A Lightroom preset's values for them are taken on
+  import.
 
 ### Changed
 
@@ -44,11 +78,31 @@ Smaller improvements after the first release: editing, consistency of the interf
 - **Empty screens** show an icon, a sentence and one way on: a library narrowed to nothing offers *Show everything*,
   which takes off the kind, flag, stars and album at once. The map's card says that online maps are off. Secondary
   buttons are tonal rather than outlined, beside one filled button for the main action.
+- **Opening a photo:** the viewer shows an edited photo with its edit from the start, from the library's
+  thumbnail, while the full rendering is made, rather than the unedited file first; the editor draws the filters'
+  and LUTs' small previews when the Filters tool is opened, not for every photo, and no longer works the tones out
+  again for a change of sharpening or noise reduction alone.
 - **Edits keep their look:** an edit saved from now on records which version of the app's rendering it was begun
   with, so a later change to how photos are developed leaves it as it was. Edits saved with 0.1.0 have no such
   record and take 0.2.0's rendering.
 
 ### Fixed
+
+- Taking a card out while its photos are being imported ends the import with what it has, as unplugging a camera
+  does, instead of closing the app.
+- An edit being saved, or a photo being moved to the trash, when the app is closed by the system no longer costs
+  the photo its original at the next start: the save is undone, and the move is finished.
+- A photo that cannot be moved to the trash whole (its kept original cannot go along) stays in the library with
+  what belongs to it, instead of being left half in the trash and dropped from the library at the next look.
+- Photos listed from a card keep their edits, stars and albums while the card is out; they are forgotten when
+  the card is back without them, or when their folder is no longer chosen.
+- Deleting a photo of another app asks the system about it as a picture or a video, which is what the system
+  takes such a request for, and says so when the system will not ask, instead of closing the app.
+
+- Saving a backup over an older one that then could not be opened (its card taken out, its app gone) no longer
+  deletes the older backup: only a file the save itself emptied, or the empty one the save dialog just made, is
+  cleared away. A failure of the folder's app that is not an ordinary read or write error is reported instead of
+  closing the app.
 
 - Restoring a trashed photo avoids occupied location-sidecar and kept-original names too. If moving a companion fails, already moved files return to the trash so restore can be retried.
 

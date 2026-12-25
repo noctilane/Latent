@@ -4,7 +4,7 @@ What is open right now, by who has to move. The longer list of features is in [`
 phone can answer is in [`DEVICE_CHECKS.md`](DEVICE_CHECKS.md), how builds go out is in [`RELEASES.md`](RELEASES.md), which
 agent (Claude Code, Codex or Antigravity) is on what in [`HANDOFF.md`](HANDOFF.md), and the owner's decisions on how
 the app is built in [`architecture/decisions.md`](architecture/decisions.md).
-Last updated 2026-10-23.
+Last updated 2026-12-24.
 
 ## Waiting for the owner
 
@@ -76,7 +76,9 @@ Last updated 2026-10-23.
 ## Ready to do (this side)
 
 - [ ] **0.2.0** (planned 2026-10-28): the items, who takes which and their reviews are in `ROADMAP.md`, "0.2.0";
-      the two queues in `HANDOFF.md`.
+      the two queues in `HANDOFF.md`. As of 2026-12-24 every item but the store's (13) is done or moved out; the
+      six editor pull requests of 2026-12-23 (#70 to #75) came on top and are in the changelog, with their phone
+      checks in DEVICE_CHECKS, "Editor".
 - [x] **Repeated import from the same folder** (owner report, 2026-10-23): summary item 5 of the SC-57G run on nightly
       347 failed, then turned out to be a mismatch of versions between what was tried and the nightly: on the right
       build the import works. Not reproduced, no defect found, nothing fixed. See

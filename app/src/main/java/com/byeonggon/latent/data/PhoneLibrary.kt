@@ -2,9 +2,11 @@ package com.byeonggon.latent.data
 
 import android.content.ContentUris
 import android.content.Context
+import android.content.IntentSender
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import androidx.room.withTransaction
 import com.byeonggon.latent.BuildConfig
 import com.byeonggon.latent.data.db.AppDatabase
@@ -54,7 +56,13 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
     private suspend fun listFrom(chosen: Set<String>): Int = coroutineScope {
         val dao = database.mediaDao()
         val known = dao.fromPhone()
-        val gone = known.filter { !File(it.path).exists() || (folderOf(it.path) !in chosen && it.edit == null) }
+        // A card that is out takes its files with it for now: they are away, not gone, and keep what was done to them
+        // while their folder stays chosen. A card that never comes back is forgotten by taking its folder out.
+        val gone = known.filter {
+            val there = File(it.path).exists()
+            val wanted = folderOf(it.path) in chosen
+            if (there) !wanted && it.edit == null else !wanted || !isAway(it.path)
+        }
         gone.map { it.id }.chunked(500).forEach { dao.deleteByIds(it) }
         if (chosen.isEmpty()) return@coroutineScope 0
 
@@ -84,11 +92,48 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
         fresh.size
     }
 
-    /** The address by which the system knows the file at [path], for asking it to delete the file; null if it does not know it. */
-    fun uriOf(path: String): Uri? =
-        resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), "${MediaStore.MediaColumns.DATA} = ?", arrayOf(path), null)?.use {
-            if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null
+    /**
+     * Whether the volume that held [path] is out: the system knows it in another state than mounted, or (a card
+     * taken out of its reader) no longer at all. What the phone itself holds is always mounted while the app runs.
+     */
+    private fun isAway(path: String): Boolean = when (Environment.getExternalStorageState(File(path))) {
+        Environment.MEDIA_MOUNTED, Environment.MEDIA_MOUNTED_READ_ONLY, null -> false
+        else -> true
+    }
+
+    /**
+     * The address by which the system knows the file at [path], for asking it to delete the file; null if it does
+     * not know it as a picture or a video. Their own address: the system refuses a request to delete or trash what
+     * is named as any file (MediaProvider's "All requested items must be Media items").
+     */
+    fun uriOf(path: String): Uri? {
+        val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE)
+        return resolver.query(collection, columns, "${MediaStore.MediaColumns.DATA} = ?", arrayOf(path), null)?.use {
+            if (!it.moveToFirst()) return null
+            val of = when (it.getInt(1)) {
+                MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                // Asked about with the others, such a file would have the system refuse them all.
+                else -> return null
+            }
+            ContentUris.withAppendedId(of, it.getLong(0))
         }
+    }
+
+    /**
+     * The system's question whether [items] go to its trash, to be put to the person; null when it knows none of
+     * them or will not ask (it says so with an exception of its own). And whether the question covers every one.
+     */
+    fun trashRequest(items: List<String>): Pair<IntentSender?, Boolean> {
+        return try {
+            val uris = items.mapNotNull(::uriOf)
+            if (uris.isEmpty()) return null to false
+            MediaStore.createTrashRequest(resolver, uris, true).intentSender to (uris.size == items.size)
+        } catch (e: Exception) {
+            Log.w("PhoneLibrary", "The system will not ask about ${items.size} files", e)
+            null to false
+        }
+    }
 
     private fun rows(): List<Row> {
         val result = ArrayList<Row>()

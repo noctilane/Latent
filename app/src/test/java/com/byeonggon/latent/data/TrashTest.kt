@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -19,6 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowEnvironment
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -84,6 +86,54 @@ class TrashTest {
 
         assertEquals("DSC00002_1.ARW", File(item().path).name)
         assertEquals("another", raw.readText())
+    }
+
+    /**
+     * A file's name is at most 255 bytes long, so "original-" before a long one is a name the trash cannot give: the
+     * original cannot go along, after the photo and what says where it was taken have gone.
+     */
+    @Test
+    fun aPhotoWhoseOriginalCannotGoAlongIsPutBackWithWhatBelongsToIt() {
+        val name = "A".repeat(246)
+        val photo = File(folder, "$name.JPG").apply { writeText("edited") }
+        val place = File(folder, "$name.xmp").apply { writeText("<y/>") }
+        val original = container.storage.originalOf(photo).apply { parentFile!!.mkdirs(); writeText("original") }
+        val id = runBlocking {
+            mediaDao.insert(MediaItemEntity(path = photo.path, fileName = photo.name, kind = MediaKind.PHOTO, sizeBytes = 6, capturedAt = 1, importedAt = 1))
+        }
+        val before = runBlocking { mediaDao.byId(id)!! }
+
+        assertThrows(IOException::class.java) { runBlocking { trash.throwAway(listOf(before)) } }
+
+        assertEquals(before, runBlocking { mediaDao.byId(id) })
+        assertEquals("edited", photo.readText())
+        assertEquals("<y/>", place.readText())
+        assertEquals("original", original.readText())
+        // Nothing of it stays in the trash, to be found there later as a photo thrown away.
+        assertFalse(File(container.storage.root, ".trash/$id").exists())
+        assertEquals(0, runBlocking { trash.rediscover() })
+    }
+
+    /** All three have moved when the entry cannot be written: each goes back, the original under its own name again. */
+    @Test
+    fun aPhotoWhoseEntryCannotBeWrittenIsPutBackWithItsOriginal() {
+        val photo = File(folder, "DSC00009.JPG").apply { writeText("edited") }
+        val place = File(folder, "DSC00009.xmp").apply { writeText("<y/>") }
+        val original = container.storage.originalOf(photo).apply { parentFile!!.mkdirs(); writeText("original") }
+        val id = runBlocking {
+            mediaDao.insert(MediaItemEntity(path = photo.path, fileName = photo.name, kind = MediaKind.PHOTO, sizeBytes = 6, capturedAt = 1, importedAt = 1))
+        }
+        val before = runBlocking { mediaDao.byId(id)!! }
+        val trash = trash
+        container.database.close()
+
+        assertThrows(Exception::class.java) { runBlocking { trash.throwAway(listOf(before)) } }
+
+        assertEquals("edited", photo.readText())
+        assertEquals("<y/>", place.readText())
+        assertEquals("original", original.readText())
+        assertEquals(listOf(original.name), original.parentFile!!.list()!!.toList())
+        assertFalse(File(container.storage.root, ".trash/$id").exists())
     }
 
     @Test

@@ -70,7 +70,7 @@ class AppSmokeTest {
 
     @Test
     fun letsFilesDeletedFromThePhoneBeImportedAgain() {
-        val notice = "폰에서 지운 파일 1개"
+        val notice = "휴대전화에서 지운 파일 1개"
         compose.onNodeWithText("가져오기").performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithText(notice, substring = true).fetchSemanticsNodes().isNotEmpty()

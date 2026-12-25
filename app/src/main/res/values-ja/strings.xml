@@ -284,10 +284,10 @@
     <string name="vertical_perspective">垂直方向のパース</string>
     <string name="horizontal_perspective">水平方向のパース</string>
     <string name="rotate_90">90°回転</string>
-    <string name="flip_horizontal">反転</string>
+    <string name="flip_horizontal">左右反転</string>
     <string name="flip_vertical">上下反転</string>
     <string name="swap_orientation">縦横切替</string>
-    <string name="reset_crop">切り抜きリセット</string>
+    <string name="reset_crop">切り抜きをリセット</string>
     <string name="crop_grid_label">ガイド: %1$s</string>
     <string name="crop_grid_thirds">三分割</string>
     <string name="crop_grid_golden">黄金比</string>
@@ -443,7 +443,7 @@
     <plurals name="stored_points">
         <item quantity="other">位置情報 %d 件を保存</item>
     </plurals>
-    <string name="storage_needed">ライブラリの設定</string>
+    <string name="storage_needed">ライブラリの準備</string>
     <string name="storage_intro">Latent は写真を %1$s に保存します。ギャラリーやバックアップのアプリからも見られます。そのために、2つの許可が必要です。</string>
     <string name="storage_step_media">ステップ 1/2 · アプリが写真や動画を位置情報つきで読めるように「すべて許可」を選んでください。</string>
     <string name="storage_refused">許可されていません。アプリの設定の「権限」から許可してください。</string>
@@ -478,7 +478,7 @@
     <string name="map_zoom_in">拡大</string>
     <string name="map_zoom_out">縮小</string>
     <string name="map_attribution">© OpenStreetMap contributors</string>
-    <string name="map_no_places">場所のある写真がまだありません。</string>
+    <string name="map_no_places">位置情報のある写真がまだありません。</string>
     <plurals name="map_photos_here">
         <item quantity="other">ここで撮った写真 %1$d 枚</item>
     </plurals>
@@ -557,7 +557,7 @@
     <string name="language_change">変更</string>
     <string name="online_maps">オンライン地図</string>
     <string name="online_maps_hint">OpenStreetMap から地図の画像をダウンロードします。オフにすると、アプリはネットワークに接続しません。</string>
-    <string name="theme">明るさ</string>
+    <string name="theme">ライトまたはダーク</string>
     <string name="theme_system">端末の設定に合わせる</string>
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
@@ -572,9 +572,9 @@
     </plurals>
     <string name="settings_camera">カメラ</string>
     <string name="camera_zone">カメラのタイムゾーン</string>
-    <string name="camera_zone_phone">端末と同じ</string>
+    <string name="camera_zone_phone">スマートフォンと同じ</string>
     <string name="camera_zone_search">都市またはタイムゾーン</string>
-    <string name="camera_zone_hint">カメラの時計が合わせてあるタイムゾーンです。写真自体にタイムゾーンの情報がないときに使います。これから取り込む写真に適用され、カメラと端末のタイムゾーンが違う場合(海外など)でも、実際の時刻で位置を探します。</string>
+    <string name="camera_zone_hint">カメラの時計が合わせてあるタイムゾーンです。写真自体にタイムゾーンの情報がないときに使います。これから取り込む写真に適用され、カメラとスマートフォンのタイムゾーンが違う場合(海外など)でも、実際の時刻で位置を探します。</string>
     <string name="camera_zone_reread">ライブラリの写真の時刻を読み直す</string>
     <plurals name="camera_zone_reread_done">
         <item quantity="other">写真 %d 枚の時刻が変わりました。上から開く位置情報の画面の「位置情報のない項目をもう一度照合」で、位置のない写真に位置をつけられます。</item>
@@ -592,12 +592,15 @@
     <string name="quality_balanced">標準 · 90</string>
     <string name="quality_high">高め · 95</string>
     <string name="quality_maximum">最高 · 100</string>
-    <string name="jpeg_quality_hint">共有用に作る JPEG と、RAW ファイルや他のアプリの写真から保存するコピーに適用されます。ライブラリの写真をそのまま共有するときは、ファイルは変わりません。</string>
+    <string name="jpeg_quality_hint">共有用に作る JPEG と、RAW ファイルやほかのアプリの写真から保存するコピーに適用されます。ライブラリの写真をそのまま共有するときは、ファイルは変わりません。</string>
     <string name="remove_location_when_sharing">共有するときに位置情報を除く</string>
-    <string name="remove_location_when_sharing_hint">共有で送る写真には GPS の位置情報が入りません。ライブラリに保存するコピー、「他のアプリで編集」、動画、そのまま送る RAW ファイルは変わりません。</string>
+    <string name="remove_location_when_sharing_hint">共有で送る写真には GPS の位置情報が入りません。ライブラリに保存するコピー、「ほかのアプリで編集」、動画、そのまま送る RAW ファイルは変わりません。</string>
     <string name="find">検索</string>
     <string name="find_clear">クリア</string>
     <string name="find_name">ファイル名の一部</string>
+    <plurals name="find_reading">
+        <item quantity="other">写真 %d 枚の撮影情報を読み込んでいます。読み終わるまで、カメラ、レンズ、露出では見つからないことがあります。</item>
+    </plurals>
     <string name="find_camera">カメラ</string>
     <string name="find_lens">レンズ</string>
     <string name="find_iso">ISO</string>
@@ -609,6 +612,15 @@
     <string name="focal_wide">広角、24mm 未満</string>
     <string name="focal_standard">24–70mm</string>
     <string name="focal_tele">望遠、70mm 超</string>
+    <string name="find_aperture">絞り</string>
+    <string name="aperture_wide">f/2.8 未満</string>
+    <string name="aperture_middle">f/2.8–8</string>
+    <string name="aperture_narrow">f/8 超</string>
+    <string name="find_shutter">シャッター速度</string>
+    <string name="shutter_long">1 秒以上</string>
+    <string name="shutter_slow">1/60 秒より遅い</string>
+    <string name="shutter_middle">1/60–1/500 秒</string>
+    <string name="shutter_fast">1/500 秒より速い</string>
     <string name="find_when">期間</string>
     <string name="period_any">すべて</string>
     <string name="period_week">最近 7 日</string>
@@ -651,7 +663,7 @@
     <string name="preset_skip_lens">レンズ補正</string>
     <string name="preset_skip_geometry">切り抜きと遠近</string>
     <string name="preset_skip_detail">シャープとノイズの詳細</string>
-    <string name="preset_skip_effects">ビネットと粒子の形</string>
+    <string name="preset_skip_effects">周辺光量補正と粒子の形</string>
     <string name="preset_skip_grading">カラーグレーディングの詳細</string>
     <string name="preset_skip_profile">プロファイルまたは LUT</string>
     <string name="preset_skip_masks">部分補正</string>
@@ -661,10 +673,20 @@
         <item quantity="other">プリセット %d 件をマイフィルターに追加しました。</item>
     </plurals>
     <string name="presets_not_taken">取り込めなかった設定: %s。</string>
+    <string name="export_preset">Lightroom プリセットとして保存…</string>
+    <string name="preset_saved">Lightroom プリセットとして保存しました。</string>
+    <string name="preset_left_out">含まれないもの: %s。</string>
+    <string name="preset_save_failed">プリセットを保存できませんでした。</string>
+    <string name="preset_left_lut">LUT</string>
+    <string name="preset_left_masks">マスク</string>
+    <string name="preset_left_spots">修復</string>
+    <string name="preset_left_glow">グロー</string>
+    <string name="preset_left_old_auto">以前の自動補正</string>
     <plurals name="presets_unreadable">
         <item quantity="other">%d 件のファイルには取り込めるプリセットがありませんでした。</item>
     </plurals>
     <string name="compare">比較</string>
+    <string name="compare_take_out">比較から外す</string>
     <string name="lut_problem_unreadable">ファイルを読み込めませんでした。</string>
     <string name="lut_problem_too_large">ファイルが 20 MB を超えていて、LUT としては大きすぎます。</string>
     <string name="lut_problem_not_a_lut">このファイルには LUT がありません。</string>
@@ -712,6 +734,19 @@
     <string name="backup_too_large">このライブラリは1つのバックアップに収まる大きさ（ファイル200,000個または4 GB）を超え、復元できないため、保存しませんでした。</string>
     <string name="backup_cancelled">バックアップをキャンセルし、途中までのファイルを削除しました。</string>
     <string name="backup_cancelled_left">バックアップをキャンセルしました。途中までのファイルを削除できなかったので、手動で削除してください。そのファイルからは復元できません。</string>
+    <string name="backup_cancelled_untouched">バックアップをキャンセルしました。選んだファイルは元のままです。</string>
+    <string name="backup_auto">自動バックアップ</string>
+    <string name="backup_auto_hint">選んだフォルダに Latent が自動でバックアップを保存します。週に一度、アプリを開いたときに作成します。新しい 4 つだけを残して古いものは削除し、自分で保存したバックアップには触れません。カードや、ほかのアプリが別の場所へコピーするフォルダなど、このスマートフォンがなくても残る場所を選び、バックアップファイルと同じく自分だけで保管してください。</string>
+    <string name="backup_auto_folder">フォルダ: %1$s</string>
+    <string name="backup_auto_folder_gone">バックアップ用のフォルダを今は読めません。カードやドライブを接続するか、フォルダを選び直してください。</string>
+    <string name="backup_auto_folder_refused">このフォルダを持つアプリが Latent に使い続けることを許可していないため、自動バックアップを保存できません。別のフォルダを選んでください。</string>
+    <string name="backup_auto_last">最後の自動バックアップ: %1$s</string>
+    <string name="backup_auto_none_yet">自動バックアップはまだ作成されていません。</string>
+    <string name="backup_auto_failed">最後の自動バックアップをフォルダに保存できませんでした。あとでもう一度試します。</string>
+    <string name="backup_auto_left_behind">保存を取りやめたバックアップが、保存先だったフォルダにまだ残っている可能性があります。消えたかどうかを確認できませんでした。削除するには、そのフォルダで名前が latent-backup-auto で始まるいちばん新しいファイルを探してください。</string>
+    <string name="backup_auto_choose">フォルダを選ぶ…</string>
+    <string name="backup_auto_choose_another">別のフォルダ…</string>
+    <string name="backup_auto_stop">オフにする</string>
     <string name="backup_restore_question">このバックアップを復元しますか？</string>
     <string name="backup_restore_made">%1$s に Latent %2$s で作成したバックアップです。</string>
     <string name="backup_restore_photos">このスマートフォンで見つかった写真と動画: %2$s 件中 %1$s 件</string>
@@ -750,7 +785,7 @@
     <string name="colour_pick_preparing">色の選択を準備中…</string>
     <string name="colour_pick_keys">方向キーで選択位置を動かせます。Enter または D-pad の中央ボタンで適用・キャンセルに移動します。</string>
     <string name="wb_pick_from_photo">スポイト</string>
-    <string name="wb_reset">WBリセット</string>
+    <string name="wb_reset">WBをリセット</string>
     <string name="wb_pick_hint">写真の白またはグレーの無彩色部分をタップしてホワイトバランスを合わせます。</string>
     <string name="wb_pick_value">色温度 %1$s · 色かぶり %2$s</string>
     <string name="wb_pick_invalid">明るすぎるか暗すぎるため調整できません。中間調の無彩色部分を選んでください。</string>

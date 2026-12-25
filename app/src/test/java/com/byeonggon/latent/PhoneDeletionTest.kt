@@ -69,6 +69,8 @@ class PhoneDeletionTest {
             grantLibraryAccess()
             FakeMediaStore.asked.clear()
             FakeMediaStore.unknown.clear()
+            FakeMediaStore.refuses = null
+            FakeMediaStore.types.clear()
             FakeMediaStore.install()
             val folder = File(Environment.getExternalStorageDirectory(), "DCIM/Camera").apply { mkdirs() }
             first = File(folder, "20261010_120000.jpg")
@@ -190,6 +192,69 @@ class PhoneDeletionTest {
         assertEquals(0, compose.onAllNodesWithText("휴지통으로 옮기지 못했습니다.").fetchSemanticsNodes().size)
     }
 
+    /**
+     * The system takes a request for pictures, videos and sound by their own addresses only, and refuses with an
+     * exception what it will not ask about: that is a photo not put in the trash, in the viewer and in the library.
+     */
+    @Test
+    fun saysSoWhenTheSystemWillNotAsk() {
+        FakeMediaStore.refuses = IllegalArgumentException("All requested items must be Media items")
+        open(first.name)
+        compose.onNodeWithText("삭제").performClick()
+
+        waitForText("휴지통으로 옮기지 못했습니다.")
+        assertNull(shadowOf(compose.activity).lastIntentSenderRequest)
+        assertTrue(first.exists())
+        assertNotNull(runBlocking { mediaDao.byId(ids[0]) })
+    }
+
+    @Test
+    fun saysSoInTheLibraryWhenTheSystemWillNotAsk() {
+        FakeMediaStore.refuses = SecurityException("not this caller's")
+        waitForPhotos()
+        compose.onNodeWithContentDescription(second.name).performTouchInput { longClick() }
+        compose.selectionAction("삭제").performClick()
+
+        waitForText("휴지통으로 옮기지 못했습니다.")
+        assertNull(shadowOf(compose.activity).lastIntentSenderRequest)
+        assertTrue(second.exists())
+        assertNotNull(runBlocking { mediaDao.byId(ids[1]) })
+    }
+
+    /** One file the system takes for neither picture nor video would have it refuse the whole request: the rest is asked about without it. */
+    @Test
+    fun asksAboutTheRestWhenOneIsNoPictureToTheSystem() {
+        FakeMediaStore.types[second.absolutePath] = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE
+        waitForPhotos()
+        compose.onNodeWithContentDescription(first.name).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription(second.name).performClick()
+        compose.selectionAction("삭제").performClick()
+
+        waitForText("휴지통으로 옮기지 못했습니다.")
+        assertEquals(listOf("create_trash_request" to listOf(FakeMediaStore.uriOf(first))), FakeMediaStore.asked)
+    }
+
+    /** In the viewer too: the raw file of a pair that the system will not be asked about is said not to have gone with its picture. */
+    @Test
+    fun saysInTheViewerWhenOneOfAPairIsLeftOutOfTheQuestion() {
+        val raw = File(first.parentFile, first.nameWithoutExtension + ".dng").apply { writeText("raw") }
+        runBlocking {
+            mediaDao.insert(
+                MediaItemEntity(
+                    path = raw.absolutePath, fileName = raw.name, kind = MediaKind.RAW, sizeBytes = raw.length(),
+                    capturedAt = 5_000L, importedAt = 1, origin = MediaOrigin.PHONE,
+                ),
+            )
+        }
+        FakeMediaStore.types[raw.absolutePath] = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE
+        open(first.name)
+        compose.onNodeWithText("삭제").performClick()
+
+        waitForText("휴지통으로 옮기지 못했습니다.")
+        assertEquals(listOf("create_trash_request" to listOf(FakeMediaStore.uriOf(first))), FakeMediaStore.asked)
+        assertTrue(raw.exists())
+    }
+
     @Test
     fun saysSoWhenTheSystemDoesNotKnowAPhotoOfThePhone() {
         FakeMediaStore.unknown += second.absolutePath
@@ -214,11 +279,14 @@ internal class FakeMediaStore : ContentProvider() {
         val cursor = MatrixCursor(columns)
         // Asked for one file by its path: its id. Listing the phone's photos finds nothing new.
         val path = selectionArgs?.singleOrNull()
-        if (selection?.contains(MediaStore.MediaColumns.DATA) == true && path != null && path !in unknown && File(path).exists()) cursor.addRow(arrayOf<Any>(idOf(path)))
+        if (selection?.contains(MediaStore.MediaColumns.DATA) == true && path != null && path !in unknown && File(path).exists()) {
+            cursor.addRow(columns.map { if (it == MediaStore.MediaColumns._ID) idOf(path) else types[path] ?: MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE })
+        }
         return cursor
     }
 
     override fun call(authority: String, method: String, arg: String?, extras: Bundle?): Bundle {
+        refuses?.let { throw it }
         val clip = extras!!.getParcelable("clip_data", ClipData::class.java)!!
         asked += method to List(clip.itemCount) { clip.getItemAt(it).uri }
         return Bundle().apply { putParcelable("result", request) }
@@ -234,13 +302,21 @@ internal class FakeMediaStore : ContentProvider() {
 
         /** Paths of files the system has not taken in yet, or no longer knows. */
         val unknown = HashSet<String>()
+
+        /** What the system takes a file for, by its path, where that is no picture. */
+        val types = HashMap<String, Int>()
+
+        /** What the system answers a request with instead of its question, when it will not ask. */
+        var refuses: Exception? = null
         val request: PendingIntent by lazy {
             PendingIntent.getActivity(RuntimeEnvironment.getApplication(), 0, Intent("test.SYSTEM_TRASH_QUESTION"), PendingIntent.FLAG_IMMUTABLE)
         }
 
         private fun idOf(path: String) = path.hashCode().toLong() and 0xFFFFFF
 
-        fun uriOf(file: File): Uri = Uri.withAppendedPath(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), idOf(file.absolutePath).toString())
+        /** A picture's own address: the system asks about pictures, videos and sound by theirs, not by that of any file. */
+        fun uriOf(file: File): Uri =
+            Uri.withAppendedPath(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), idOf(file.absolutePath).toString())
 
         fun install() {
             Robolectric.buildContentProvider(FakeMediaStore::class.java).create(ProviderInfo().apply { authority = MediaStore.AUTHORITY })

@@ -71,6 +71,12 @@ object PhotoEnhancer {
     }
 
     /**
+     * Where the edited picture of [photo] is written before it takes the photo's place. Hidden, but still named as a
+     * photo: shared storage only takes photos and videos in DCIM.
+     */
+    fun editedCopyOf(photo: File): File = File(photo.parentFile, ".${photo.nameWithoutExtension}-edited.${photo.extension}")
+
+    /**
      * Replaces [photo] with its edited version. The original moves to [backup], from where
      * [restoreOriginal] brings it back; editing again starts over from that original.
      */
@@ -80,9 +86,14 @@ object PhotoEnhancer {
         val original = if (kept) backup else photo
         val started = System.nanoTime()
         val bytes = editedBytes(original, edit, photo.name, JPEG_QUALITY)
-        // Hidden, but still named as a photo: shared storage only takes photos and videos in DCIM.
-        val edited = File(photo.parentFile, ".${photo.nameWithoutExtension}-edited.${photo.extension}")
-        timed("${photo.name}: write") { edited.writeBytes(bytes) }
+        val edited = editedCopyOf(photo)
+        try {
+            timed("${photo.name}: write") { edited.writeBytes(bytes) }
+        } catch (e: IOException) {
+            // Part of a picture left beside a photo would later be taken for a save cut short.
+            edited.delete()
+            throw e
+        }
 
         if (!kept) {
             backup.parentFile?.mkdirs()
@@ -96,8 +107,10 @@ object PhotoEnhancer {
         try {
             files.replace(edited, photo)
         } catch (e: IOException) {
-            edited.delete()
+            // The picture stays beside the photo's place until the photo is there again: with the original kept and
+            // no photo, it is what tells this from a photo deleted in another app, whose original is deleted too.
             runCatching { files.replace(backup, photo) }
+            if (files.exists(photo)) edited.delete()
             throw IOException("Cannot replace ${photo.name}", e)
         }
         Log.i(SAVE_LOG_TAG, "${photo.name}: saved in ${(System.nanoTime() - started) / 1_000_000} ms")

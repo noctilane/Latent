@@ -29,18 +29,21 @@ internal class SystemFilesProvider : DocumentsProvider() {
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
         val file = fileOf(documentId)
         if (!file.exists()) throw FileNotFoundException(documentId)
-        val columns = projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
+        val columns = columnsFor(projection)
         return MatrixCursor(columns).apply { addRow(row(columns, documentId, file)) }
     }
 
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
-        val columns = projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
+        val columns = columnsFor(projection)
         val folder = fileOf(parentDocumentId)
         if (!folder.isDirectory) throw FileNotFoundException(parentDocumentId)
         return MatrixCursor(columns).apply {
             folder.listFiles()!!.sortedBy { it.name }.forEach { addRow(row(columns, "$parentDocumentId/${it.name}", it)) }
         }
     }
+
+    private fun columnsFor(projection: Array<out String>?): Array<out String> =
+        if (ownColumns) OWN_COLUMNS else projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
 
     private fun row(columns: Array<out String>, documentId: String, file: File): Array<Any?> = columns.map {
         when (it) {
@@ -57,6 +60,7 @@ internal class SystemFilesProvider : DocumentsProvider() {
         documentId.startsWith(if (parentDocumentId.endsWith(":")) parentDocumentId else "$parentDocumentId/")
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
+        openFails?.let { throw it }
         val file = fileOf(documentId)
         val shut = file.exists() && !file.canRead()
         // Opened past the app's paths, and shut to them again: what is open stays readable.
@@ -68,18 +72,56 @@ internal class SystemFilesProvider : DocumentsProvider() {
         }
     }
 
+    /** As the real one: a name that is taken gets a number put before its extension. */
+    override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
+        val folder = fileOf(parentDocumentId)
+        if (!folder.isDirectory) throw FileNotFoundException(parentDocumentId)
+        var file = File(folder, displayName)
+        var number = 0
+        while (file.exists()) file = File(folder, "${displayName.substringBeforeLast('.')} (${++number}).${displayName.substringAfterLast('.')}")
+        if (!file.createNewFile()) throw FileNotFoundException(displayName)
+        return "$parentDocumentId/${file.name}"
+    }
+
+    /** As the real one: a name that is taken gets a number put before its extension, and the file is renamed to that. */
     override fun renameDocument(documentId: String, displayName: String): String {
+        beforeRename?.invoke()
         val file = fileOf(documentId)
-        val renamed = File(file.parentFile, displayName)
-        if (renamed.exists() || !file.renameTo(renamed)) throw FileNotFoundException(documentId)
-        return documentId.substringBeforeLast('/') + "/" + displayName
+        var renamed = File(file.parentFile, displayName)
+        var number = 0
+        while (renamed.exists()) renamed = File(file.parentFile, "${displayName.substringBeforeLast('.')} (${++number}).${displayName.substringAfterLast('.')}")
+        if (!file.renameTo(renamed)) throw FileNotFoundException(documentId)
+        afterRename?.invoke()
+        return documentId.substringBeforeLast('/') + "/" + renamed.name
     }
 
     override fun deleteDocument(documentId: String) {
-        if (!fileOf(documentId).deleteRecursively()) throw FileNotFoundException(documentId)
+        val file = fileOf(documentId)
+        // As the real one: a document that is not there cannot be deleted.
+        if (!file.exists() || !file.deleteRecursively()) throw FileNotFoundException(documentId)
     }
 
     companion object {
+        /** What opening any document throws, for a provider that fails in a way of its own; null for none. */
+        @Volatile
+        var openFails: Exception? = null
+
+        /** Whether the provider answers with columns of its own choosing and order, whatever was asked for: some do. */
+        @Volatile
+        var ownColumns = false
+
+        private val OWN_COLUMNS = arrayOf(
+            Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_DOCUMENT_ID, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_DISPLAY_NAME,
+        )
+
+        /** Called as a document is about to be renamed. */
+        @Volatile
+        var beforeRename: (() -> Unit)? = null
+
+        /** Called once a document has been renamed, before the provider answers: what it throws is a rename that failed after it was done. */
+        @Volatile
+        var afterRename: (() -> Unit)? = null
+
         /** Puts the provider in place of the system's, for this test. */
         fun install() {
             Robolectric.buildContentProvider(SystemFilesProvider::class.java).create(

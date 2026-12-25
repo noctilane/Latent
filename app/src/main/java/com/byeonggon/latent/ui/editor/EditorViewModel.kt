@@ -34,12 +34,14 @@ import com.byeonggon.latent.enhance.bitmapOf
 import com.byeonggon.latent.enhance.framedAs
 import com.byeonggon.latent.raw.RawRenderer
 import com.byeonggon.latent.enhance.ImportedPreset
+import com.byeonggon.latent.enhance.LightroomPreset
 import com.byeonggon.latent.data.db.LutEntity
 import com.byeonggon.latent.enhance.CubeLut
 import com.byeonggon.latent.enhance.LutLook
 import com.byeonggon.latent.enhance.LutProblem
 import com.byeonggon.latent.enhance.UnusableLutException
 import com.byeonggon.latent.data.DetectionResult
+import com.byeonggon.latent.data.holdsNothing
 import com.byeonggon.latent.enhance.DetectedKind
 import com.byeonggon.latent.enhance.Detection
 import com.byeonggon.latent.enhance.Mask
@@ -713,7 +715,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     } catch (e: UnusableLutException) {
                         if (e.line > 0) text(R.string.lut_problem_at_line, text(e.problem.label), e.line) else text(e.problem.label)
-                    } catch (e: IOException) {
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Not only IOException: what the file's provider throws comes over as it is.
                         text(LutProblem.UNREADABLE.label)
                     }
                     if (reason != null) refused += text(R.string.lut_not_imported, fileName, reason)
@@ -734,11 +739,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { edits.deleteLut(lut) }
     }
 
-    /** The name the file at [uri] goes by, for messages and as a name of last resort. */
-    private fun displayName(uri: android.net.Uri): String =
-        getApplication<Application>().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: uri.lastPathSegment.orEmpty()
+    /** The name the file at [uri] goes by, for messages and as a name of last resort: as its provider gives it, or the end of its address. */
+    private fun displayName(uri: android.net.Uri): String = try {
+        getApplication<Application>().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null)?.use { cursor ->
+            // By its name: a provider may answer with other columns than the one asked for.
+            val column = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+        }
+    } catch (e: Exception) {
+        // The provider is another app, and fails in ways of its own.
+        null
+    } ?: uri.lastPathSegment.orEmpty()
 
     /** Keeps the look the photo has now as a filter of the user's own. */
     fun saveFilter(name: String) {
@@ -761,7 +772,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     val fileName = displayName(uri)
                     val preset = try {
                         resolver.openInputStream(uri)?.use { edits.importPreset(it, fileName.substringBeforeLast('.')) }
-                    } catch (e: java.io.IOException) {
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Not only IOException: what the file's provider throws comes over as it is.
                         null
                     }
                     if (preset != null) imported += preset else unreadable++
@@ -773,6 +787,51 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 append(app.resources.getQuantityString(R.plurals.presets_added, imported.size, imported.size))
                 if (skipped.isNotEmpty()) append(' ').append(text(R.string.presets_not_taken, skipped))
                 if (unreadable > 0) append(' ').append(app.resources.getQuantityString(R.plurals.presets_unreadable, unreadable, unreadable))
+            }
+            ui.update { it.copy(message = message) }
+        }
+    }
+
+    /**
+     * Writes the look the photo has now into the file at [uri] as a Lightroom preset, named as the file is, and says
+     * what of the edit a preset has no place for. A file that could not be written is deleted again.
+     */
+    fun exportPreset(uri: android.net.Uri) {
+        val edit = ui.value.edit
+        viewModelScope.launch {
+            val resolver = getApplication<Application>().contentResolver
+            val saved = withContext(Dispatchers.IO) {
+                // Whether the file is this try's to delete: the one the dialog just made is empty, and one it emptied
+                // itself has nothing left. A preset the person chose to replace, and that was never opened, is whole.
+                var emptied = false
+                val written = try {
+                    emptied = resolver.holdsNothing(uri)
+                    // Only the ending the dialog put there goes: "Portra v1.5" keeps its dot.
+                    val name = displayName(uri).let { if (it.endsWith(".xmp", ignoreCase = true)) it.dropLast(4) else it }
+                    val preset = LightroomPreset.write(name, edit).toByteArray()
+                    resolver.openOutputStream(uri, "wt")?.use {
+                        emptied = true
+                        it.write(preset)
+                    } != null
+                } catch (e: Exception) {
+                    // Not only IOException: a document provider is another app, and what it throws comes over as it is.
+                    false
+                }
+                // Looked at again: a provider that failed after it had emptied the file leaves nothing of the old preset to keep.
+                if (!written && (emptied || resolver.holdsNothing(uri))) {
+                    try {
+                        android.provider.DocumentsContract.deleteDocument(resolver, uri)
+                    } catch (e: Exception) {
+                        // A provider says that it cannot in its own way; the empty file then stays where it is.
+                    }
+                }
+                written
+            }
+            val leftOut = LightroomPreset.leftOut(edit).joinToString(", ") { text(it.label) }
+            val message = when {
+                !saved -> text(R.string.preset_save_failed)
+                leftOut.isEmpty() -> text(R.string.preset_saved)
+                else -> text(R.string.preset_saved) + " " + text(R.string.preset_left_out, leftOut)
             }
             ui.update { it.copy(message = message) }
         }

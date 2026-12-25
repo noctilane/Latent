@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.byeonggon.latent.R
@@ -32,7 +33,7 @@ import com.byeonggon.latent.ui.common.DatesDialog
 import com.byeonggon.latent.ui.common.label
 import java.text.NumberFormat
 
-/** Searching the library: by name, camera, lens, ISO, focal length, when (up to days picked on a calendar), with a place, edited. Every change takes effect at once. */
+/** Searching the library: by name, camera, lens, ISO, focal length, aperture, shutter speed, when (up to days picked on a calendar), with a place, edited. Every change takes effect at once. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun FindSheet(state: LibraryUiState, viewModel: LibraryViewModel, onDismiss: () -> Unit) {
@@ -65,6 +66,13 @@ internal fun FindSheet(state: LibraryUiState, viewModel: LibraryViewModel, onDis
                 label = { Text(stringResource(R.string.find_name)) },
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (options.reading > 0) {
+                Text(
+                    pluralStringResource(R.plurals.find_reading, options.reading, options.reading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (options.cameras.isNotEmpty()) {
                 Group(R.string.find_camera) {
                     named(options.cameras, query.cameras) { chosen -> viewModel.updateQuery { it.copy(cameras = chosen) } }
@@ -89,6 +97,24 @@ internal fun FindSheet(state: LibraryUiState, viewModel: LibraryViewModel, onDis
                     FilterChip(
                         selected = band in query.focal,
                         onClick = { viewModel.updateQuery { it.copy(focal = it.focal.toggled(band)) } },
+                        label = { Text(stringResource(band.label)) },
+                    )
+                }
+            }
+            Group(R.string.find_aperture) {
+                ApertureBand.entries.forEach { band ->
+                    FilterChip(
+                        selected = band in query.aperture,
+                        onClick = { viewModel.updateQuery { it.copy(aperture = it.aperture.toggled(band)) } },
+                        label = { Text(stringResource(band.label)) },
+                    )
+                }
+            }
+            Group(R.string.find_shutter) {
+                ShutterBand.entries.forEach { band ->
+                    FilterChip(
+                        selected = band in query.shutter,
+                        onClick = { viewModel.updateQuery { it.copy(shutter = it.shutter.toggled(band)) } },
                         label = { Text(stringResource(band.label)) },
                     )
                 }

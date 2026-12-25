@@ -1,7 +1,7 @@
 # Checks that need a real phone
 
 Everything here passes on the JVM (Robolectric), but only a phone can say how it feels, looks and
-performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-10-23.
+performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-24.
 
 The sections run in the order of a pass on the phone after a nightly is installed: install or upgrade, import,
 library, editor (masks, HDR and phone raw files included), backup and restore, location and the map, sharing, then
@@ -109,6 +109,16 @@ a build from the computer".
 - [ ] **New.** Take the card out: the section says the folder cannot be read and offers another; an import started
       without the card fails with a message, and nothing half-copied is left in the library.
 - [ ] **New.** A card with thousands of files: note how long the listing takes compared with MTP.
+- [ ] **New (2026-12-24).** Take the card out while an import from it is copying: the import ends with a message
+      and what it had copied, and the app stays open (the reader's provider throws something of its own then,
+      which only a phone shows).
+- [ ] **New (2026-12-24).** Photos on this phone → choose a folder on a card in a reader, edit one of its photos
+      and give it a star. Take the card out and open the library: the photo is still listed (without its picture)
+      with its star; put the card back: the edit shows again. Then delete the photo from the card elsewhere and
+      come back: it is gone from the library. Not known without a phone: whether the system still calls the card's
+      volume mounted for a moment after it is out. Then format the card in the camera and put it back: the old
+      photos stay listed without pictures beside the new ones (the phone takes it for another card) until the
+      folder is unticked once; say whether that is acceptable or wants a way to clear them.
 
 ### Times
 
@@ -139,6 +149,13 @@ a build from the computer".
       the file name; the chip "Find · n conditions" beside the filters takes them off. A photo whose file says nothing
       (screenshots, downloads) is never found by a condition on it. Raw files are found by what their JPEG says;
       compare whether Sony ARW's lens names read the same way as the JPEG's.
+- [ ] **New (2026-12-24).** Find by aperture and shutter speed: after the update to the build that has them, every
+      file is read once more in the background (how long on the S24's 9,000 phone photos; thumbnails of newly added
+      photos and the trash no longer wait behind it, and leaving and coming back to the app still picks up a file
+      put into the folder meanwhile); camera and ISO find photos meanwhile as before, and 찾기 says under its
+      title how many photos are still being read, counting down, and nothing once it is done. Then the ranges find what
+      the viewer's line of details says: a phone's f/1.7 under "Wider than f/2.8", a kit lens at f/8 in the middle,
+      a tripod shot of some seconds under "1 s or longer", and whether an ARW says the same as its JPEG.
 - [ ] HEIF (a newer Sony in HEIF mode, or a phone set to HEIC): `.HIF`/`.HEIC` files show in the library with
       thumbnails, open in the viewer, edit in the editor, and "Save a copy" makes an `_edited.jpg` with the camera's
       Exif; the HEIF file itself is never changed (size and date the same), and a place found for it goes in a `.xmp`
@@ -150,6 +167,13 @@ a build from the computer".
       picture is the file as it is, a raw file only by its thumbnail. Note whether a full-size 24 MP JPEG four times at
       once is too heavy for the S24 (memory, how long until sharp), and whether zoom stays in step when the photos
       differ in shape.
+- [ ] **New (2026-12-24).** Compare with five to twelve photos selected: they stand small, three across on the phone
+      held upright and four across in a wide window, each with Pick, Reject and a ✕ at its corner and no stars; the ✕
+      takes a photo out of the screen only. At four the stars come back, at two the ✕ goes. Note whether twelve
+      full-size JPEGs open quickly enough on the S24, whether the ✕ is easy to hit without moving the picture, and
+      whether zooming twelve together stays smooth. Turning the phone keeps what was taken out.
+      After taking photos out until two are left, pinch into one: it is as sharp as when only those two were
+      opened in Compare (each is loaded again for its larger place; whether that shows as a flicker).
 - [ ] Selecting several photos: rating, paste edit, share, delete, RAW to JPEG.
 - [ ] Right click menu, with a mouse on a tablet or laptop window: open, select, paste, share, delete.
 - [ ] Albums: "Add to album" from the selection (also with the typed name of a new album: the name box could not be
@@ -174,7 +198,12 @@ a build from the computer".
       and the grid thumbnail shows the edit.
 - [ ] "Save a copy as JPEG" puts an edited JPEG in `DCIM/Latent`, with its location.
 - [ ] Deleting a phone photo shows the system's own confirmation, and the photo goes to the system trash. The viewer
-      moves on to the next photo afterwards.
+      moves on to the next photo afterwards. **Changed 2026-12-24, never seen on a phone before or after:** the
+      request used to name each photo as a file (`content://media/external/file/…`), which the system's provider
+      refuses by its source ("All requested items must be Media items"), so deleting may have closed the app; it
+      now names pictures and videos as such. Try a JPEG, a raw (`.dng` from Pro mode), a video, and several from
+      the library's selection; a refusal now shows "휴지통으로 옮기지 못했습니다." If a raw is refused, say so: the
+      system may not count it as a picture.
 
 ### Viewer and video
 
@@ -241,6 +270,22 @@ a build from the computer".
       format and tested with a hand-made file. Compare the same photo in Lightroom and here with a preset applied: the
       look should be near, not equal (the processing differs); report which settings are far off. Other apps' file
       pickers may not offer `.xmp` by type; any file can be picked.
+- [ ] **New (2026-12-24).** An `.lrtemplate` (a develop preset of Lightroom Classic before 7.3, from its
+      `Develop Presets` folder or a preset pack) through "Import Lightroom presets…": it shows up under its title with
+      the same look as the same preset converted to `.xmp` by a newer Lightroom. **Written from the layout of the
+      format and tried only with hand-made files.** An export or metadata preset (also `.lrtemplate`) is counted
+      among the files that had no preset to take.
+- [ ] **New (2026-12-24).** "Save as Lightroom preset…" (editor → Filters, enabled once the edit changes the colours):
+      the save dialog suggests `Latent.xmp`; rename it and save. The message says it was saved and, with a LUT, a
+      mask, healed spots or glow in the edit, that those are not in it. **Not tried with Lightroom itself:** import
+      the file in Lightroom Mobile or Classic (Presets → Import), check that it appears under the file's name and
+      that its sliders read as here (exposure in stops, the others in hundredths), and compare the same photo with
+      the look here and the preset there. Import it back here too: it comes back as the same look. **Unknown:**
+      whether the white balance gets through on a raw photo there. The preset carries it as `IncrementalTemperature`
+      and `IncrementalTint`, the relative scale Lightroom uses for JPEG and TIFF; for a raw file it works in kelvin,
+      and may ignore the two. Apply a warm preset to a raw and to a JPEG in Lightroom and note what each does.
+      Choosing an existing `.xmp` in the save dialog replaces it; with the folder's app gone (a card taken out
+      before the dialog answers) the old preset is still there afterwards.
 - [ ] LUTs (editor → Filters → "Import LUT…"): pick one or several `.cube` files, a usual 33-point one (a film look
       from a LUT pack) and a 65-point one. They show up in a row of their own under the filters, each on the picture;
       tapping one lays it over the photo, the "LUT intensity" slider doses it, and a filter chosen afterwards leaves it
@@ -263,6 +308,38 @@ a build from the computer".
       about 4 s, a raw exported in about 6 s on the S24 Ultra (measured); the S26 not yet.
 - [ ] Open a raw file in the editor and close it at once, then export it: the export starts without waiting for the
       editor's development to finish.
+- [ ] **New (2026-12-23, PRs #70 to #75).** Opening: an edited raw file or phone photo in the viewer shows its
+      edit from the first frame (the library's thumbnail, then the full rendering), never the unedited file for a
+      moment, also on the photos to either side while swiping; one whose stored edit cannot be read shows the file.
+      Note the time until the editor's first preview on a large raw file and a 50-megapixel JPEG, and until the
+      Filters tool's tiles are filled the first time it is opened.
+- [ ] **New.** White balance from the photo (Colour → *Pick neutral*, or `W`): on an ARW, a phone DNG and a JPEG,
+      tap a grey card or a white wall in shade: it comes out neutral and the rest plausible; a blown window and a
+      black shadow are refused with the reason and the last good sample is kept; Apply is one step of undo, Cancel
+      and Back none; *Reset WB* shows only once temperature or tint has moved.
+- [ ] **New.** Split before and after (the button on the picture, or `Y`): the divider follows the finger without
+      lag, both halves keep the crop and line up to the pixel, a slider moved meanwhile changes only the edited
+      half, and undoing back to an edit that changes no colour ends the split by itself. TalkBack reads the divider
+      and can move it.
+- [ ] **New.** Curves: the histogram behind the curve is readable without hiding the curve; the four presets and
+      two taps on a point (kept apart by more than a third of a second: nothing) behave as said.
+- [ ] **New.** Crop: 5:4 and 7:5, *Swap ratio*, *Flip vertically* (also on a photo already turned or mirrored by its
+      Exif), *Reset crop* keeping turns and straightening, and the guides (thirds, golden, diagonals, 6×6): whether
+      the diagonals and the 6×6 lines can be told from the picture, and whether the row of buttons wraps or scrolls
+      on a narrow phone at 200% text.
+- [ ] **New.** Mask overlay (Masks → *Show overlay*, or `O`): the red veil covers exactly what the mask changes,
+      tone and colour range included, on a subject, a sky, a brush, a linear and a radial mask; it keeps up with a
+      brush stroke and a dragged handle and is never the last mask's veil for a moment after another is chosen.
+      Whether its strength hides too much of the picture. *Duplicate* and *Reset adjustments* are one undo each.
+- [ ] **New.** A mask's Whites, Blacks and Vibrance, vibrance at −1 on a vivid colour too: the preview (graphics
+      processor) and the saved picture agree.
+- [ ] **New.** Vignette midpoint and feather, grain size, sharpening masking: with midpoint or feather away from 0
+      on a plain sky, no rings in the preview or the saved picture; grain at size −1, 0 and +1 on a full-size save
+      (how coarse +1 feels); masking at 1 leaves a sky's noise unsharpened and keeps edges crisp, with no step
+      between the bands of a large photo. The shaders for these were written without a phone to compile them on:
+      look in logcat for `GpuTone` and `GpuDetail` warnings, and run `GpuToneOnDeviceTest` and
+      `GpuDetailOnDeviceTest` (see the end). A Lightroom preset with a vignette midpoint, grain size and sharpening
+      masking set: compare with Lightroom, near and not equal.
 
 ### Subject and background masks (U²-Netp on LiteRT)
 
@@ -450,6 +527,22 @@ needs the app uninstalled or its data cleared. The move across package names is 
 - [ ] Rotate the phone and leave Settings while a restore runs: it carries on, and its progress and message are there
       when Settings is opened again.
 - [ ] Japanese and English: the section and the summary read well and nothing is cut off in the dialog.
+- [ ] **New (2026-12-24).** Automatic backups (자동 백업, below the two buttons): "폴더 고르기…" opens the system's
+      folder dialog; choose a new folder under Documents. The first backup is made at once: "폴더: …" and "마지막 자동
+      백업: …" show, and the Files app lists one `latent-backup-auto-YYYYMMDD-HHMM.zip` there and no `.part`. Restore
+      it with 복원… as any other. Opening the app again the same week makes no second one.
+- [ ] The same with a folder on a card or a USB drive, then with the card out: the settings say that the folder cannot
+      be read, the library opens as usual, and the next opening with the card in makes the backup. And with a folder
+      that a sync app (Drive, Syncthing, a NAS app) watches, if the folder dialog offers one: whether the rename from
+      `.part` gets through, or the settings say that the backup could not be saved.
+- [ ] Put two files named `latent-backup-auto-20250901-0000.zip` and `…-20250908-0000.zip` (as another phone would
+      have left them) and a backup saved by hand into the folder, then set the phone's date a week on and open the
+      app, five times over: of the backups the app made itself the newest four stay and its oldest is gone; the two
+      put there, the one saved by hand and any other file are untouched. Put the date back afterwards.
+- [ ] "끄기" turns them off: the folder line goes, the files stay, and a week later no new one appears. With a large
+      library, choose a folder and tap "끄기" while "백업하는 중…" still shows: no `.zip` and no `.part` is left in it.
+- [ ] Take the card with the folder out and open the app a few times within the hour: the library opens as quickly as
+      without automatic backups, and the settings keep saying that the folder cannot be read.
 
 ## 6. Location and the map
 

@@ -15,10 +15,11 @@ phone's location, and develops them: raw files included, without a cloud or an a
 - **Develops raw files**: Sony ARW with the camera's lens corrections, and the DNGs of phones such as a Galaxy's Pro
   mode with their shading corrections, and their lens's distortion where the file describes it. JPEGs are edited the
   same way.
-- **Edits** with exposure and tone curves, colour mixer and grading, texture, clarity, dehaze,
-  sharpening and noise reduction, filters (Lightroom presets and `.cube` LUTs can be imported), cropping
-  and perspective, masks (linear, radial, brush, colour range, tone range) and spot healing. Edits stay editable; a JPEG's original
-  is kept and can be restored.
+- **Edits** with exposure and tone curves, white balance (also picked from a grey spot of the photo), colour mixer
+  and grading, texture, clarity, dehaze, vignette and grain, sharpening and noise reduction, filters (Lightroom
+  presets, `.xmp` or `.lrtemplate`, and `.cube` LUTs can be imported, and a look saved as an `.xmp` preset), cropping with guides and perspective, masks (linear, radial, brush,
+  colour range, tone range) and spot healing, with the edit beside the unedited picture at any time. Edits stay
+  editable; a JPEG's original is kept and can be restored.
 - **Finds the subject** of a photo, its background or its sky, for a mask in one tap: worked out on the phone by
   models inside the app (U²-Netp for the subject, EfficientViT-Seg for the sky, on LiteRT), with nothing sent
   anywhere.
@@ -29,10 +30,12 @@ phone's location, and develops them: raw files included, without a cloud or an a
   the phone's own photos too, from the folders you choose, without ever changing them.
 - **Shows your photos on a map** (OpenStreetMap), once you turn online maps on.
 - **Backs up** albums, picks and stars, edits and versions, own filters, LUTs and the location history into one file
-  that you keep, and restores it after a reinstall or on another phone ([format](docs/BACKUP_FORMAT.md)).
+  that you keep, and restores it after a reinstall or on another phone ([format](docs/BACKUP_FORMAT.md)); once a
+  week by itself too, into a folder you choose.
 - Fits phones, foldables, tablets and laptop windows, with keyboard and mouse: arrow keys to turn pages,
-  a letter for each editing tool, `+`, `-` and `0` to zoom, `P`, `X`, `U` and `1`–`5` to cull, `J` for clipped tones, `\` to see the original,
-  and a right click on a photo for a menu.
+  a letter for each editing tool, `+`, `-` and `0` to zoom, `P`, `X`, `U` and `1`–`5` to cull, `J` for clipped
+  tones, `\` to see the original, `Y` to split before and after, `W` to pick the white balance, `O` for the crop's
+  guides or a mask's overlay, and a right click on a photo for a menu.
 
 The app speaks English, Korean and Japanese, following the phone's language.
 

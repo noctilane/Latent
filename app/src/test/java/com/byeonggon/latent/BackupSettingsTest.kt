@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -15,9 +16,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.byeonggon.latent.data.AppSettings
 import com.byeonggon.latent.data.db.FilterEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,10 +74,12 @@ class BackupSettingsTest {
     }
 
     /** What the system's file dialog was asked for, answered with [file] as the person's choice. */
-    private fun answerFileDialog(file: File): Intent {
+    private fun answerFileDialog(file: File): Intent = answerFileDialog(Uri.fromFile(file))
+
+    private fun answerFileDialog(chosen: Uri): Intent {
         val asked = shadowOf(compose.activity).nextStartedActivityForResult
         assertNotNull("No file dialog was opened", asked)
-        shadowOf(compose.activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(file)))
+        shadowOf(compose.activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(chosen))
         return asked.intent
     }
 
@@ -127,6 +132,41 @@ class BackupSettingsTest {
     }
 
     @Test
+    fun savesABackupByItselfIntoTheFolderChosenUntilItIsTurnedOff() {
+        SystemFilesProvider.install()
+        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM).parentFile, "Backups").apply { mkdirs() }
+        val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Backups")
+        try {
+            openSettings()
+            compose.onNodeWithText("자동 백업").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("최근 네 개만 남기고", substring = true).performScrollTo().assertIsDisplayed()
+            assertEquals(0, compose.onAllNodesWithText("끄기").fetchSemanticsNodes().size)
+
+            compose.onNodeWithText("폴더 고르기…").performScrollTo().performClick()
+            val asked = shadowOf(compose.activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, asked.intent.action)
+            shadowOf(compose.activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(tree))
+
+            // The first one at once, so that the person sees the folder take it.
+            waitForText("마지막 자동 백업:")
+            compose.onNodeWithText("폴더: Backups").performScrollTo().assertIsDisplayed()
+            val saved = folder.list()!!.single()
+            assertTrue(saved, saved.matches(Regex("latent-backup-auto-\\d{8}-\\d{4}\\.zip")))
+            ZipFile(File(folder, saved)).use { assertNotNull(it.getEntry("manifest.json")) }
+            assertTrue(compose.activity.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission })
+
+            compose.onNodeWithText("끄기").performScrollTo().performClick()
+            waitForText("폴더 고르기…")
+            assertEquals(0, compose.onAllNodesWithText("폴더: Backups").fetchSemanticsNodes().size)
+            // What was saved stays.
+            assertEquals(listOf(saved), folder.list()!!.toList())
+            assertNull(runBlocking { container.settings.settings.first() }.backupFolder)
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun saysSoWhenTheBackupCannotBeWritten() {
         // A place that cannot hold a file: its folder is a file.
         val blocked = File(files.root, "blocked").apply { writeText("a file, not a folder") }
@@ -140,6 +180,43 @@ class BackupSettingsTest {
         // Both buttons are back for another try.
         compose.onNodeWithText("백업…").performScrollTo().assertIsEnabled()
         compose.onNodeWithText("복원…").performScrollTo().assertIsEnabled()
+    }
+
+    /** The save dialog lets an older backup be chosen to be written over: until it has been opened it is still the only one. */
+    @Test
+    fun aBackupThatCannotBeOpenedLeavesTheOneItWasToReplace() = keepsTheOlderBackupWhenOpeningFailsWith(java.io.FileNotFoundException("gone"))
+
+    /** A document provider is another app: it also fails in ways that are no IOException. */
+    @Test
+    fun aProviderThatFailsInAWayOfItsOwnLeavesTheOlderBackupToo() = keepsTheOlderBackupWhenOpeningFailsWith(IllegalStateException("gone"))
+
+    private fun keepsTheOlderBackupWhenOpeningFailsWith(thrown: Exception) {
+        SystemFilesProvider.install()
+        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM).parentFile, "Kept").apply { mkdirs() }
+        val older = File(folder, "latent-backup-20250101-0000.zip").apply { writeText("last year's backup") }
+        val made = File(folder, "latent-backup-new.zip").apply { createNewFile() }
+        fun document(file: File) = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Kept/${file.name}")
+        try {
+            openSettings()
+            SystemFilesProvider.openFails = thrown
+
+            compose.onNodeWithText("백업…").performScrollTo().performClick()
+            answerFileDialog(document(older))
+            waitForText("백업을 저장하지 못했습니다")
+
+            assertEquals("last year's backup", older.readText())
+            compose.onNodeWithText("백업…").performScrollTo().assertIsEnabled()
+
+            // The empty file the dialog made for a new backup does not stay.
+            compose.runOnUiThread { androidx.lifecycle.ViewModelProvider(compose.activity)[com.byeonggon.latent.ui.BackupViewModel::class.java].dismissMessage() }
+            compose.onNodeWithText("백업…").performScrollTo().performClick()
+            answerFileDialog(document(made))
+            waitForText("백업을 저장하지 못했습니다")
+            compose.waitUntil(5_000) { !made.exists() }
+        } finally {
+            SystemFilesProvider.openFails = null
+            folder.deleteRecursively()
+        }
     }
 
     @Test

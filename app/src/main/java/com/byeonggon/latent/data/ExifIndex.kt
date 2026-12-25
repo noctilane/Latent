@@ -11,14 +11,29 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
 /** How a photo was taken, as far as it is searched by. */
-data class ExifSummary(val camera: String?, val lens: String?, val iso: Int?, val focalLength: Double?) {
+data class ExifSummary(
+    val camera: String?,
+    val lens: String?,
+    val iso: Int?,
+    val focalLength: Double?,
+    /** The f-number. */
+    val aperture: Double? = null,
+    /** In seconds. */
+    val exposureTime: Double? = null,
+) {
     companion object {
         val NONE = ExifSummary(null, null, null, null)
 
@@ -37,44 +52,66 @@ data class ExifSummary(val camera: String?, val lens: String?, val iso: Int?, va
                 lens = exif.getAttribute(ExifInterface.TAG_LENS_MODEL)?.trim()?.takeIf { it.isNotEmpty() },
                 iso = exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 },
                 focalLength = (if (equivalent > 0) equivalent.toDouble() else exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0.0)).takeIf { it > 0 },
+                // The two the viewer's line of details shows. A fraction over zero reads as infinite or as no number.
+                aperture = exif.getAttributeDouble(ExifInterface.TAG_F_NUMBER, 0.0).takeIf { it.isFinite() && it > 0 },
+                exposureTime = exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0).takeIf { it.isFinite() && it > 0 },
             )
         }
     }
 }
 
 /**
- * Reads the Exif that the library is searched by (camera, lens, ISO, focal length) from each file the
+ * Reads the Exif that the library is searched by (camera, lens, ISO, focal length, aperture, exposure time) from each file the
  * first time, in the background, and keeps it in the database. A file that cannot be read now is left
  * for the next time.
  */
-class ExifIndex(private val storage: LibraryStorage, private val database: AppDatabase) {
+class ExifIndex(private val storage: LibraryStorage, private val database: AppDatabase, private val read: (File) -> ExifSummary? = ExifSummary::read) {
     private companion object {
         const val BATCH = 200
         const val READERS = 4
     }
 
+    /** One read at a time: a second, of a library screen opened again, waits and then finds what the first left. */
+    private val reading = Mutex()
+    private val _left = MutableStateFlow(0)
+
+    /**
+     * How many files a read that is under way has still to look at; 0 while none is. Until then they are not found by
+     * what is read here, which Find says: after an update that adds a value, that is every file of the library.
+     */
+    val left: StateFlow<Int> = _left.asStateFlow()
+
     /** Reads what has not been read yet. Returns how many items it filled in. */
-    suspend fun run(canReadPhoneFiles: Boolean = true): Int = withContext(Dispatchers.IO) {
+    suspend fun run(canReadPhoneFiles: Boolean = true): Int = reading.withLock { read(canReadPhoneFiles) }
+
+    private suspend fun read(canReadPhoneFiles: Boolean): Int = withContext(Dispatchers.IO) {
         if (!storage.isAvailable()) return@withContext 0
         val dao = database.mediaDao()
         val permits = Semaphore(READERS)
         var filled = 0
         var after = 0L
-        while (true) {
-            ensureActive()
-            val batch = dao.withoutExif(after, BATCH)
-            if (batch.isEmpty()) break
-            after = batch.last().id
-            val read: List<Pair<MediaItemEntity, ExifSummary?>> = coroutineScope {
-                batch.map { item -> async { item to permits.withPermit { summaryOf(item, canReadPhoneFiles) } } }.awaitAll()
-            }
-            database.withTransaction {
-                for ((item, summary) in read) {
-                    if (summary == null) continue
-                    dao.setExif(item.id, summary.camera, summary.lens, summary.iso, summary.focalLength)
-                    filled++
+        try {
+            _left.value = dao.countWithoutExif()
+            while (true) {
+                ensureActive()
+                val batch = dao.withoutExif(after, BATCH)
+                if (batch.isEmpty()) break
+                after = batch.last().id
+                val read: List<Pair<MediaItemEntity, ExifSummary?>> = coroutineScope {
+                    batch.map { item -> async { item to permits.withPermit { summaryOf(item, canReadPhoneFiles) } } }.awaitAll()
                 }
+                database.withTransaction {
+                    for ((item, summary) in read) {
+                        if (summary == null) continue
+                        dao.setExif(item.id, summary.camera, summary.lens, summary.iso, summary.focalLength, summary.aperture, summary.exposureTime)
+                        filled++
+                    }
+                }
+                // Looked at, also those left for the next time.
+                _left.update { (it - batch.size).coerceAtLeast(0) }
             }
+        } finally {
+            _left.value = 0
         }
         filled
     }
@@ -83,6 +120,6 @@ class ExifIndex(private val storage: LibraryStorage, private val database: AppDa
         // A video carries no Exif.
         item.kind == MediaKind.VIDEO -> ExifSummary.NONE
         item.origin == MediaOrigin.PHONE && !canReadPhoneFiles -> null
-        else -> ExifSummary.read(File(item.path))
+        else -> read(File(item.path))
     }
 }

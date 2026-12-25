@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -57,6 +58,20 @@ data class AppSettings(
      * gave it (a tree `content:` URI); null until one is picked. Kept on this phone only: its access is.
      */
     val cardFolder: String? = null,
+    /**
+     * The folder the app saves a backup into by itself now and then, as the system's folder dialog gave it (a tree
+     * `content:` URI); null while it does not. Kept on this phone only: its access is.
+     */
+    val backupFolder: String? = null,
+    /** The time the last backup the app made by itself is of, in milliseconds since 1970; 0 before the first. */
+    val automaticBackupAt: Long = 0,
+    /**
+     * The backups this installation wrote by itself into [automaticBackupsFolder] and has not deleted since, each
+     * name with the mark of what was written under it ([com.byeonggon.latent.backup.BackupMark]): the only whole
+     * backups it ever deletes, and only while they still hold that. Kept on this phone only, as the folder is.
+     */
+    val automaticBackups: Map<String, String> = emptyMap(),
+    val automaticBackupsFolder: String? = null,
 ) {
     fun exportOptions() = ExportOptions(jpegQuality.coerceIn(1, 100), removeLocationWhenSharing)
 
@@ -100,6 +115,11 @@ class SettingsRepository(private val context: Context) {
             preferences[REMOVE_LOCATION_WHEN_SHARING] = next.removeLocationWhenSharing
             if (next.cameraZoneId == null) preferences.remove(CAMERA_ZONE_ID) else preferences[CAMERA_ZONE_ID] = next.cameraZoneId
             if (next.cardFolder == null) preferences.remove(CARD_FOLDER) else preferences[CARD_FOLDER] = next.cardFolder
+            if (next.backupFolder == null) preferences.remove(BACKUP_FOLDER) else preferences[BACKUP_FOLDER] = next.backupFolder
+            preferences[AUTOMATIC_BACKUP_AT] = next.automaticBackupAt
+            // A name has no slash in it, so the first one parts it from its mark.
+            preferences[AUTOMATIC_BACKUPS] = next.automaticBackups.mapTo(HashSet()) { (name, mark) -> "$name/$mark" }
+            if (next.automaticBackupsFolder == null) preferences.remove(AUTOMATIC_BACKUPS_FOLDER) else preferences[AUTOMATIC_BACKUPS_FOLDER] = next.automaticBackupsFolder
         }
     }
 
@@ -125,6 +145,11 @@ class SettingsRepository(private val context: Context) {
             jpegQuality = this[JPEG_QUALITY] ?: defaults.jpegQuality,
             removeLocationWhenSharing = this[REMOVE_LOCATION_WHEN_SHARING] ?: defaults.removeLocationWhenSharing,
             cardFolder = this[CARD_FOLDER],
+            backupFolder = this[BACKUP_FOLDER],
+            automaticBackupAt = this[AUTOMATIC_BACKUP_AT] ?: defaults.automaticBackupAt,
+            // One noted without a mark is known by name only, which is not enough to delete it by: it stays.
+            automaticBackups = this[AUTOMATIC_BACKUPS]?.associate { it.substringBefore('/') to it.substringAfter('/', "") } ?: defaults.automaticBackups,
+            automaticBackupsFolder = this[AUTOMATIC_BACKUPS_FOLDER],
         )
     }
 
@@ -148,5 +173,9 @@ class SettingsRepository(private val context: Context) {
         val JPEG_QUALITY = intPreferencesKey("jpeg_quality")
         val REMOVE_LOCATION_WHEN_SHARING = booleanPreferencesKey("remove_location_when_sharing")
         val CARD_FOLDER = stringPreferencesKey("card_folder")
+        val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
+        val AUTOMATIC_BACKUP_AT = longPreferencesKey("automatic_backup_at")
+        val AUTOMATIC_BACKUPS = stringSetPreferencesKey("automatic_backups")
+        val AUTOMATIC_BACKUPS_FOLDER = stringPreferencesKey("automatic_backups_folder")
     }
 }
