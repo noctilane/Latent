@@ -3,6 +3,9 @@ package com.byeonggon.latent.data
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.exifinterface.media.ExifInterface
+import com.byeonggon.latent.enhance.Adjustments
+import com.byeonggon.latent.enhance.PhotoEdit
+import com.byeonggon.latent.raw.RawCache
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -19,8 +22,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -120,5 +129,80 @@ class ThumbnailsTest {
 
         assertFalse(before.exists())
         assertTrue(after.exists())
+    }
+
+    @Test
+    fun drawsAPhotoAsLargeAsThePlaceItIsFor() {
+        val photo = file("photo.jpg", jpeg(3000, 2000, 0xFF406080.toInt()))
+        fun shortSideFor(place: Int) = runBlocking { thumbnails.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = place) }!!
+            .let { minOf(it.width, it.height) }
+
+        assertEquals(1000, shortSideFor(1000))
+        // No smaller than the thumbnail, which is what is shown until it is drawn.
+        assertEquals(400, shortSideFor(120))
+        // No larger than is drawn at most, however large the place.
+        assertEquals(Thumbnails.MOST_DRAWN, shortSideFor(4000))
+        // Kept nowhere: the thumbnail of the grid is another picture.
+        assertFalse(thumbnails.fileFor(photo.path, photo.length()).exists())
+    }
+
+    @Test
+    fun drawsAPhotoForItsPlaceTurnedTheWayTheCameraWasHeldAndWithItsEdit() {
+        val photo = file("portrait.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+        ExifInterface(photo).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            saveAttributes()
+        }
+        val brighter = PhotoEdit(Adjustments(exposure = 1.5f)).toJson()
+
+        val asItIs = runBlocking { thumbnails.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 600) }!!
+        val edited = runBlocking { thumbnails.drawn(photo, brighter, applyEdit = true, raw = false, shortSide = 600) }!!
+
+        assertTrue("${asItIs.width}x${asItIs.height}", asItIs.height > asItIs.width)
+        assertTrue("${edited.width}x${edited.height}", edited.height > edited.width)
+        assertEquals(600, edited.width)
+        val green = { bitmap: Bitmap -> bitmap.getPixel(bitmap.width / 2, bitmap.height / 2) shr 8 and 0xFF }
+        assertTrue("${green(asItIs)} to ${green(edited)}", green(edited) > green(asItIs) + 40)
+    }
+
+    @Test
+    fun drawsNothingOfAPhotoWhoseEditCannotBeRead() {
+        // Without its edit it would be another picture than the one the person made of it.
+        val photo = file("photo.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+        assertNull(runBlocking { thumbnails.drawn(photo, edit = "{not an edit", applyEdit = true, raw = false, shortSide = 600) })
+    }
+
+    @Test
+    fun drawsAPhotoForItsPlaceWhileTheThumbnailsThreadIsBusy() {
+        // The thread that makes thumbnails is held up by a raw file that takes long to read, as it is by a library of
+        // photos whose thumbnails are still to be made.
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = Thumbnails(RuntimeEnvironment.getApplication(), RawCache { _, _ ->
+            started.countDown()
+            release.await()
+            throw IOException("not a raw file")
+        })
+        val raw = file("slow.dng.tiff", ByteArray(64))
+        val photo = file("photo.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+        val waiting = thread { runBlocking { slow.of(raw, raw.length(), raw = true) } }
+        try {
+            assertTrue(started.await(10, TimeUnit.SECONDS))
+
+            // On a thread of its own: one that waited for the thumbnails' thread would not come back to be told so.
+            val drawing = CompletableFuture.supplyAsync {
+                runBlocking { slow.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 600) }
+            }
+            val drawn = try {
+                drawing.get(10, TimeUnit.SECONDS)
+            } catch (_: TimeoutException) {
+                null
+            }
+
+            assertEquals(600, drawn?.let { minOf(it.width, it.height) })
+        } finally {
+            release.countDown()
+            waiting.join()
+        }
     }
 }

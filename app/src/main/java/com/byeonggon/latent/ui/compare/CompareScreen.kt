@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,14 +53,17 @@ import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
 import com.byeonggon.latent.ui.common.SafeInsets
 import com.byeonggon.latent.ui.common.ZoomableBox
+import com.byeonggon.latent.ui.common.rememberFittedModel
 import com.byeonggon.latent.ui.common.rememberMediaModel
 import com.byeonggon.latent.ui.common.rememberThumbnailModel
 import com.byeonggon.latent.ui.common.rememberWindowLayout
 import com.byeonggon.latent.ui.common.rememberZoomState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The most photos that are set side by side with their stars: more would be too small to tell apart. */
 const val MOST_COMPARED = 4
@@ -141,17 +146,42 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
                         key(item.id, across, rows.size) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             ZoomableBox(resetKey = ids, state = zoom) {
-                                AsyncImage(
-                                    // Raw files and non-destructively edited photos are rendered through their thumbnail pipeline.
-                                    model = if (item.kind == MediaKind.PHOTO && !(item.editsAsSettings && item.edit != null)) {
-                                        rememberMediaModel(item)
-                                    } else {
-                                        rememberThumbnailModel(item)
-                                    },
-                                    contentDescription = item.fileName,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                if (item.kind == MediaKind.PHOTO && !(item.editsAsSettings && item.edit != null)) {
+                                    AsyncImage(
+                                        model = rememberMediaModel(item),
+                                        contentDescription = item.fileName,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    // A raw file, a photo whose edit is kept as settings, or a video is not shown as
+                                    // its file is. A video is its thumbnail. Of a photo the thumbnail is there at once
+                                    // where the library has made one, and over it comes the photo drawn for the size
+                                    // of its place, as other photos are: they are here to be told apart by their
+                                    // detail. A thumbnail not made yet is not waited for: drawing the photo twice
+                                    // would only keep the larger one back.
+                                    val video = item.kind == MediaKind.VIDEO
+                                    val thumbnails = LocalContext.current.appContainer.thumbnails
+                                    val made by produceState(video, item.thumbnailPath, item.sizeBytes, item.edit) {
+                                        if (!video) value = withContext(Dispatchers.IO) { thumbnails.fileFor(item.thumbnailPath, item.sizeBytes, item.edit).exists() }
+                                    }
+                                    if (made) {
+                                        AsyncImage(
+                                            model = rememberThumbnailModel(item),
+                                            contentDescription = if (video) item.fileName else null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                    if (!video) {
+                                        AsyncImage(
+                                            model = rememberFittedModel(item),
+                                            contentDescription = item.fileName,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
                             }
                             // Two are the fewest there is anything to compare between.
                             if (items.size > 2) {

@@ -135,6 +135,23 @@ fun rememberThumbnailModel(item: MediaItemEntity): ImageRequest {
     }
 }
 
+/**
+ * A request for a photo that is not shown as its file is, a raw file or one whose edit is kept as settings, drawn
+ * for the size of its place ([Fitted]): larger than its thumbnail, and so not ready as soon.
+ */
+@Composable
+fun rememberFittedModel(item: MediaItemEntity): ImageRequest {
+    val context = LocalContext.current
+    val edit = item.edit
+    val applyEdit = item.editsAsSettings
+    return remember(item.path, item.sizeBytes, item.kind, edit, applyEdit) {
+        ImageRequest.Builder(context)
+            .data(Fitted(Thumbnail(item.path, item.sizeBytes, edit, applyEdit = applyEdit, raw = item.kind == MediaKind.RAW)))
+            .memoryCacheKey("fitted:${item.path}#${item.sizeBytes}${edit?.let { "#$it" } ?: ""}")
+            .build()
+    }
+}
+
 /** Whether the app may manage the library on shared storage; re-checked whenever the screen resumes. */
 @Composable
 fun rememberStorageAccess(): Boolean {

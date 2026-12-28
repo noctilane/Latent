@@ -41,7 +41,7 @@ a build from the computer".
   vignette midpoint and feather, grain size and sharpening masking are fine (no rings); the Lightroom presets are
   fine; the editor features of #70 to #75 (white balance from the photo, split compare, the curve's histogram, crop
   ratios and flips, the mask overlay) are fine; Compare with five to twelve photos is fine but **raw files load
-  slowly** in it. Deleting another app's photo works, with the system's question; the photo is then in Samsung
+  slowly** in it (changed since: see Compare under "Viewing"). Deleting another app's photo works, with the system's question; the photo is then in Samsung
   Gallery's trash and **not in Latent's, where the owner expects it too** (changed since: see "Photos on this
   phone"). Not tried: the update
   (the phone has the app from the store, which a nightly cannot install over), the automatic backups (the owner
@@ -180,9 +180,16 @@ a build from the computer".
 - [ ] Compare (select two to four photos, "Compare" in the selection bar): two stand one above the other on a phone
       and side by side in a wide window, three or four in two rows; pinching or double tapping one zooms and moves all
       of them together; Pick, Reject and stars work under each photo (a raw and JPEG pair is flagged together); the
-      picture is the file as it is, a raw file only by its thumbnail. Note whether a full-size 24 MP JPEG four times at
-      once is too heavy for the S24 (memory, how long until sharp), and whether zoom stays in step when the photos
-      differ in shape.
+      picture is the file as it is, a raw file or an edit kept as settings drawn for the size of its place. Note
+      whether a full-size 24 MP JPEG four times at once is too heavy for the S24 (memory, how long until sharp), and
+      whether zoom stays in step when the photos differ in shape.
+- [ ] **New (2026-12-28).** Raw files in Compare (the owner, 2026-12-28: they loaded slowly). Each was the grid's
+      400-pixel thumbnail, made in turn on the one slow thread that also makes the library's thumbnails; now the
+      thumbnail shows at once where there is one, and the photo drawn for its place comes over it, one photo at a
+      time. Nothing of this was timed on a phone. Note, with two and with twelve raw files, some edited: how long
+      until the first picture and until the sharp one, right after an import (no thumbnails yet) and later; that a
+      raw file held upright stands upright; that an edited one shows its edit; that the sharp picture comes without
+      a jump in place or colour; and that a `.dng.tiff` and a video still show.
 - [ ] **New (2026-12-24).** Compare with five to twelve photos selected: they stand small, three across on the phone
       held upright and four across in a wide window, each with Pick, Reject and a ✕ at its corner and no stars; the ✕
       takes a photo out of the screen only. At four the stars come back, at two the ✕ goes. Note whether twelve

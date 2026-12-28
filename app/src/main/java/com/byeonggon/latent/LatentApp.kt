@@ -38,6 +38,7 @@ import com.byeonggon.latent.location.TimelineImporter
 import com.byeonggon.latent.map.MapTiles
 import com.byeonggon.latent.map.OnlineAccess
 import com.byeonggon.latent.raw.RawCache
+import com.byeonggon.latent.ui.common.FittedFetcher
 import com.byeonggon.latent.ui.common.ThumbnailFetcher
 import java.io.File
 
@@ -56,6 +57,7 @@ class LatentApp : Application(), SingletonImageLoader.Factory {
             .components {
                 add(VideoFrameDecoder.Factory())
                 add(ThumbnailFetcher.Factory(container.thumbnails))
+                add(FittedFetcher.Factory(container.thumbnails))
             }
             .build()
 }

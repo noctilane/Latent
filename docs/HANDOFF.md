@@ -153,7 +153,6 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
-| Claude Code (cloud) | Compare: a raw file, or a photo whose edit is kept as settings, is drawn for the size of its place instead of from its 400-pixel thumbnail, off the thumbnail thread (the owner, 2026-12-28: raw files load slowly there). Its thumbnail shows meanwhile where there is one. | `claude/kind-turing-j6vfzj` | `data/Thumbnails.kt`, `ui/common/ThumbnailFetcher.kt`, `ui/common/Common.kt`, `ui/compare/CompareScreen.kt`, `LatentApp.kt`, their tests, `docs/DEVICE_CHECKS.md` | 2026-12-28 |
 | Claude Code (cloud) | The owner's standard of 2026-12-28 written down: a release waits for eight things of basic behaviour on a phone and nothing else, and a finding that needs something outside the app to fail first asks only for a way back that works. Documents only; `REVIEW_GUIDE.md` is among them, which Antigravity looks after. | `claude/kind-turing-j6vfzj` | `docs/SMOKE_TEST.md`, `docs/RELEASES.md`, `docs/DEVICE_CHECKS.md`, `docs/REVIEW_GUIDE.md` | 2026-12-28 |
 
 ## For Codex
@@ -454,8 +453,9 @@ On `nightly-20261226-633`; the rest of the report is in `docs/DEVICE_CHECKS.md` 
   of it: the checks on a phone (`docs/DEVICE_CHECKS.md`, "Photos on this phone"), above all whether One UI tells an
   app of another app's files in its trash; a video in the trash has no picture; and a photo that the system puts
   back under another name, its place being taken, comes back as a new photo without its edit.
-- **Compare: raw files load slowly.** Each is developed in full for its tile. To look at: the embedded preview
-  first, the development after it, as the viewer does.
+- ~~**Compare: raw files load slowly.**~~ Done 2026-12-28 as far as tests show (see *Done*): not timed on a phone.
+  If it is still slow there, what is left is the raw file's own decode for an edited one, which the viewer waits
+  for too.
 
 ### Storage audit 2026-12-24 — what a step that fails part way leaves behind (open)
 
@@ -762,6 +762,7 @@ without those temporary files. None use private photos.
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
+| 2026-12-28 | Claude Code (cloud) | Compare draws a raw file, or a photo whose edit is kept as settings, for the size of its place (the owner: raw files loaded slowly there). It was the grid's 400-pixel thumbnail, made in turn on the one low-priority thread that also makes the library's thumbnails; now `Thumbnails.drawn` draws it up to 1600 pixels on the short side off that thread, one at a time, with the thumbnail under it meanwhile where there is one, and the thumbnail's path as before when it cannot be drawn. Tests seen failing first (`CompareRawTest`, 400 pixels drawn; `ThumbnailsTest`, with the drawing put on the thumbnails' thread). **Not timed on a phone; needs review** (a lock and a dispatcher). | `claude/kind-turing-j6vfzj` |
 | 2026-12-28 | Claude Code (cloud) | A photo of another app deleted in Latent is in Latent's trash too (the owner: deleted here, it must be to be had back here). Its entry follows the system's trash, where the file stays: in the trash here with its edit and stars while the system keeps it (`path` where, `trashedFrom` where it was), back in the library when the file is back in its place, dropped when the system has it no longer; put back and deleted for good from Latent's trash by the system's own question. `Trash` leaves such entries alone (its delete would have taken the folder of the other app). No change to the database's layout. Tried against a stand-in for MediaStore only: the phone checks are open. **Needs review** (asks the system to delete photos; could lose an edit). | [#78](https://github.com/noctilane/Latent/pull/78) |
 | 2026-12-25 | Claude Code (cloud) | After the six editor pull requests of 2026-12-23: their changelog entries, phone checks and wording; find by aperture and shutter speed (Room 13 to 14); automatic backups into a chosen folder, known again by their length and SHA-256; Compare with up to twelve photos; Lightroom presets written and `.lrtemplate` read; and what a step that fails part way leaves behind (the storage audit SA-01, SA-03 in part, SA-04, SA-05 below under *For Claude Code*). Reviewed by Antigravity (supplemental, at `b2f172f`) and by Codex in four rounds (LGTM at `9531c69`, with two P3 follow-ups that the last commit answers and Codex has not read). Merged on the owner's word of 2026-12-25. Unverified on a phone: the items added to `docs/DEVICE_CHECKS.md`. | [#77](https://github.com/noctilane/Latent/pull/77) |
 | 2026-12-23 | Claude Code (cloud) | The three agents are peers in authoring (owner's decision): any area once claimed on the board, Antigravity through Gemini 4 Hydrogen on `agy/` without an item assigned by the owner, and "another agent's area" off the mandatory-review list; who reviews whom, Hydrogen's level as a reviewer and the model names are unchanged. Antigravity's review LGTM with two nits left open (its model and effort unverified); merged on the owner's word before Codex had reviewed | [PR #76](https://github.com/noctilane/Latent/pull/76), merged `01a1f58` |

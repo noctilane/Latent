@@ -88,6 +88,9 @@ Smaller improvements after the first release: editing, consistency of the interf
 
 ### Fixed
 
+- **Raw files in Compare** are drawn for the size of their place, as other photos are, and no longer wait their
+  turn behind the library's thumbnails; they were the grid's small thumbnail, enlarged. The same goes for a photo
+  whose edit is kept as settings.
 - **A photo of another app that is deleted in Latent is in Latent's trash too**, with its edit, stars and flag, and
   is put back or deleted for good from there. The file itself stays where the phone keeps deleted photos (its
   gallery shows it as well), and the phone asks before it is put back or deleted. Before, such a photo was only in
