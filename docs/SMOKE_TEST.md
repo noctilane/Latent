@@ -14,8 +14,8 @@ the update is tried from nightly to nightly.
 3. **Viewing.** A JPEG, a raw file and a video open, and swiping goes from one to the next.
 4. **Editing.** Change a photo and save it: opened again it is the picture that was previewed, and the original can
    be had back.
-5. **Deleting.** A photo of the library goes to the trash and comes back from it. A photo of another app is deleted
-   after the system's question.
+5. **Deleting.** A photo of the library goes to the trash and comes back from it. A photo of another app goes
+   there too, after the phone's question, and comes back from it with its edit.
 6. **Backup.** *Back up…* makes a file, and *Restore…* of that file finds every photo in its summary (then
    *Cancel*).
 7. **Sharing.** A photo goes to another app.
