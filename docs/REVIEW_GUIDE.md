@@ -37,6 +37,13 @@ not the worst thing the code could do in theory.
    to make sure a finding is read.
 6. **Device-only questions** (scoped storage across reinstalls, a provider's behaviour, GPU drivers) are reported as
    unverified candidates with the check that would settle them, not as P-levelled defects.
+7. **Inside or outside** (the owner, 2026-12-28). What the app does wrong by itself is rated as above. Where the
+   harm needs something outside the app to go wrong first (another app writing into a folder the app uses, a card
+   or drive taken out part way, a provider that fails or answers wrongly), ask only whether the app has a way back
+   and whether that way works: if it does, a finding that asks for more is P3 at most and a follow-up, and is not
+   reproduced by a test provider made to misbehave in ever finer ways. This does not lower a finding in which a
+   photo or an original of the library is lost on a path a person takes without doing anything unusual. The
+   automatic backup holds the database and settings and no photo: its corners weigh accordingly.
 
 ## In the review
 

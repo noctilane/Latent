@@ -1,17 +1,23 @@
 # Checks that need a real phone
 
 Everything here passes on the JVM (Robolectric), but only a phone can say how it feels, looks and
-performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-24.
+performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-28.
+
+**None of this holds a release back** (the owner, 2026-12-28): a release waits for the eight things of basic
+behaviour in [`SMOKE_TEST.md`](SMOKE_TEST.md) and nothing else. This list is for looking closer at what a change
+touched. The checks that need a card are for whoever has a phone with a slot, and those that try what happens when
+something outside the app fails (a card taken out, another app's files) are worth a look only where no JVM test
+shows the way back working.
 
 The sections run in the order of a pass on the phone after a nightly is installed: install or upgrade, import,
 library, editor (masks, HDR and phone raw files included), backup and restore, location and the map, sharing, then
-settings and screens. Each check says what to do, then what should happen. The short pass after every nightly is
-[`SMOKE_TEST.md`](SMOKE_TEST.md); this is the long list behind it.
+settings and screens. Each check says what to do, then what should happen. The short pass that a release waits
+for is [`SMOKE_TEST.md`](SMOKE_TEST.md); this is the long list behind it.
 
 **New** marks a check of something no nightly up to `nightly-20261022-219` had: it comes with the next nightly
 (the first since pull requests #13 and #17 to #29).
 
-The command that reads the phone's log while going through is at the top of `SMOKE_TEST.md`.
+The command that reads the phone's log while going through is at the end of `SMOKE_TEST.md`.
 
 A nightly is a release build signed with the release key. The tests that run on a phone (`*OnDeviceTest`) and
 `adb shell run-as` need the debug build from the computer. That is another app, "Latent Debug"
@@ -30,6 +36,15 @@ a build from the computer".
   fine (2026-10-27).
 
 ## Owner-reported results
+
+- **2026-12-28, the owner's phone**, `nightly-20261226-633` (`main` at `c37d9c5`, with pull requests #70 to #77):
+  vignette midpoint and feather, grain size and sharpening masking are fine (no rings); the Lightroom presets are
+  fine; the editor features of #70 to #75 (white balance from the photo, split compare, the curve's histogram, crop
+  ratios and flips, the mask overlay) are fine; Compare with five to twelve photos is fine but **raw files load
+  slowly** in it. Deleting another app's photo works, with the system's question; the photo is then in Samsung
+  Gallery's trash and **not in Latent's, where the owner expects it too** (on the board). Not tried: the update
+  (the phone has the app from the store, which a nightly cannot install over), the automatic backups (the owner
+  does not count them among what needs a phone) and everything with a card. The boxes below are not ticked from this.
 
 - **2026-10-23, SC-57G**, `latent-0.1.0-nightly.20261023-347-arm64-v8a`: the owner reviewed the
   [33-item summary](device-results/2026-10-23-sc-57g.md): **27 working, 1 failed, 5 unverified**.

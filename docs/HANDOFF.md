@@ -153,6 +153,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
+| Claude Code (cloud) | The owner's standard of 2026-12-28 written down: a release waits for eight things of basic behaviour on a phone and nothing else, and a finding that needs something outside the app to fail first asks only for a way back that works. Documents only; `REVIEW_GUIDE.md` is among them, which Antigravity looks after. | `claude/kind-turing-j6vfzj` | `docs/SMOKE_TEST.md`, `docs/RELEASES.md`, `docs/DEVICE_CHECKS.md`, `docs/REVIEW_GUIDE.md` | 2026-12-28 |
 
 ## For Codex
 
@@ -443,6 +444,22 @@ corrected three details in Argon's account (the crop's largest side is 16, not 1
   frame, a choice to make on the owner's files.
 
 ## For Claude Code
+
+### From the owner's phone, 2026-12-28 (open)
+
+On `nightly-20261226-633`; the rest of the report is in `docs/DEVICE_CHECKS.md` under the owner's results.
+
+- **A photo of another app deleted in Latent is in the system's trash only** (Samsung Gallery shows it), and the
+  owner expects it in Latent's trash too. Today the entry is dropped once the file is gone
+  (`PhoneLibrary.listFrom`), and with it the edit and the stars Latent kept for the photo, which a restore from the
+  gallery's trash does not bring back. To do: keep the entry as one in the trash (`trashedAt`, `trashedFrom`) with
+  the system's address of the file, show it in Latent's trash, restore through the system's own request
+  (`MediaStore.createTrashRequest(…, false)`), take a restore made elsewhere as one, and drop the entry when the
+  system has emptied its trash. The file stays the system's to keep: it is another app's. **Not known without a
+  phone:** whether an app with only `READ_MEDIA_IMAGES` is told of another app's trashed files
+  (`QUERY_ARG_MATCH_TRASHED`), which decides how the two trashes are kept in step.
+- **Compare: raw files load slowly.** Each is developed in full for its tile. To look at: the embedded preview
+  first, the development after it, as the viewer does.
 
 ### Storage audit 2026-12-24 — what a step that fails part way leaves behind (open)
 
