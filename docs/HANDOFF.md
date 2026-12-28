@@ -153,6 +153,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
+| Claude Code (cloud) | Compare: a raw file, or a photo whose edit is kept as settings, is drawn for the size of its place instead of from its 400-pixel thumbnail, off the thumbnail thread (the owner, 2026-12-28: raw files load slowly there). Its thumbnail shows meanwhile where there is one. | `claude/kind-turing-j6vfzj` | `data/Thumbnails.kt`, `ui/common/ThumbnailFetcher.kt`, `ui/common/Common.kt`, `ui/compare/CompareScreen.kt`, `LatentApp.kt`, their tests, `docs/DEVICE_CHECKS.md` | 2026-12-28 |
 | Claude Code (cloud) | The owner's standard of 2026-12-28 written down: a release waits for eight things of basic behaviour on a phone and nothing else, and a finding that needs something outside the app to fail first asks only for a way back that works. Documents only; `REVIEW_GUIDE.md` is among them, which Antigravity looks after. | `claude/kind-turing-j6vfzj` | `docs/SMOKE_TEST.md`, `docs/RELEASES.md`, `docs/DEVICE_CHECKS.md`, `docs/REVIEW_GUIDE.md` | 2026-12-28 |
 
 ## For Codex
