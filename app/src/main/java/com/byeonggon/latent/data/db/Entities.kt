@@ -124,6 +124,12 @@ data class MediaItemEntity(
      */
     val editsAsSettings: Boolean get() = kind == MediaKind.RAW || origin == MediaOrigin.PHONE || isHeif
 
+    /**
+     * The path its thumbnail is kept under: where the file is, or for a photo of another app in the system's trash,
+     * where the app cannot read it, where it was when its thumbnail was made.
+     */
+    val thumbnailPath: String get() = if (origin == MediaOrigin.PHONE) trashedFrom ?: path else path
+
     /** Whether the file is a HEIF picture (HEIC, HIF), which the app reads and draws but does not write. */
     val isHeif: Boolean get() = isHeifName(fileName)
 

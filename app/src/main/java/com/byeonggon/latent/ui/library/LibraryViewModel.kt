@@ -136,7 +136,10 @@ data class LibraryUiState(
     val findOptions: FindOptions = FindOptions(),
     /** Set while the person is choosing which folders of the phone to list. */
     val phoneChoice: PhoneFolderChoice? = null,
-    /** Photos of other apps picked out for deletion: the system asks the person, with this, before it does. */
+    /**
+     * Photos of other apps picked out to be deleted, or in the trash to be put back or deleted for good: the system
+     * asks the person, with this, before it does any of it.
+     */
     val deleteRequest: IntentSender? = null,
 )
 
@@ -285,8 +288,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val thumbnails = container.thumbnails
         // Photos of other apps are many and come in their own time, as the grid asks for them; only the newest are made ahead.
         val (library, phone) = mediaDao.all().filter { it.kind != MediaKind.VIDEO }.partition { it.origin == MediaOrigin.LIBRARY }
-        val photos = (library + phone.sortedByDescending { it.capturedAt }.take(PHONE_THUMBNAILS_AHEAD)).sortedByDescending { it.capturedAt }
-        thumbnails.keepOnly((library + phone).map { thumbnails.fileFor(it.path, it.sizeBytes, it.edit) })
+        // What the system keeps in its trash cannot be read there: it keeps the thumbnail it has and gets no new one.
+        val readable = phone.filter { it.trashedAt == null }
+        val photos = (library + readable.sortedByDescending { it.capturedAt }.take(PHONE_THUMBNAILS_AHEAD)).sortedByDescending { it.capturedAt }
+        thumbnails.keepOnly((library + phone).map { thumbnails.fileFor(it.thumbnailPath, it.sizeBytes, it.edit) })
         for (photo in photos) {
             ensureActive()
             thumbnails.of(
@@ -318,25 +323,59 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         // what is in the app's trash is said to be there; the person's answer to the system is still to come.
         val allAsked = phone.isEmpty() || run {
             val phonePartners = if (current.stacked) mediaDao.byIds(phone.mapNotNull { current.partners[it.id] }) else emptyList()
-            requestDeletion(phone + phonePartners.filter { partner -> partner.origin == MediaOrigin.PHONE && phone.none { it.id == partner.id } })
+            askTheSystem(Asked.TO_TRASH, phone + phonePartners.filter { partner -> partner.origin == MediaOrigin.PHONE && phone.none { it.id == partner.id } })
         }
-        listOfNotNull(
-            plural(R.plurals.trashed_count, own.size).takeIf { own.isNotEmpty() },
-            text(R.string.trash_failed).takeUnless { allAsked },
-        ).joinToString(" ").ifEmpty { null }
+        done(R.plurals.trashed_count, own.size, R.string.trash_failed, allAsked)
     }
 
-    /** Asks the system to put [items] in its trash; whether it knew every one of them. */
-    private suspend fun requestDeletion(items: List<MediaItemEntity>): Boolean {
-        val (request, all) = withContext(Dispatchers.IO) { container.phoneLibrary.trashRequest(items.map { it.path }) }
-        if (request != null) activity.update { it.copy(deleteRequest = request) }
+    /** What the system was asked to do with photos of other apps, of which it answers only that it is done with the question. */
+    private enum class Asked { TO_TRASH, TO_PUT_BACK, TO_DELETE }
+
+    private var asked: Pair<Asked, List<Long>>? = null
+
+    /**
+     * Asks the system to put [items] in its trash, or to put back or delete for good those that are there; whether
+     * it knew every one of them.
+     */
+    private suspend fun askTheSystem(what: Asked, items: List<MediaItemEntity>): Boolean {
+        val paths = items.map { it.path }
+        val (request, all) = withContext(Dispatchers.IO) {
+            when (what) {
+                Asked.TO_TRASH -> container.phoneLibrary.trashRequest(paths)
+                Asked.TO_PUT_BACK -> container.phoneLibrary.restoreRequest(paths)
+                Asked.TO_DELETE -> container.phoneLibrary.deleteRequest(paths)
+            }
+        }
+        if (request != null) {
+            asked = what to items.map { it.id }
+            activity.update { it.copy(deleteRequest = request) }
+        }
         return all
     }
 
-    /** The system has dealt with the request to delete photos of other apps; the library drops those that are gone. */
+    /**
+     * The system has dealt with the question about photos of other apps. The library follows what it did, whatever
+     * the person answered, and says how many of the photos asked about went where they were to go.
+     */
     fun deletionDone() {
         activity.update { it.copy(deleteRequest = null) }
-        viewModelScope.launch { container.refreshPhoneLibrary() }
+        val (what, ids) = asked ?: (null to emptyList())
+        asked = null
+        viewModelScope.launch {
+            container.refreshPhoneLibrary()
+            val now = ids.chunked(500).flatMap { mediaDao.byIds(it) }
+            val message = when (what) {
+                Asked.TO_TRASH -> now.count { it.trashedAt != null }.takeIf { it > 0 }?.let { plural(R.plurals.trashed_count, it) }
+                Asked.TO_PUT_BACK -> now.count { it.trashedAt == null }.takeIf { it > 0 }?.let { plural(R.plurals.restored_count, it) }
+                Asked.TO_DELETE -> {
+                    val gone = ids - now.mapTo(HashSet()) { it.id }
+                    gone.forEach { container.editSaver.discard(it) }
+                    gone.size.takeIf { it > 0 }?.let { plural(R.plurals.deleted_count, it) }
+                }
+                null -> null
+            }
+            if (message != null) activity.update { it.copy(message = message) }
+        }
     }
 
     fun setSource(value: LibrarySource) {
@@ -467,25 +506,32 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // In the trash too, what other apps made is the system's to move: it keeps their files in its own trash, and asks
+    // the person before it puts one back or deletes it for good. What is said at once is what the app did itself.
     fun restoreSelected() = whileBusy(R.string.restore_failed) {
-        val chosen = selectedItems()
-        trash.restore(chosen)
-        plural(R.plurals.restored_count, chosen.size)
+        val (phone, own) = selectedItems().partition { it.origin == MediaOrigin.PHONE }
+        trash.restore(own)
+        val allAsked = phone.isEmpty() || askTheSystem(Asked.TO_PUT_BACK, phone)
+        done(R.plurals.restored_count, own.size, R.string.restore_failed, allAsked)
     }
 
-    fun deleteSelectedForever() = whileBusy(R.string.delete_failed) {
-        val chosen = selectedItems()
-        trash.deleteForever(chosen)
-        chosen.forEach { container.editSaver.discard(it.id) }
-        plural(R.plurals.deleted_count, chosen.size)
+    fun deleteSelectedForever() = whileBusy(R.string.delete_failed) { deleteForever(selectedItems(), R.string.delete_failed) }
+
+    fun emptyTrash() = whileBusy(R.string.empty_trash_failed) { deleteForever(trash.items.first(), R.string.empty_trash_failed) }
+
+    private suspend fun deleteForever(items: List<MediaItemEntity>, @StringRes failure: Int): String? {
+        val (phone, own) = items.partition { it.origin == MediaOrigin.PHONE }
+        trash.deleteForever(own)
+        own.forEach { container.editSaver.discard(it.id) }
+        val allAsked = phone.isEmpty() || askTheSystem(Asked.TO_DELETE, phone)
+        return done(R.plurals.deleted_count, own.size, failure, allAsked)
     }
 
-    fun emptyTrash() = whileBusy(R.string.empty_trash_failed) {
-        val all = trash.items.first()
-        trash.deleteForever(all)
-        all.forEach { container.editSaver.discard(it.id) }
-        plural(R.plurals.deleted_count, all.size)
-    }
+    /** How many photos of the library's own it was done to, and that not all of the others could be asked about. */
+    private fun done(@PluralsRes done: Int, own: Int, @StringRes failure: Int, allAsked: Boolean): String? = listOfNotNull(
+        plural(done, own).takeIf { own > 0 },
+        text(failure).takeUnless { allAsked },
+    ).joinToString(" ").ifEmpty { null }
 
     /** Runs [work] and reports what it says it did, or [failure]; the selection is cleared either way. */
     private fun whileBusy(@StringRes failure: Int, work: suspend () -> String?) {

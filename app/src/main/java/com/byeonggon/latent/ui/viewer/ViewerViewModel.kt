@@ -225,7 +225,14 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
             viewModelScope.launch {
                 // The other file of a raw and JPEG pair goes along, as it does from the library.
                 val partner = alsoId?.let { mediaDao.byId(it) }?.takeIf { it.origin == MediaOrigin.PHONE }
-                val (request, all) = withContext(Dispatchers.IO) { container.phoneLibrary.trashRequest(listOfNotNull(item, partner).map { it.path }) }
+                val going = listOfNotNull(item, partner)
+                // The trash shows a photo by the thumbnail it has: in the system's trash the file can no longer be
+                // read for one. Come to from a photo beside it, this one may never have been drawn in the grid.
+                going.filter { it.kind != MediaKind.VIDEO }.forEach { photo ->
+                    launch { container.thumbnails.of(File(photo.path), photo.sizeBytes, photo.edit, applyEdit = photo.editsAsSettings, raw = photo.kind == MediaKind.RAW) }
+                }
+                val (request, all) = withContext(Dispatchers.IO) { container.phoneLibrary.trashRequest(going.map { it.path }) }
+                if (request != null) askedToTrash = going.map { it.id }
                 // Also when the question covers only one of a pair: the other stays, and is said to.
                 status.update { it.copy(deleteRequest = request, message = if (all) null else text(R.string.trash_failed)) }
             }
@@ -240,10 +247,20 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun consumeShareFile() = status.update { it.copy(shareFile = null, toEdit = false) }
 
-    /** The system has dealt with the request to delete; the library drops the photo if it is gone. */
+    private var askedToTrash = emptyList<Long>()
+
+    /**
+     * The system has dealt with the request to delete. The library follows what it did: a photo that the system has
+     * in its trash is in the trash here too, and is said to be, as one of the library's own is.
+     */
     fun deletionDone() {
         status.update { it.copy(deleteRequest = null) }
-        viewModelScope.launch { container.refreshPhoneLibrary() }
+        val ids = askedToTrash
+        askedToTrash = emptyList()
+        viewModelScope.launch {
+            container.refreshPhoneLibrary()
+            if (mediaDao.byIds(ids).any { it.trashedAt != null }) status.update { it.copy(message = text(R.string.trashed)) }
+        }
     }
 
     fun consumeMessage() = status.update { it.copy(message = null) }

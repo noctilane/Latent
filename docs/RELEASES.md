@@ -118,8 +118,9 @@ The new app reads the backup of an older one; an older app refuses the backup of
 ## Making a stable release
 
 1. Everything wanted is in `main` and the CI of its head is green. Run the release build on a phone through
-   [`SMOKE_TEST.md`](SMOKE_TEST.md) and [`DEVICE_CHECKS.md`](DEVICE_CHECKS.md) (a nightly signed with the release key
-   is the same build), the checks marked *New* first.
+   [`SMOKE_TEST.md`](SMOKE_TEST.md), the eight things of basic behaviour (a nightly signed with the release key
+   is the same build). That is what the release waits for (the owner's choice, 2026-12-28);
+   [`DEVICE_CHECKS.md`](DEVICE_CHECKS.md) is for looking closer at what changed and holds nothing back.
 2. `CHANGELOG.md` has a `## [X.Y.Z] - date` section; write the date in. `latent.versionBase` in `gradle.properties` is `X.Y.Z`
    (the workflow refuses a tag that disagrees, as it refuses a commit that is not on `main`).
    The workflow also refuses a section still marked `unreleased`, a signing key whose alias is `androiddebugkey`, and

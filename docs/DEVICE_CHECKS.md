@@ -1,17 +1,23 @@
 # Checks that need a real phone
 
 Everything here passes on the JVM (Robolectric), but only a phone can say how it feels, looks and
-performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-24.
+performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-28.
+
+**None of this holds a release back** (the owner, 2026-12-28): a release waits for the eight things of basic
+behaviour in [`SMOKE_TEST.md`](SMOKE_TEST.md) and nothing else. This list is for looking closer at what a change
+touched. The checks that need a card are for whoever has a phone with a slot, and those that try what happens when
+something outside the app fails (a card taken out, another app's files) are worth a look only where no JVM test
+shows the way back working.
 
 The sections run in the order of a pass on the phone after a nightly is installed: install or upgrade, import,
 library, editor (masks, HDR and phone raw files included), backup and restore, location and the map, sharing, then
-settings and screens. Each check says what to do, then what should happen. The short pass after every nightly is
-[`SMOKE_TEST.md`](SMOKE_TEST.md); this is the long list behind it.
+settings and screens. Each check says what to do, then what should happen. The short pass that a release waits
+for is [`SMOKE_TEST.md`](SMOKE_TEST.md); this is the long list behind it.
 
 **New** marks a check of something no nightly up to `nightly-20261022-219` had: it comes with the next nightly
 (the first since pull requests #13 and #17 to #29).
 
-The command that reads the phone's log while going through is at the top of `SMOKE_TEST.md`.
+The command that reads the phone's log while going through is at the end of `SMOKE_TEST.md`.
 
 A nightly is a release build signed with the release key. The tests that run on a phone (`*OnDeviceTest`) and
 `adb shell run-as` need the debug build from the computer. That is another app, "Latent Debug"
@@ -30,6 +36,16 @@ a build from the computer".
   fine (2026-10-27).
 
 ## Owner-reported results
+
+- **2026-12-28, the owner's phone**, `nightly-20261226-633` (`main` at `c37d9c5`, with pull requests #70 to #77):
+  vignette midpoint and feather, grain size and sharpening masking are fine (no rings); the Lightroom presets are
+  fine; the editor features of #70 to #75 (white balance from the photo, split compare, the curve's histogram, crop
+  ratios and flips, the mask overlay) are fine; Compare with five to twelve photos is fine but **raw files load
+  slowly** in it. Deleting another app's photo works, with the system's question; the photo is then in Samsung
+  Gallery's trash and **not in Latent's, where the owner expects it too** (changed since: see "Photos on this
+  phone"). Not tried: the update
+  (the phone has the app from the store, which a nightly cannot install over), the automatic backups (the owner
+  does not count them among what needs a phone) and everything with a card. The boxes below are not ticked from this.
 
 - **2026-10-23, SC-57G**, `latent-0.1.0-nightly.20261023-347-arm64-v8a`: the owner reviewed the
   [33-item summary](device-results/2026-10-23-sc-57g.md): **27 working, 1 failed, 5 unverified**.
@@ -203,7 +219,22 @@ a build from the computer".
       refuses by its source ("All requested items must be Media items"), so deleting may have closed the app; it
       now names pictures and videos as such. Try a JPEG, a raw (`.dng` from Pro mode), a video, and several from
       the library's selection; a refusal now shows "휴지통으로 옮기지 못했습니다." If a raw is refused, say so: the
-      system may not count it as a picture.
+      system may not count it as a picture. *The owner, 2026-12-28, nightly 633: deleting works, with the system's
+      question, and the photo is then in Samsung Gallery's trash; which kinds of file were tried is not recorded.*
+- [ ] **New (2026-12-28). Basic behaviour, deleting.** Give a phone photo an edit and stars, delete it in Latent and
+      say yes to the phone: the message says it was moved to the trash, and Latent's trash (보관함 메뉴 → 휴지통)
+      shows it with its picture, as Samsung Gallery's trash does. Pick it there and tap 되돌리기: the phone asks,
+      and after yes the photo is back in the library with its edit and stars. Delete it again and tap 완전히 삭제:
+      Latent asks, then the phone, and the photo is gone from both trashes. **Written from the published source of
+      Android's media provider and tried only against a stand-in for it. Not known on the S24:** whether One UI tells
+      an app of another app's files in its trash at all (if not, the photo is dropped from Latent as before, and its
+      edit with it: say so); whether the picture shows in Latent's trash for a photo deleted from the viewer after
+      swiping far (its thumbnail is made as the question is put); a video shows no picture there.
+- [ ] The same from the other side: delete a phone photo that has an edit in Samsung Gallery, come back to Latent:
+      it is in Latent's trash. Put it back in Samsung Gallery: it is in the library again with its edit. Empty
+      Samsung Gallery's trash: it is gone from Latent's too. And a photo deleted in Samsung Gallery by its own
+      means may go to a trash of Samsung's that the system does not count as its own: then Latent drops it as
+      before, which is worth knowing.
 
 ### Viewer and video
 

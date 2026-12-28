@@ -5,6 +5,7 @@ import android.os.Environment
 import com.byeonggon.latent.appContainer
 import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
+import com.byeonggon.latent.data.db.MediaOrigin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -185,5 +186,36 @@ class TrashTest {
         assertEquals(1, runBlocking { trash.items.first() }.size)
         runBlocking { trash.emptyExpired(now + TimeUnit.DAYS.toMillis(8), keptDays = 7) }
         assertEquals(0, runBlocking { trash.items.first() }.size)
+    }
+
+    /**
+     * A photo of another app in the trash is in the system's trash, among that app's other photos: the folder it is
+     * in is no folder of the app's trash, and nothing of it is the app's to move or to delete.
+     */
+    @Test
+    fun leavesWhatIsInTheSystemsTrashToTheSystem() {
+        val camera = File(Environment.getExternalStorageDirectory(), "DCIM/Camera").apply { mkdirs() }
+        val kept = File(camera, ".trashed-1800000000-A.jpg").apply { writeText("in the system's trash") }
+        val beside = File(camera, "B.jpg").apply { writeText("another photo") }
+        val long = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(400)
+        val id = runBlocking {
+            mediaDao.insert(
+                MediaItemEntity(
+                    path = kept.path, fileName = "A.jpg", kind = MediaKind.PHOTO, sizeBytes = kept.length(), capturedAt = 1, importedAt = 1,
+                    origin = MediaOrigin.PHONE, trashedAt = long, trashedFrom = File(camera, "A.jpg").path,
+                ),
+            )
+        }
+        val entry = runBlocking { mediaDao.byId(id)!! }
+
+        runBlocking {
+            trash.emptyExpired()
+            trash.deleteForever(listOf(entry))
+            trash.restore(listOf(entry))
+        }
+
+        assertTrue(kept.exists())
+        assertTrue(beside.exists())
+        assertEquals(entry, runBlocking { mediaDao.byId(id) })
     }
 }

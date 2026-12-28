@@ -88,6 +88,11 @@ Smaller improvements after the first release: editing, consistency of the interf
 
 ### Fixed
 
+- **A photo of another app that is deleted in Latent is in Latent's trash too**, with its edit, stars and flag, and
+  is put back or deleted for good from there. The file itself stays where the phone keeps deleted photos (its
+  gallery shows it as well), and the phone asks before it is put back or deleted. Before, such a photo was only in
+  the phone's own trash, and its edit was gone even when the gallery put the photo back. A photo deleted or put
+  back in the gallery is followed the same way.
 - Taking a card out while its photos are being imported ends the import with what it has, as unplugging a camera
   does, instead of closing the app.
 - An edit being saved, or a photo being moved to the trash, when the app is closed by the system no longer costs

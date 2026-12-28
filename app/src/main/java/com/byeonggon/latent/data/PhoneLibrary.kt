@@ -1,9 +1,11 @@
 package com.byeonggon.latent.data
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.IntentSender
 import android.net.Uri
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
@@ -11,6 +13,7 @@ import androidx.room.withTransaction
 import com.byeonggon.latent.BuildConfig
 import com.byeonggon.latent.data.db.AppDatabase
 import com.byeonggon.latent.data.db.GeoSource
+import com.byeonggon.latent.data.db.MediaDao
 import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
 import com.byeonggon.latent.data.db.MediaOrigin
@@ -28,12 +31,20 @@ import java.io.File
  * The photos and videos that other apps keep on the phone, such as its camera's, listed in the library
  * without being copied or changed. What is done to them is kept as settings. The person chooses the
  * folders; the library's own folder is never among them.
+ *
+ * Deleted, such a file goes to the system's trash, which keeps it in its folder under a hidden name, and its entry
+ * is in the trash here with what was done to the photo: [MediaItemEntity.path] says where the system keeps it and
+ * [MediaItemEntity.trashedFrom] where it was. The system puts it back or deletes it for good, at the person's word
+ * to its own question; the app only follows what the system's trash holds.
  */
 class PhoneLibrary(private val context: Context, private val database: AppDatabase) {
     /** A folder of the phone with photos or videos in it: [path] as MediaStore names it, such as "DCIM/Camera/". */
     data class Folder(val path: String, val count: Int)
 
     private class Row(val path: String, val folder: String, val name: String, val kind: MediaKind, val size: Long, val takenAt: Long)
+
+    /** A file in the system's trash: [path] where it is kept, [from] where it was, [expires] the second it goes for good. */
+    private class Trashed(val path: String, val from: String, val expires: Long)
 
     private val resolver get() = context.contentResolver
     private val collection: Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -46,6 +57,7 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
     /**
      * Lists the photos and videos in [chosen] folders that the library does not have yet, and drops
      * what is gone from the phone, and what lay in folders no longer chosen unless it was edited.
+     * What the system took into its trash is in the trash here, and back in the library once it is back in its place.
      * Returns how many were added.
      */
     suspend fun refresh(chosen: Set<String>): Int = withContext(Dispatchers.IO) { listFrom(chosen) }
@@ -55,10 +67,15 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
 
     private suspend fun listFrom(chosen: Set<String>): Int = coroutineScope {
         val dao = database.mediaDao()
+        followTheSystemsTrash(dao)
         val known = dao.fromPhone()
         // A card that is out takes its files with it for now: they are away, not gone, and keep what was done to them
         // while their folder stays chosen. A card that never comes back is forgotten by taking its folder out.
         val gone = known.filter {
+            // What is in the trash is the system's to keep and cannot be looked for where it is: its entry stays
+            // until the system has it no longer, or its folder is chosen no longer, as with a file in its place.
+            val from = it.trashedFrom
+            if (it.trashedAt != null && from != null) return@filter folderOf(from) !in chosen && it.edit == null
             val there = File(it.path).exists()
             val wanted = folderOf(it.path) in chosen
             if (there) !wanted && it.edit == null else !wanted || !isAway(it.path)
@@ -66,6 +83,7 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
         gone.map { it.id }.chunked(500).forEach { dao.deleteByIds(it) }
         if (chosen.isEmpty()) return@coroutineScope 0
 
+        // A file in the place of one that is in the trash is another photo: only what is in its place is known by it.
         val have = known.mapTo(HashSet()) { it.path }
         val fresh = rows().filter { it.folder in chosen && it.path !in have }
         val now = System.currentTimeMillis()
@@ -93,6 +111,70 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
     }
 
     /**
+     * Brings the entries in line with the system's trash, where a photo of another app goes when it is deleted, here
+     * or in any other app. An entry whose file went there is in the trash here and keeps what was done to the photo;
+     * one whose file is back in its place is back in the library; one that the system keeps no longer is dropped.
+     * Where the system will not say what its trash holds, nothing changes, and a file that is gone is a photo deleted.
+     */
+    private suspend fun followTheSystemsTrash(dao: MediaDao) {
+        val trashed = trashed() ?: return
+        val known = dao.fromPhone()
+        val (inTrash, listed) = known.partition { it.trashedAt != null }
+        val kept = trashed.mapTo(HashSet()) { it.path }
+        // What an entry already stands for is no other entry's: two files deleted under one name are two photos.
+        val claimed = inTrash.mapNotNullTo(HashSet()) { item -> item.path.takeIf { it in kept } }
+        val places = listed.mapTo(HashSet()) { it.path }
+        for (item in inTrash) {
+            if (item.path in kept) continue
+            val from = item.trashedFrom ?: continue
+            // The system gives a file another name in its trash when it puts off the day the file goes.
+            val renamed = trashed.filter { it.from == from && it.path !in claimed }.maxByOrNull { it.expires }
+            when {
+                renamed != null -> {
+                    dao.setPlace(item.id, renamed.path, item.trashedAt, from)
+                    claimed += renamed.path
+                }
+                // Back in its place, put there by the system at this app's asking or another's, unless that place
+                // has meanwhile been taken by another photo that the library knows.
+                File(from).exists() && places.add(from) -> dao.setPlace(item.id, from, null, null)
+                // A card that is out takes its trash with it.
+                isAway(from) -> Unit
+                else -> dao.deleteByIds(listOf(item.id))
+            }
+        }
+        val now = System.currentTimeMillis()
+        for (item in listed) {
+            if (File(item.path).exists()) continue
+            // Of several deleted under this name, the one deleted last: the others were gone before this file was.
+            // Not told apart by size, which another app's edit changes without the entry's following it.
+            val there = trashed.filter { it.from == item.path && it.path !in claimed }.maxByOrNull { it.expires } ?: continue
+            dao.setPlace(item.id, there.path, now, item.path)
+            claimed += there.path
+        }
+    }
+
+    /**
+     * What the system keeps in its trash; null when it will not say. Asked for as such: unasked, the system leaves
+     * what is in its trash out of every listing. A file there keeps its folder and is named ".trashed-", the second
+     * it goes for good, "-" and its own name (MediaProvider's `FileUtils.PATTERN_EXPIRES_FILE`).
+     */
+    private fun trashed(): List<Trashed>? = try {
+        val asked = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY) }
+        resolver.query(collection, arrayOf(MediaStore.MediaColumns.DATA), asked, null)?.use { cursor ->
+            val result = ArrayList<Trashed>()
+            while (cursor.moveToNext()) {
+                val file = File(cursor.getString(0) ?: continue)
+                val (expires, name) = TRASHED_NAME.matchEntire(file.name)?.destructured ?: continue
+                result += Trashed(file.path, File(file.parentFile, name).path, expires.toLongOrNull() ?: continue)
+            }
+            result
+        }
+    } catch (e: Exception) {
+        Log.w("PhoneLibrary", "The system will not say what its trash holds", e)
+        null
+    }
+
+    /**
      * Whether the volume that held [path] is out: the system knows it in another state than mounted, or (a card
      * taken out of its reader) no longer at all. What the phone itself holds is always mounted while the app runs.
      */
@@ -106,9 +188,22 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
      * not know it as a picture or a video. Their own address: the system refuses a request to delete or trash what
      * is named as any file (MediaProvider's "All requested items must be Media items").
      */
-    fun uriOf(path: String): Uri? {
+    fun uriOf(path: String): Uri? = uriOf(path, inTrash = false)
+
+    /** The same of a file that the system keeps in its trash at [path] when [inTrash], where it is found only when asked for as such. */
+    private fun uriOf(path: String, inTrash: Boolean): Uri? {
         val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE)
-        return resolver.query(collection, columns, "${MediaStore.MediaColumns.DATA} = ?", arrayOf(path), null)?.use {
+        val found = if (inTrash) {
+            val asked = Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns.DATA} = ?")
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(path))
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+            }
+            resolver.query(collection, columns, asked, null)
+        } else {
+            resolver.query(collection, columns, "${MediaStore.MediaColumns.DATA} = ?", arrayOf(path), null)
+        }
+        return found?.use {
             if (!it.moveToFirst()) return null
             val of = when (it.getInt(1)) {
                 MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -124,11 +219,22 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
      * The system's question whether [items] go to its trash, to be put to the person; null when it knows none of
      * them or will not ask (it says so with an exception of its own). And whether the question covers every one.
      */
-    fun trashRequest(items: List<String>): Pair<IntentSender?, Boolean> {
+    fun trashRequest(items: List<String>): Pair<IntentSender?, Boolean> =
+        request(items, inTrash = false) { MediaStore.createTrashRequest(resolver, it, true).intentSender }
+
+    /** The system's question whether what it keeps in its trash at [items] goes back where it was; as [trashRequest]. */
+    fun restoreRequest(items: List<String>): Pair<IntentSender?, Boolean> =
+        request(items, inTrash = true) { MediaStore.createTrashRequest(resolver, it, false).intentSender }
+
+    /** The system's question whether what it keeps in its trash at [items] is deleted for good; as [trashRequest]. */
+    fun deleteRequest(items: List<String>): Pair<IntentSender?, Boolean> =
+        request(items, inTrash = true) { MediaStore.createDeleteRequest(resolver, it).intentSender }
+
+    private fun request(items: List<String>, inTrash: Boolean, ask: (List<Uri>) -> IntentSender): Pair<IntentSender?, Boolean> {
         return try {
-            val uris = items.mapNotNull(::uriOf)
+            val uris = items.mapNotNull { uriOf(it, inTrash) }
             if (uris.isEmpty()) return null to false
-            MediaStore.createTrashRequest(resolver, uris, true).intentSender to (uris.size == items.size)
+            ask(uris) to (uris.size == items.size)
         } catch (e: Exception) {
             Log.w("PhoneLibrary", "The system will not ask about ${items.size} files", e)
             null to false
@@ -174,6 +280,9 @@ class PhoneLibrary(private val context: Context, private val database: AppDataba
         const val CAMERA_FOLDER = "DCIM/Camera/"
 
         private val VOLUME_PREFIX = Regex("^/storage/(emulated/\\d+|[^/]+)/")
+
+        /** The name the system gives a file in its trash: the second it goes for good, and the file's own name. */
+        private val TRASHED_NAME = Regex("^\\.trashed-(\\d+)-(.+)$", RegexOption.IGNORE_CASE)
 
         /**
          * The folder of a file by the path, as MediaStore names folders: "DCIM/Camera/" for ".../0/DCIM/Camera/a.jpg".

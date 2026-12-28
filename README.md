@@ -109,7 +109,7 @@ Gradle's `connectedAndroidTest` uninstalls it afterwards, taking its database wi
 - [`docs/RELEASES.md`](docs/RELEASES.md): the builds, the version numbers, signing, and how a release is made.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): what comes next, and why in that order.
 - [`docs/DEVICE_CHECKS.md`](docs/DEVICE_CHECKS.md): what only a real phone can confirm, and
-  [`docs/SMOKE_TEST.md`](docs/SMOKE_TEST.md), the short pass after each nightly.
+  [`docs/SMOKE_TEST.md`](docs/SMOKE_TEST.md), the eight things of basic behaviour a release waits for.
 - [`docs/BACKUP_FORMAT.md`](docs/BACKUP_FORMAT.md) and [`docs/AI_MASKS.md`](docs/AI_MASKS.md): the backup file, and
   the mask models and where they come from.
 - [`AGENTS.md`](AGENTS.md) and [`docs/HANDOFF.md`](docs/HANDOFF.md): how the agents that work on Latent share it.

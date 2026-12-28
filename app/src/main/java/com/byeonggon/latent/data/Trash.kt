@@ -26,6 +26,9 @@ import kotlin.coroutines.coroutineContext
  * Where deleted photos go first, as in a gallery app: out of the library and out of other apps'
  * sight, but not gone. They can be put back, or deleted for good; after the days set in the settings ([KEPT_DAYS] at first) that happens by
  * itself. Along with a file go the original kept for an edited JPEG and a raw file's location sidecar.
+ *
+ * [items] also lists the photos of other apps that the system keeps in its own trash ([PhoneLibrary]): those are
+ * among that app's other files, in no folder of this trash, and nothing here moves or deletes them.
  */
 class Trash(
     private val storage: LibraryStorage,
@@ -224,7 +227,7 @@ class Trash(
     suspend fun restore(items: List<MediaItemEntity>) = withContext(Dispatchers.IO) {
         storage.moving.withLock {
             items.forEach { item ->
-                mediaDao.byId(item.id)?.takeIf { it.trashedAt != null }?.let { restore(it) }
+                mediaDao.byId(item.id)?.takeIf { it.trashedAt != null && it.origin == MediaOrigin.LIBRARY }?.let { restore(it) }
             }
         }
     }
@@ -265,7 +268,8 @@ class Trash(
     suspend fun deleteForever(items: List<MediaItemEntity>) = withContext(Dispatchers.IO) {
         storage.moving.withLock {
             for (item in items) {
-                val current = mediaDao.byId(item.id)?.takeIf { it.trashedAt != null } ?: continue
+                // The folder of a photo in the system's trash is another app's, with its other photos in it.
+                val current = mediaDao.byId(item.id)?.takeIf { it.trashedAt != null && it.origin == MediaOrigin.LIBRARY } ?: continue
                 val folder = File(current.path).parentFile ?: throw IOException("Cannot find the trash folder")
                 if (!storage.delete(folder)) throw IOException("Cannot empty ${current.fileName}")
                 mediaDao.deleteByIds(listOf(current.id))
@@ -277,7 +281,8 @@ class Trash(
     suspend fun emptyExpired(now: Long = System.currentTimeMillis(), keptDays: Int = KEPT_DAYS) {
         // While storage cannot be reached the files cannot be deleted either; their entries wait.
         if (!storage.isAvailable()) return
-        for (item in mediaDao.trashedBefore(now - TimeUnit.DAYS.toMillis(keptDays.toLong()))) {
+        // What the system keeps in its trash goes when the system says, not after the days set here.
+        for (item in mediaDao.trashedBefore(now - TimeUnit.DAYS.toMillis(keptDays.toLong())).filter { it.origin == MediaOrigin.LIBRARY }) {
             coroutineContext.ensureActive()
             try {
                 deleteForever(listOf(item))

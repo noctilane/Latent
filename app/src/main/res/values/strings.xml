@@ -482,6 +482,7 @@ Connect a camera on the Import tab to bring photos in, or list the photos on thi
     <string name="choose_folder">Choose folder</string>
     <string name="crop_area">Crop area</string>
     <string name="histogram">Histogram</string>
+    <string name="trash_of_phone_explained">Photos of other apps are kept in the phone\'s own trash, where its gallery shows them too, and go when the phone says. The phone asks before one is put back or deleted.</string>
     <plurals name="trash_explained">
         <item quantity="one">Photos are deleted for good after %d day. Tap photos to pick them, then put them back or delete them. Photos found after reinstall stay until you delete them.</item>
         <item quantity="other">Photos are deleted for good after %d days. Tap photos to pick them, then put them back or delete them. Photos found after reinstall stay until you delete them.</item>

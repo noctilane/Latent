@@ -5,6 +5,29 @@ what was decided, why, what it means for a change, and what would open it again.
 owner decides again; then the old text stays, marked as replaced. Proposals that wait for a decision live in the
 assessments in this folder (for example [`codex-assessment.md`](codex-assessment.md)) and in `docs/TODO.md`.
 
+## 2026-12-28 · What is deleted in Latent is to be had back in Latent
+
+**Decided.** A photo deleted in Latent is in Latent's trash and is put back from there, whoever made the file. For
+a photo of another app the file stays where the phone keeps deleted photos (the system's trash, which its gallery
+shows too), and Latent's entry for it follows that trash: in Latent's trash with its edit and stars while the system
+keeps the file, back in the library when the file is back, gone when the system has it no longer.
+
+**Why.** The owner, 2026-12-28, after deleting a phone photo on a nightly: it was in Samsung Gallery's trash only.
+A thing deleted in an app and not to be had back in that app is a serious fault of the app, whatever another app
+offers; and the photo's edit, which only Latent has, was lost even when the gallery put the photo back.
+
+**What it means for a change:**
+
+- The file of another app is still never moved, renamed or deleted by Latent itself: every such step is the
+  system's, after its own question to the person (`MediaStore.createTrashRequest`, `createDeleteRequest`).
+- Latent keeps no second copy and no second trash for such a file: the system's trash is the one truth, so that a
+  photo is never in one trash and out of the other.
+- `Trash` (the library's own files) leaves entries of other apps' photos alone; `PhoneLibrary` follows them.
+
+**What would open it again.** A phone that does not tell an app what another app has in the system's trash: there
+the entry cannot be followed and is dropped as before, and the choice is then between copying the file into
+Latent's own trash and saying plainly where the photo went.
+
 ## 2026-12-23 · Any agent may author in any area; an area says who looks after it
 
 **Decided.** Claude Code, Codex and Antigravity are all three used to write code and to review it. Any of them may

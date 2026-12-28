@@ -94,6 +94,7 @@ import com.byeonggon.latent.data.db.FLAG_PICKED
 import com.byeonggon.latent.data.db.FLAG_REJECTED
 import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
+import com.byeonggon.latent.data.db.MediaOrigin
 import com.byeonggon.latent.ui.common.StorageAccessCard
 import com.byeonggon.latent.ui.common.rememberThumbnailModel
 import com.byeonggon.latent.ui.common.rememberStorageAccess
@@ -159,7 +160,7 @@ fun LibraryScreen(
         }
     }
 
-    // Photos of other apps are deleted by the system, which asks the person first.
+    // Photos of other apps are deleted by the system, and put back or deleted for good from its trash, which asks the person first.
     val deletion = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { viewModel.deletionDone() }
     LaunchedEffect(state.deleteRequest) { state.deleteRequest?.let { deletion.launch(IntentSenderRequest.Builder(it).build()) } }
 
@@ -430,6 +431,15 @@ private fun TrashBar(state: LibraryUiState, viewModel: LibraryViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
+        // Said only while there are such photos: most libraries never have one here.
+        if (state.days.any { day -> day.items.any { it.origin == MediaOrigin.PHONE } }) {
+            Text(
+                stringResource(R.string.trash_of_phone_explained),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
     }
     if (confirming) {
         ConfirmDeletion(
