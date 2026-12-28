@@ -256,4 +256,36 @@ class ThumbnailModelKeyTest {
         val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
         return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }
+
+    /**
+     * A photo of another app in the system's trash cannot be read where the system keeps it. In the trash it is shown
+     * by the thumbnail made while it was in its place, which is kept under that place.
+     */
+    @Test
+    fun aPhotoInTheSystemsTrashIsShownByTheThumbnailItHadInItsPlace() {
+        val photo = temp.newFile("20261010_120000.jpg").apply {
+            outputStream().use { Bitmap.createBitmap(48, 32, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+        val thumbnails = Thumbnails(context, RawCache())
+        val loader = buildLoader(thumbnails)
+        val listed = MediaItemEntity(
+            id = 1L, path = photo.path, fileName = photo.name, kind = MediaKind.PHOTO, sizeBytes = photo.length(),
+            capturedAt = 1_000L, importedAt = 1_000L, origin = MediaOrigin.PHONE,
+        )
+        var current by mutableStateOf(listed)
+        lateinit var request: ImageRequest
+        compose.setContent { request = rememberThumbnailModel(current) }
+        compose.waitForIdle()
+        executeSuccess(loader, request)
+
+        // The system takes the file where the app cannot follow, and the entry says where that is.
+        val kept = File(photo.parentFile, ".trashed-1800000000-${photo.name}")
+        assertTrue(photo.delete())
+        current = listed.copy(path = kept.path, trashedAt = 2_000L, trashedFrom = photo.path)
+        compose.waitForIdle()
+
+        assertEquals(Thumbnail(photo.path, listed.sizeBytes, null, applyEdit = true), request.data)
+        // By a loader that has not drawn it before: from the thumbnail kept, not from what the first remembers.
+        assertEquals(DataSource.DISK, executeSuccess(buildLoader(thumbnails), request).dataSource)
+    }
 }

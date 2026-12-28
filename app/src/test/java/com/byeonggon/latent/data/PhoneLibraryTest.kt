@@ -6,7 +6,10 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Environment
+import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.byeonggon.latent.appContainer
 import com.byeonggon.latent.data.db.GeoSource
@@ -15,6 +18,7 @@ import com.byeonggon.latent.data.db.MediaOrigin
 import com.byeonggon.latent.enhance.Adjustments
 import com.byeonggon.latent.enhance.PhotoEdit
 import com.byeonggon.latent.grantLibraryAccess
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -67,6 +71,14 @@ class PhoneLibraryTest {
             return cursor
         }
 
+        /** Asked for what is in its trash, which it lists only then, it tells of that and of nothing else. */
+        override fun query(uri: Uri, projection: Array<String>?, queryArgs: Bundle?, cancellationSignal: CancellationSignal?): Cursor? {
+            if (queryArgs?.getInt(MediaStore.QUERY_ARG_MATCH_TRASHED) != MediaStore.MATCH_ONLY) return super.query(uri, projection, queryArgs, cancellationSignal)
+            trashRefused?.let { throw it }
+            val columns = projection ?: arrayOf("_id")
+            return MatrixCursor(columns).apply { trash.forEach { path -> addRow(columns.map { if (it == "_data") path else null }) } }
+        }
+
         override fun getType(uri: Uri): String? = null
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
         override fun delete(uri: Uri, selection: String?, selectionArgs: Array<String>?) = 0
@@ -76,6 +88,10 @@ class PhoneLibraryTest {
     private companion object {
         /** What MediaStore says is on the phone, as path, folder, name, size, date taken and media type; set by each test. */
         val rows = ArrayList<Array<Any?>>()
+
+        /** The paths of what the system keeps in its trash, and what it answers with when it will not say. */
+        val trash = ArrayList<String>()
+        var trashRefused: Exception? = null
     }
 
     private lateinit var camera: File
@@ -86,6 +102,8 @@ class PhoneLibraryTest {
         ShadowEnvironment.addExternalDir("shared")
         ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
         grantLibraryAccess()
+        trash.clear()
+        trashRefused = null
         Robolectric.buildContentProvider(FakeMediaStore::class.java).create("media")
         val storage = Environment.getExternalStorageDirectory()
         camera = File(storage, "DCIM/Camera").apply { mkdirs() }
@@ -171,6 +189,194 @@ class PhoneLibraryTest {
 
         // B is gone from the phone, T is in a folder no longer chosen; S is too, but it was edited.
         assertEquals(setOf(kept.path, edited.path), dao.all().map { it.path }.toSet())
+    }
+
+    /** As the system does it: the file stays in its folder under a hidden name that says when it goes for good. */
+    private fun File.intoTheSystemsTrash(expires: Long = 1_800_000_000): File {
+        val kept = File(parentFile, ".trashed-$expires-$name")
+        assertTrue(renameTo(kept))
+        rows.removeAll { it[0] == path }
+        trash += kept.path
+        return kept
+    }
+
+    private fun File.outOfTheSystemsTrash(to: File) {
+        assertTrue(renameTo(to))
+        trash -= path
+        list(*(rows.map { File(it[0] as String) } + to).toTypedArray())
+    }
+
+    /**
+     * A photo of another app that was deleted, here or anywhere, is in the system's trash. It is in the trash here
+     * too, with what was done to it, and is not forgotten as a photo that is gone.
+     */
+    @Test
+    fun aPhotoInTheSystemsTrashIsInTheTrashHereWithWhatWasDoneToIt() = runBlocking {
+        val photo = photo(camera, "A.jpg")
+        val other = photo(camera, "B.jpg")
+        list(photo, other)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val listed = dao.all().single { it.path == photo.path }
+        val edit = PhotoEdit(Adjustments(exposure = 1f)).toJson()
+        dao.setEdit(listed.id, edit)
+        dao.setRating(listed.id, 4)
+
+        val kept = photo.intoTheSystemsTrash()
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        val entry = dao.byId(listed.id)!!
+        assertNotNull(entry.trashedAt)
+        assertEquals(photo.path, entry.trashedFrom)
+        assertEquals(kept.path, entry.path)
+        assertEquals(edit, entry.edit)
+        assertEquals(4, entry.rating)
+        assertEquals(listOf(listed.id), container.trash.items.first().map { it.id })
+        assertNull(dao.all().single { it.path == other.path }.trashedAt)
+    }
+
+    @Test
+    fun aPhotoBackOutOfTheSystemsTrashIsBackInTheLibraryAsItWas() = runBlocking {
+        val photo = photo(camera, "A.jpg")
+        list(photo)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val listed = dao.all().single()
+        val edit = PhotoEdit(Adjustments(exposure = 1f)).toJson()
+        dao.setEdit(listed.id, edit)
+        val kept = photo.intoTheSystemsTrash()
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        // Put back by the system, at this app's asking or another's.
+        kept.outOfTheSystemsTrash(photo)
+        assertEquals(0, container.phoneLibrary.refresh(setOf("DCIM/Camera/")))
+
+        val entry = dao.all().single()
+        assertEquals(listed.id, entry.id)
+        assertEquals(photo.path, entry.path)
+        assertNull(entry.trashedAt)
+        assertNull(entry.trashedFrom)
+        assertEquals(edit, entry.edit)
+    }
+
+    @Test
+    fun aPhotoTheSystemNoLongerKeepsInItsTrashIsForgotten() = runBlocking {
+        val photo = photo(camera, "A.jpg")
+        list(photo)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val kept = photo.intoTheSystemsTrash()
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        assertEquals(1, dao.all().size)
+
+        // Its days are over, or the trash was emptied in another app.
+        assertTrue(kept.delete())
+        trash.clear()
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        assertEquals(emptyList<String>(), dao.all().map { it.path })
+    }
+
+    /** The system puts off the day a file goes by giving it another name in its trash: the entry follows it there. */
+    @Test
+    fun followsAFileThatTheSystemRenamesInItsTrash() = runBlocking {
+        val photo = photo(camera, "A.jpg")
+        list(photo)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val kept = photo.intoTheSystemsTrash(expires = 1_800_000_000)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val since = dao.all().single().trashedAt
+
+        val later = File(camera, ".trashed-1800600000-A.jpg")
+        assertTrue(kept.renameTo(later))
+        trash.clear()
+        trash += later.path
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        val entry = dao.all().single()
+        assertEquals(later.path, entry.path)
+        assertEquals(since, entry.trashedAt)
+        assertEquals(photo.path, entry.trashedFrom)
+    }
+
+    /** A new file may take the name of one in the trash: it is a photo of its own, and stays when the trash is emptied. */
+    @Test
+    fun aFileThatTakesThePlaceOfOneInTheTrashIsAnotherPhoto() = runBlocking {
+        val photo = photo(camera, "A.jpg")
+        list(photo)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val first = dao.all().single().id
+        val kept = photo.intoTheSystemsTrash()
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        list(photo(camera, "A.jpg", color = 0xFF204060.toInt()))
+        assertEquals(1, container.phoneLibrary.refresh(setOf("DCIM/Camera/")))
+
+        val (inTrash, inLibrary) = dao.all().partition { it.trashedAt != null }
+        assertEquals(listOf(first), inTrash.map { it.id })
+        assertEquals(listOf(photo.path), inLibrary.map { it.path })
+
+        // The one in the trash is gone for good: the entry that was its goes, not the one whose file has its old name.
+        assertTrue(kept.delete())
+        trash.clear()
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        assertEquals(inLibrary.map { it.id }, dao.all().map { it.id })
+    }
+
+    /** Deleted twice under one name, the two are told apart by where each is kept in the trash. */
+    @Test
+    fun twoFilesOfOneNameInTheTrashAreTwoPhotosThere() = runBlocking {
+        val photo = photo(camera, "A.jpg")
+        list(photo)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val firstKept = photo.intoTheSystemsTrash(expires = 1_800_000_000)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        list(photo(camera, "A.jpg", color = 0xFF204060.toInt()))
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val secondKept = photo.intoTheSystemsTrash(expires = 1_800_000_500)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        assertEquals(setOf(firstKept.path, secondKept.path), dao.all().map { it.path }.toSet())
+        assertTrue(dao.all().all { it.trashedAt != null && it.trashedFrom == photo.path })
+
+        // The first comes back: it is the first entry that is in the library again.
+        val first = dao.all().single { it.path == firstKept.path }.id
+        firstKept.outOfTheSystemsTrash(photo)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        assertEquals(listOf(first), dao.all().filter { it.trashedAt == null }.map { it.id })
+        assertEquals(listOf(secondKept.path), dao.all().filter { it.trashedAt != null }.map { it.path })
+    }
+
+    /** Where the system will not say what its trash holds, nothing is taken for gone from it or back from it. */
+    @Test
+    fun whatIsInTheTrashStaysThereWhileTheSystemWillNotSayWhatItKeeps() = runBlocking {
+        val photo = photo(camera, "A.jpg")
+        list(photo)
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+        val kept = photo.intoTheSystemsTrash()
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        trashRefused = SecurityException("not this caller's to see")
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        val entry = dao.all().single()
+        assertEquals(kept.path, entry.path)
+        assertNotNull(entry.trashedAt)
+    }
+
+    /** As in the library: what lay in a folder no longer chosen is forgotten, unless it was edited. */
+    @Test
+    fun forgetsWhatIsInTheTrashFromAFolderNoLongerChosenUnlessEdited() = runBlocking {
+        val edited = photo(screenshots, "S.jpg")
+        val plain = photo(screenshots, "T.jpg")
+        list(edited, plain)
+        container.phoneLibrary.refresh(setOf("Pictures/Screenshots/"))
+        dao.all().single { it.path == edited.path }.let { dao.setEdit(it.id, PhotoEdit(Adjustments(exposure = 1f)).toJson()) }
+        edited.intoTheSystemsTrash()
+        plain.intoTheSystemsTrash()
+        container.phoneLibrary.refresh(setOf("Pictures/Screenshots/"))
+        assertEquals(2, dao.all().count { it.trashedAt != null })
+
+        container.phoneLibrary.refresh(setOf("DCIM/Camera/"))
+
+        assertEquals(listOf(edited.path), dao.all().map { it.trashedFrom })
     }
 
     /** A card in a reader is out more often than in: its photos are away then, not deleted, and keep what was done to them. */

@@ -42,7 +42,8 @@ a build from the computer".
   fine; the editor features of #70 to #75 (white balance from the photo, split compare, the curve's histogram, crop
   ratios and flips, the mask overlay) are fine; Compare with five to twelve photos is fine but **raw files load
   slowly** in it. Deleting another app's photo works, with the system's question; the photo is then in Samsung
-  Gallery's trash and **not in Latent's, where the owner expects it too** (on the board). Not tried: the update
+  Gallery's trash and **not in Latent's, where the owner expects it too** (changed since: see "Photos on this
+  phone"). Not tried: the update
   (the phone has the app from the store, which a nightly cannot install over), the automatic backups (the owner
   does not count them among what needs a phone) and everything with a card. The boxes below are not ticked from this.
 
@@ -218,7 +219,22 @@ a build from the computer".
       refuses by its source ("All requested items must be Media items"), so deleting may have closed the app; it
       now names pictures and videos as such. Try a JPEG, a raw (`.dng` from Pro mode), a video, and several from
       the library's selection; a refusal now shows "휴지통으로 옮기지 못했습니다." If a raw is refused, say so: the
-      system may not count it as a picture.
+      system may not count it as a picture. *The owner, 2026-12-28, nightly 633: deleting works, with the system's
+      question, and the photo is then in Samsung Gallery's trash; which kinds of file were tried is not recorded.*
+- [ ] **New (2026-12-28). Basic behaviour, deleting.** Give a phone photo an edit and stars, delete it in Latent and
+      say yes to the phone: the message says it was moved to the trash, and Latent's trash (보관함 메뉴 → 휴지통)
+      shows it with its picture, as Samsung Gallery's trash does. Pick it there and tap 되돌리기: the phone asks,
+      and after yes the photo is back in the library with its edit and stars. Delete it again and tap 완전히 삭제:
+      Latent asks, then the phone, and the photo is gone from both trashes. **Written from the published source of
+      Android's media provider and tried only against a stand-in for it. Not known on the S24:** whether One UI tells
+      an app of another app's files in its trash at all (if not, the photo is dropped from Latent as before, and its
+      edit with it: say so); whether the picture shows in Latent's trash for a photo deleted from the viewer after
+      swiping far (its thumbnail is made as the question is put); a video shows no picture there.
+- [ ] The same from the other side: delete a phone photo that has an edit in Samsung Gallery, come back to Latent:
+      it is in Latent's trash. Put it back in Samsung Gallery: it is in the library again with its edit. Empty
+      Samsung Gallery's trash: it is gone from Latent's too. And a photo deleted in Samsung Gallery by its own
+      means may go to a trash of Samsung's that the system does not count as its own: then Latent drops it as
+      before, which is worth knowing.
 
 ### Viewer and video
 

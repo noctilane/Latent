@@ -454,6 +454,7 @@
     <string name="choose_folder">フォルダを選ぶ</string>
     <string name="crop_area">切り抜き範囲</string>
     <string name="histogram">ヒストグラム</string>
+    <string name="trash_of_phone_explained">ほかのアプリの写真は端末のごみ箱に保管され、ギャラリーにも表示されます。削除される日は端末が決めます。元に戻すときと削除するときは、端末が先に確認します。</string>
     <plurals name="trash_explained">
         <item quantity="other">写真は %d 日後に完全に削除されます。写真をタップして選び、元に戻すか削除してください。再インストール後に見つかった写真は、自分で削除するまで保存されます。</item>
     </plurals>

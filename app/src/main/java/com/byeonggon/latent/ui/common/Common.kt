@@ -120,15 +120,17 @@ fun rememberThumbnailModel(item: MediaItemEntity): ImageRequest {
     val edit = item.edit
     val applyEdit = item.editsAsSettings
     val raw = item.kind == MediaKind.RAW
-    return remember(item.path, item.sizeBytes, item.kind, edit, applyEdit) {
+    // In the system's trash a photo of another app keeps the thumbnail it had in its place.
+    val path = item.thumbnailPath
+    return remember(path, item.sizeBytes, item.kind, edit, applyEdit) {
         val data = if (item.kind == MediaKind.VIDEO) {
             File(item.path)
         } else {
-            Thumbnail(item.path, item.sizeBytes, edit, applyEdit = applyEdit, raw = raw)
+            Thumbnail(path, item.sizeBytes, edit, applyEdit = applyEdit, raw = raw)
         }
         ImageRequest.Builder(context)
             .data(data)
-            .memoryCacheKey("thumbnail:${item.path}#${item.sizeBytes}${edit?.let { "#$it" } ?: ""}")
+            .memoryCacheKey("thumbnail:$path#${item.sizeBytes}${edit?.let { "#$it" } ?: ""}")
             .build()
     }
 }
