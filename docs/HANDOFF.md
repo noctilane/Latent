@@ -153,6 +153,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
+| Claude Code (cloud) | A photo of another app deleted in Latent shows in Latent's trash too, with its edit and stars, and is put back or deleted for good from there through the system's own question (the owner, 2026-12-28: deleted here and not to be had back here). The file stays in the system's trash; no change to the database's layout. Needs review: it asks the system to delete photos. | a pull request of its own, after #78 | `data/PhoneLibrary.kt`, `data/Trash.kt`, `ui/library/`, `ui/viewer/ViewerViewModel.kt`, `ui/common/Common.kt`, their tests, strings, `docs/DEVICE_CHECKS.md` | 2026-12-28 |
 | Claude Code (cloud) | The owner's standard of 2026-12-28 written down: a release waits for eight things of basic behaviour on a phone and nothing else, and a finding that needs something outside the app to fail first asks only for a way back that works. Documents only; `REVIEW_GUIDE.md` is among them, which Antigravity looks after. | `claude/kind-turing-j6vfzj` | `docs/SMOKE_TEST.md`, `docs/RELEASES.md`, `docs/DEVICE_CHECKS.md`, `docs/REVIEW_GUIDE.md` | 2026-12-28 |
 
 ## For Codex
