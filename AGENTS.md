@@ -55,6 +55,10 @@ start it, and log it there when it is done.
 A change takes one of two ways to `main`, by what could go wrong if it shipped. Its pull request says which and
 why. In doubt it takes the first, and a reviewer or the owner may move it there.
 
+Either way, what is merged is what was checked: CI has passed on the head that is merged; a review that is waited
+for covers that head, but for the fixes that need no second look (below); and where `main` has moved under files
+the change touches, `main` is brought in and CI runs again first.
+
 - **Reviewed before it is merged**: a change that could do harm that is hard to undo, or that switches off what
   would catch such harm. No agent merges one unreviewed on its own judgement, whatever the hurry.
   - *The owner's photos and data*: the Room schema and migrations, the backup format, whatever moves, deletes,
@@ -75,9 +79,12 @@ why. In doubt it takes the first, and a reviewer or the owner may move it there.
     only in documentation or agent instructions. The rules of the target branch judge such a pull request, not its
     own, and it is merged only on the owner's word.
 - **Merged once CI is green**: every other change. That is most work on screens; a cache's size, scheduling, speed
-  and memory where a test shows that the same pixels and files come out; and a new layout of CI's jobs that runs
-  the same checks under the same conditions. Such a change may be reviewed when there is room and is owed no
-  review afterwards: a review that is wanted is asked for on the board like any other item, with who and by when.
+  and memory in code that the list above does not name; and a new layout of CI's jobs that runs the same checks
+  under the same conditions. A test that shows the same pixels and files coming out does not take a change to a
+  decoder, the seam, colour, crop, orientation or shared buffers and threads off the list: such a test says
+  nothing of cancellation, locks, memory or the sizes it did not try. Such a change may be reviewed when there is
+  room and is owed no review afterwards: a review that is wanted is asked for on the board like any other item,
+  with who and by when.
 - **A pull request that holds both kinds** is of the first kind as a whole.
 - **Straight to `main`, without a pull request**: documentation, tests, a small fix with its test, in any area and
   of the second kind. Before pushing, bring `origin/main` in, run what CI runs (`testDebugUnitTest lintDebug
@@ -88,7 +95,9 @@ Who reviews, and what follows a review:
 
 - **One reviewer of another model family than the author's**, who reads the whole diff, covers each risk of the
   list above that the change touches, and checks what it finds against the base and the head: the numbers, the
-  failure and cancellation paths, who is harmed, and whether the fix asked for is enough.
+  failure and cancellation paths, who is harmed, and whether the fix asked for is enough. A review that cannot say
+  which family wrote it (its model `unverified`, from an agent that runs models of more than one family) counts as
+  that reviewer's once the owner has said which it was.
 - **A second reviewer when there is room.** Reviewers have found different things in the same pull request
   ([#77](https://github.com/noctilane/Latent/pull/77), [#79](https://github.com/noctilane/Latent/pull/79)); the
   owner decides whether there is room, and between reviewers who disagree.
@@ -108,10 +117,11 @@ A run with a goal:
 
 - When the owner gives a goal and says how far it goes (to a pull request, or to `main`), the agent goes that far
   without asking at each step: claim, change, pull request, review, fixes, merge.
-- To `main` means by the rules above. A change of the second kind is merged once CI is green on the head that is
-  merged. A change of the first kind is merged once its review says LGTM, fixes for P0 to P2 checked again, and CI
-  is green: an agent that can call the reviewer (a session on the owner's computer) asks for the review itself; one
-  that cannot stops at the pull request and says what it waits for.
+- To `main` means by the rules above, with nothing left out for the run's sake. A change of the second kind is
+  merged once CI is green on the head that is merged. A change of the first kind is merged once its review says
+  LGTM, fixes for P0 to P2 checked again, and CI is green on that head: an agent that can call the reviewer (a
+  session on the owner's computer) asks for the review itself; one that cannot stops at the pull request and says
+  what it waits for.
 - Never part of such a run: a change to these rules, a release or its tag, a pull request on which reviewers
   disagree or an owner's decision is open.
 - A pull request merged this way says how it is taken back (the merge commit to revert). Reverting brings back

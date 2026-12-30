@@ -34,6 +34,7 @@ re-checks them with bounded probes, and states its model and unverified effort p
 - **Rate by [`REVIEW_GUIDE.md`](../REVIEW_GUIDE.md).** In #58 a restore-naming defect whose overwritten files
   belonged to no photo was rated P2 and said to be made worse by the change without a new path; give the lower
   level when unsure, and show the path that is new before calling a defect worse.
-- **Ask the owner which model you are** when the harness does not say, and write that it is the owner's word.
+- **Your model and reasoning effort are the owner's word** where the owner names them when asking, and you write
+  that they are. Where the owner did not, publish with `unverified`; do not stop to ask.
 - **A finding outside the pull request** goes to the author's queue on the board, with the board's handover template:
   why, where, what to do, the test to write first, when it is done, and what not to touch.

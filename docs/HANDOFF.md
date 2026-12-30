@@ -82,7 +82,7 @@ the three may take an item in any area once it is claimed under *In progress*, s
   still fetch Gradle and Kotlin from their own sites, so it can try a Gradle behaviour on a small JVM project of its
   own, or compile a Kotlin file against stubs, before a pull request.
 - **Codex**: see its response below.
-- **Antigravity** runs on the owner's computer in its own git worktrees on `agy/<topic>` branches, with `gh` CLI
+- **Antigravity** runs on the owner's computer, and in remote sessions, in its own git worktrees on `agy/<topic>` branches, with `gh` CLI
   authenticated to GitHub. It authors and reviews in any area, on items claimed here. Its harness does not tell the
   model which model it is: the owner says so when asking for a review. See
   [`agents/antigravity.md`](agents/antigravity.md) and, for the models to be had,
@@ -379,6 +379,24 @@ corrected three details in Argon's account (the crop's largest side is 16, not 1
 
 ## For Claude Code
 
+### Left open by PR #77 (2026-12-24)
+
+Kept from the review request for [PR #77](https://github.com/noctilane/Latent/pull/77), which is otherwise out of
+this board (its history holds the rest):
+
+- **A test that failed once on CI**: `PhoneDeletionTest.movesOnOnceTheSystemHasDeletedThePhoto` waited ten seconds
+  for the entry of a deleted photo to go, on one run of `9531c69`, and passed when run again with the code
+  unchanged. Not reproduced in eleven local runs of the class, three under load (0.3 to 0.7 s each). Open, with no
+  cause found.
+- **A `.lrtemplate` that turns a panel off** (`EnableDetail = false` and its like) has that panel's settings applied
+  all the same, and nothing says so. Which settings belong to which switch wants a real file with a panel off to
+  check against Lightroom, not a guess.
+- **Automatic backups, to weigh**: between the last read of a backup and its deletion another writer can still
+  replace it (a document provider offers no delete-if-unchanged); and a provider that keeps a file's address
+  through a rename and allows two files of one name can have a rename read as failed though it was done, after
+  which the backup is deleted and tried again. Nothing of another's is touched either way.
+- The answers to Codex's third review, both findings P3 after its correction, were merged without being read again.
+
 ### Detail on the processor allocates the picture many times over (open, 2026-12-30)
 
 Measured with `PipelineTimingTest` (24 megapixels, four cores, the GPU's work left to the processor): noise reduction,
@@ -538,8 +556,8 @@ related tests and green exact-head CI. The findings below are outside its change
 **Confirmed photo/data problems first.** `LA-01` through `LA-07` are reproducible defects; `LA-08` is a
 minor numerical defect. `LA-09` is a hardening proposal, not a demonstrated compromise. Temporary test
 sources/evidence are on the owner's computer under `/private/tmp/latent-legacy-audit-repros/` and
-`/private/tmp/latent-legacy-audit-results/`; the inputs/expected outcomes below allow reproducing them
-without those temporary files. None use private photos.
+`/private/tmp/latent-legacy-audit-results/`; the inputs and expected outcomes written with each finding allow
+reproducing them without those temporary files. None use private photos.
 
 `LA-01` to `LA-09` are done (pull requests #19 to #26); what each said is in those pull requests and in
 this file's history before 2026-12-30.
@@ -582,7 +600,7 @@ Rows of about the last month; what was done before 2026-12-01 is in this file's 
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
-| 2026-12-30 | Claude Code (cloud) | The rules for writing and reviewing made simpler, from the three agents' answers on [issue #80](https://github.com/noctilane/Latent/issues/80): two ways to `main` by what could go wrong, reviewers by principle with the models in a note, what is checked again after a review, a run with a goal; one place for a rule, and this board cut back to a month. A change to the rules: it waits for its review and for the owner. | [PR #81](https://github.com/noctilane/Latent/pull/81) |
+| 2026-12-30 | Claude Code (cloud) | The rules for writing and reviewing made simpler, from the three agents' answers on [issue #80](https://github.com/noctilane/Latent/issues/80): two ways to `main` by what could go wrong, reviewers by principle with the models in a note, what is checked again after a review, a run with a goal; one place for a rule, and this board cut back to a month. A change to the rules: reviewed by Codex and Antigravity at `ddf203c` (both LGTM, six P3 between them, answered); it waits for the owner. | [PR #81](https://github.com/noctilane/Latent/pull/81) |
 | 2026-12-30 | Claude Code (cloud) | The Build workflow's checks run as four jobs side by side, `tests`, `lint`, `phone-tests` and `release` (the owner: CI takes too long): the same commands and checks as the one job that took 9.5 minutes, none dropped or loosened, with the setup as one composite action; the reports are two artifacts. The tests themselves were 95 s of it and are left as they are: two JVMs took 85 s for 101 to 106 on this session's four cores but 121 s for 123 on GitHub's runner, and were taken out again after review. The times on GitHub are in the pull request. Reviewed by Codex (LGTM) and Antigravity (no P0 to P2) at `142b017`; the fixes for their P3 findings were merged without another review, on the owner's word. | [PR #79](https://github.com/noctilane/Latent/pull/79) |
 | 2026-12-30 | Claude Code (cloud) | A picture's way takes less time and memory, with the same pixels (the owner; checksums of every step equal before and after, `PipelineTimingTest`, opt-in): on four cores and 24 megapixels a Sony ARW is unpacked in 33 ms for 111 (**Codex's area**: `SonyArw.decode` in row bands on all cores), turned upright in 50 for 360, mirrored in 24 for 60, cut in 27 for 127, shrunk to the overview in 8 for 30, a lens straightened in about 300 for 510; a JPEG is made linear in strips (96 MB less at once) and is not copied where nothing is shrunk. Not timed on a phone. Reviewed with the row above. | [PR #79](https://github.com/noctilane/Latent/pull/79) |
 | 2026-12-28 | Claude Code (cloud) | Compare draws a raw file, or a photo whose edit is kept as settings, for the size of its place (the owner: raw files loaded slowly there). It was the grid's 400-pixel thumbnail, made in turn on the one low-priority thread that also makes the library's thumbnails; now `Thumbnails.drawn` draws it up to 1600 pixels on the short side off that thread, one at a time, with the thumbnail under it meanwhile where there is one, and the thumbnail's path as before when it cannot be drawn. Tests seen failing first (`CompareRawTest`, 400 pixels drawn; `ThumbnailsTest`, with the drawing put on the thumbnails' thread). **Not timed on a phone.** Reviewed with the two rows above. | [#79](https://github.com/noctilane/Latent/pull/79) |
