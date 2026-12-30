@@ -5,6 +5,10 @@ name: Build
 # for tests alone. The APK is signed with the runner's own debug key, which is not the key of any phone's
 # install: it can be put on a phone that does not have the app, or after the app was uninstalled, but not over
 # a build made on another computer.
+#
+# The checks run as three jobs side by side, each on a runner of its own: one after the other in one job they took
+# nine and a half minutes (2026-12-28), the tests half as long again beside lint as alone. Every job compiles what it
+# needs itself; a check is in the job that already builds what it reads.
 on:
   push:
     branches: [main]
@@ -40,64 +44,24 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: scripts/ci-changes.sh >> "$GITHUB_OUTPUT"
 
-  build:
+  # The tests of the JVM, and what they leave to be checked: the shaders a test writes out, and the Room schema.
+  tests:
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
+      - uses: ./.github/actions/setup
 
-      # The runner has an Android SDK. It is made writable and its licences are accepted, so that the Android Gradle
-      # plugin can fetch the platform and build tools that the project asks for and the image does not have.
-      - name: Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          # Gradle and sdkmanager write into the SDK's own folders, which the runner image leaves to root: its licenses, and a
-          # platform or build tools it lacks. Only those are handed over; the whole SDK, recursively, took most of a minute.
-          sudo chown "$USER" "$ANDROID_HOME" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
-          sudo mkdir -p "$ANDROID_HOME/licenses"
-          sudo chown -R "$USER" "$ANDROID_HOME/licenses"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-
-      - uses: gradle/actions/setup-gradle@v6
-
-      # The APK says which commit it was built from, in its name and in the version the About dialog shows.
-      - name: Version
-        id: version
-        run: |
-          count=$(git rev-list --count HEAD)
-          base=$(grep '^latent.versionBase=' gradle.properties | cut -d= -f2)
-          name="$base-ci.$(git rev-parse --short=7 HEAD)"
-          echo "code=$count" >> "$GITHUB_OUTPUT"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "file=latent-$name-$count-arm64-v8a.apk" >> "$GITHUB_OUTPUT"
-
-      # The tests that only a phone can run (GPU tone, subject masks, ...) are compiled here, so that one that no longer
-      # builds is found before the phone is.
-      - name: Tests and lint
+      - name: Tests
         env:
           # A test writes the GPU shaders here for the next step.
           SHADER_EXPORT_DIR: ${{ runner.temp }}/shaders
-        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebugAndroidTest --stacktrace
-
-      # Lint's findings in the log, warnings too, where a failing run otherwise only has them in the reports artifact.
-      - name: Lint findings
-        if: always()
-        run: |
-          for report in app/build/reports/lint-results-*.txt; do
-            [ -f "$report" ] || continue
-            echo "::group::$(basename "$report")"
-            cat "$report"
-            echo "::endgroup::"
-          done
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       # A phone's driver compiles the shaders and, if one is wrong, the processor does the work without a word: this
       # finds a mistake of syntax or type before a phone does.
@@ -114,6 +78,81 @@ jobs:
       # an entity changed without a new version and its migration.
       - name: Room schema is committed
         run: git diff --exit-code -- app/schemas
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reports-tests
+          path: app/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Lint
+        run: ./gradlew lintDebug lintRelease --stacktrace
+
+      # Lint's findings in the log, warnings too, where a failing run otherwise only has them in the reports artifact.
+      - name: Lint findings
+        if: always()
+        run: |
+          for report in app/build/reports/lint-results-*.txt; do
+            [ -f "$report" ] || continue
+            echo "::group::$(basename "$report")"
+            cat "$report"
+            echo "::endgroup::"
+          done
+
+      # As in the tests' job: this one builds the release's schema as well as the debug build's.
+      - name: Room schema is committed
+        run: git diff --exit-code -- app/schemas
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reports-lint
+          path: app/build/reports/lint-results-*.html
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # What is built to be installed: the tests that run on a phone, and the release, with what it may hold.
+  apk:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      # The APK says which commit it was built from, in its name and in the version the About dialog shows.
+      - name: Version
+        id: version
+        run: |
+          count=$(git rev-list --count HEAD)
+          base=$(grep '^latent.versionBase=' gradle.properties | cut -d= -f2)
+          name="$base-ci.$(git rev-parse --short=7 HEAD)"
+          echo "code=$count" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "file=latent-$name-$count-arm64-v8a.apk" >> "$GITHUB_OUTPUT"
+
+      # The tests that only a phone can run (GPU tone, subject masks, ...) are compiled here, so that one that no longer
+      # builds is found before the phone is.
+      - name: Phone tests compile
+        run: ./gradlew assembleDebugAndroidTest --stacktrace
 
       # What PRIVACY.md promises: no tracking or Google services libraries, and only the permissions it lists.
       - name: Privacy
@@ -133,13 +172,3 @@ jobs:
           name: latent-release-apk
           path: latent-*.apk
           retention-days: 14
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: reports
-          path: |
-            app/build/reports/tests
-            app/build/reports/lint-results-*.html
-          retention-days: 7
-          if-no-files-found: ignore
