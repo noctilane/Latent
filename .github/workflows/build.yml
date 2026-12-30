@@ -6,7 +6,7 @@ name: Build
 # install: it can be put on a phone that does not have the app, or after the app was uninstalled, but not over
 # a build made on another computer.
 #
-# The checks run as three jobs side by side, each on a runner of its own: one after the other in one job they took
+# The checks run as four jobs side by side, each on a runner of its own: one after the other in one job they took
 # nine and a half minutes (2026-12-28), the tests half as long again beside lint as alone. Every job compiles what it
 # needs itself; a check is in the job that already builds what it reads.
 on:
@@ -52,8 +52,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: ./.github/actions/setup
 
@@ -94,8 +92,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: ./.github/actions/setup
 
@@ -125,13 +121,29 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # What is built to be installed: the tests that run on a phone, and the release, with what it may hold.
-  apk:
+  # The tests that only a phone can run (GPU tone, subject masks, ...) are compiled here, so that one that no longer
+  # builds is found before the phone is.
+  phone-tests:
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Phone tests compile
+        run: ./gradlew assembleDebugAndroidTest --stacktrace
+
+  # The release: what it may hold, and the APK itself.
+  release:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # With its history: the APK's version counts the commits.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -148,11 +160,6 @@ jobs:
           echo "code=$count" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "file=latent-$name-$count-arm64-v8a.apk" >> "$GITHUB_OUTPUT"
-
-      # The tests that only a phone can run (GPU tone, subject masks, ...) are compiled here, so that one that no longer
-      # builds is found before the phone is.
-      - name: Phone tests compile
-        run: ./gradlew assembleDebugAndroidTest --stacktrace
 
       # What PRIVACY.md promises: no tracking or Google services libraries, and only the permissions it lists.
       - name: Privacy

@@ -102,6 +102,9 @@ android {
             all {
                 // Raw development works on whole 24-megapixel frames.
                 it.maxHeapSize = "2g"
+                // Two JVMs share the classes out: the 1,084 tests take 85 s on four cores where one JVM took 101 to 106
+                // (2026-12-30). A third and a fourth gained nothing (90 and 95 s): each starts Robolectric anew.
+                it.maxParallelForks = 2
                 // A failure says what it was in the log (the CI's, too), not only where.
                 it.testLogging {
                     events("failed")
