@@ -1,7 +1,7 @@
 # Checks that need a real phone
 
 Everything here passes on the JVM (Robolectric), but only a phone can say how it feels, looks and
-performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-28.
+performs. Tick them off as they are tried; add what a try turns up. Last updated 2026-12-30.
 
 **None of this holds a release back** (the owner, 2026-12-28): a release waits for the eight things of basic
 behaviour in [`SMOKE_TEST.md`](SMOKE_TEST.md) and nothing else. This list is for looking closer at what a change

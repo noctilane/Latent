@@ -60,10 +60,11 @@ Smaller improvements after the first release: editing, consistency of the interf
 ### Changed
 
 - **Less waiting for a picture:** a Sony raw file is unpacked on all of the phone's cores, a picture is turned upright,
-  mirrored and shrunk on all of them, a crop or quarter turn that levels nothing copies its pixels where it blended
-  them from their neighbours, and a lens is straightened with less work for each pixel. The pictures are the same,
-  pixel for pixel. Opening a large JPEG to edit takes about 96 MB less memory at once for 24 megapixels. On a
-  computer's four cores the steps take a third to a seventh of the time; not yet timed on a phone.
+  mirrored and shrunk on all of them, a crop or quarter turn that neither levels nor tilts copies its pixels where
+  it blended them from their neighbours, and a lens is straightened with less work for each pixel. The pictures are
+  the same, pixel for pixel. Saving or exporting a JPEG that was cropped, healed or masked takes about 90 MB less
+  memory at once for 24 megapixels. On a computer's four cores the steps take between a seventh and three fifths
+  of the time they took; not yet timed on a phone.
 - **Auto on a raw** keeps the camera's white balance and only nudges it, at most 0.1 in temperature and 0.05 in tint,
   where gray-world, gray-edge and white-patch all agree; a lamp-lit room or a dusk sky keeps its colour. Other
   pictures are balanced as before.
