@@ -6,6 +6,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.util.Random
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicInteger
 
 class SonyArwTest {
     @Test
@@ -157,5 +160,38 @@ class SonyArwTest {
         assertThrows(IOException::class.java) { SonyArw.read(ByteArray(64) { it.toByte() }) }
         assertThrows(IOException::class.java) { SonyArw.read(SyntheticArw.file(300, 600, 400, make = "Canon")) }
         assertThrows(IOException::class.java) { SonyArw.read(SyntheticArw.file(300, 600, 400).copyOf(5000)) }
+    }
+
+    @Test
+    fun unpacksTheRowsOfALargePictureOnAllCoresAsItUnpacksEachAlone() {
+        // Any bytes are blocks of some picture. Rows enough for every core to take several bands of them.
+        val width = 96
+        val height = 400
+        val file = ByteArray(width * height).also { Random(3).nextBytes(it) }
+        val curve = SonyArw.toneCurve(intArrayOf(8000, 10400, 12900, 14100))
+
+        val sensor = SonyArw.decode(file, 0, width, height, curve)
+
+        for (row in 0 until height) {
+            // A row alone is one band, unpacked where it is asked for.
+            val alone = SonyArw.decode(file, row * width, width, 1, curve)
+            assertArrayEquals("row $row", alone, sensor.copyOfRange(row * width, (row + 1) * width))
+        }
+    }
+
+    @Test
+    fun stopsUnpackingWhenAnyOfItsBandsIsToldTo() {
+        val width = 64
+        val height = 4096
+        val file = ByteArray(width * height)
+        val asked = AtomicInteger()
+
+        assertThrows(CancellationException::class.java) {
+            SonyArw.decode(file, 0, width, height, SonyArw.toneCurve(null)) {
+                if (asked.incrementAndGet() > height / 2) throw CancellationException("moved on")
+            }
+        }
+        // Every band that was still unpacking stopped at its next row, and those not begun were not.
+        assertTrue("${asked.get()}", asked.get() < height)
     }
 }

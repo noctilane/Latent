@@ -1,5 +1,6 @@
 package com.byeonggon.latent.raw
 
+import com.byeonggon.latent.enhance.forRowBands
 import com.byeonggon.latent.raw.api.DecodeFailure
 import com.byeonggon.latent.raw.api.DecodeFailureReason
 import com.byeonggon.latent.raw.api.DecodeRequest
@@ -267,39 +268,42 @@ object SonyArw {
             throw IOException("Raw image data is cut short or has an invalid size")
         }
         val sensor = ShortArray(samples.toInt())
-        val block = IntArray(16)
-        for (row in 0 until height) {
-            checkCancelled()
-            var position = stripOffset + row * width
-            val rowStart = row * width
-            var column = 0
-            while (column < width - 30) {
-                val header = int32(file, position)
-                val max = header and STORED_MAX
-                val min = (header ushr 11) and STORED_MAX
-                val maxIndex = (header ushr 22) and 0x0F
-                val minIndex = (header ushr 26) and 0x0F
-                var shift = 0
-                while (shift < 4 && (0x80 shl shift) <= max - min) shift++
-                var bit = 30
-                for (index in 0 until 16) {
-                    block[index] = when (index) {
-                        maxIndex -> max
-                        minIndex -> min
-                        else -> {
-                            val offset = (int16(file, position + (bit shr 3)) ushr (bit and 7)) and 0x7F
-                            bit += 7
-                            minOf((offset shl shift) + min, STORED_MAX)
+        // A row is unpacked from its own bytes alone: rows are shared out to all cores, and each asks whether to go on.
+        forRowBands(height) { from, until ->
+            val block = IntArray(16)
+            for (row in from until until) {
+                checkCancelled()
+                var position = stripOffset + row * width
+                val rowStart = row * width
+                var column = 0
+                while (column < width - 30) {
+                    val header = int32(file, position)
+                    val max = header and STORED_MAX
+                    val min = (header ushr 11) and STORED_MAX
+                    val maxIndex = (header ushr 22) and 0x0F
+                    val minIndex = (header ushr 26) and 0x0F
+                    var shift = 0
+                    while (shift < 4 && (0x80 shl shift) <= max - min) shift++
+                    var bit = 30
+                    for (index in 0 until 16) {
+                        block[index] = when (index) {
+                            maxIndex -> max
+                            minIndex -> min
+                            else -> {
+                                val offset = (int16(file, position + (bit shr 3)) ushr (bit and 7)) and 0x7F
+                                bit += 7
+                                minOf((offset shl shift) + min, STORED_MAX)
+                            }
                         }
                     }
+                    // A block covers every other column; two blocks interleave to fill 32 columns.
+                    for (index in 0 until 16) {
+                        sensor[rowStart + column] = curve[block[index] shl 1].toShort()
+                        column += 2
+                    }
+                    column -= if (column and 1 != 0) 1 else 31
+                    position += 16
                 }
-                // A block covers every other column; two blocks interleave to fill 32 columns.
-                for (index in 0 until 16) {
-                    sensor[rowStart + column] = curve[block[index] shl 1].toShort()
-                    column += 2
-                }
-                column -= if (column and 1 != 0) 1 else 31
-                position += 16
             }
         }
         return sensor
