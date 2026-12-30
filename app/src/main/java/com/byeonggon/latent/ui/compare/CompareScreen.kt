@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The thumbnail shown under a photo until the photo is drawn for its place: named for the tests. */
+internal const val COMPARE_THUMBNAIL = "compare_thumbnail"
 
 /** The most photos that are set side by side with their stars: more would be too small to tell apart. */
 const val MOST_COMPARED = 4
@@ -163,14 +167,19 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
                                     val video = item.kind == MediaKind.VIDEO
                                     val thumbnails = LocalContext.current.appContainer.thumbnails
                                     val made by produceState(video, item.thumbnailPath, item.sizeBytes, item.edit) {
+                                        // Not what was true of the photo before its edit or its file changed.
+                                        value = video
                                         if (!video) value = withContext(Dispatchers.IO) { thumbnails.fileFor(item.thumbnailPath, item.sizeBytes, item.edit).exists() }
                                     }
-                                    if (made) {
+                                    // Once the photo is there, the thumbnail under it is let go. It is cut and
+                                    // shrunk from another size, and its edge may lie a few pixels beside the photo's.
+                                    var fitted by remember(item.path, item.sizeBytes, item.edit) { mutableStateOf(false) }
+                                    if (made && !fitted) {
                                         AsyncImage(
                                             model = rememberThumbnailModel(item),
                                             contentDescription = if (video) item.fileName else null,
                                             contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize(),
+                                            modifier = Modifier.fillMaxSize().testTag(COMPARE_THUMBNAIL),
                                         )
                                     }
                                     if (!video) {
@@ -178,6 +187,7 @@ fun CompareScreen(ids: List<Long>, partners: Map<Long, Long>, onClose: () -> Uni
                                             model = rememberFittedModel(item),
                                             contentDescription = item.fileName,
                                             contentScale = ContentScale.Fit,
+                                            onSuccess = { fitted = true },
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }

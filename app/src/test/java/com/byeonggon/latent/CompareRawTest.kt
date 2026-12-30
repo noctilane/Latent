@@ -7,12 +7,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import coil3.EventListener
+import coil3.annotation.DelicateCoilApi
 import coil3.SingletonImageLoader
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
@@ -22,7 +24,9 @@ import coil3.request.ImageRequest
 import coil3.request.Options
 import com.byeonggon.latent.data.db.MediaItemEntity
 import com.byeonggon.latent.data.db.MediaKind
+import com.byeonggon.latent.ui.compare.COMPARE_THUMBNAIL
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +47,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ko-rKR-w411dp-h891dp-420dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(DelicateCoilApi::class)
 class CompareRawTest {
     private val container get() = RuntimeEnvironment.getApplication().appContainer
 
@@ -111,6 +116,36 @@ class CompareRawTest {
             }
         }
         assertTrue(drawn.toString(), NAMES.all { name -> drawn.any { (of, side) -> of == name && side >= 1000 } })
+    }
+
+    @Test
+    fun letsTheThumbnailGoOnceThePhotoIsDrawnOverIt() {
+        compose.waitUntil(timeoutMillis = 15_000) { NAMES.all { compose.onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() } }
+        // The library has made both thumbnails: Compare shows them at once, under the photos to come.
+        for (item in runBlocking { container.database.mediaDao().all() }) {
+            runBlocking { container.thumbnails.of(File(item.path), item.sizeBytes, raw = true) }
+        }
+        compose.onNodeWithContentDescription(NAMES[0]).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription(NAMES[1]).performClick()
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.waitForIdle()
+            compose.onAllNodesWithText("비교").fetchSemanticsNodes().singleOrNull()?.config?.getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithText("비교").performClick()
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.waitForIdle()
+            NAMES.all { name -> drawn.any { (of, side) -> of == name && side >= 1000 } }
+        }
+
+        // Cut and shrunk from another size, a thumbnail left under its photo could show beside it.
+        runCatching {
+            compose.waitUntil(timeoutMillis = 15_000) {
+                compose.waitForIdle()
+                compose.onAllNodesWithTag(COMPARE_THUMBNAIL).fetchSemanticsNodes().isEmpty()
+            }
+        }
+        assertEquals(0, compose.onAllNodesWithTag(COMPARE_THUMBNAIL).fetchSemanticsNodes().size)
+        assertEquals(NAMES.size, NAMES.sumOf { compose.onAllNodesWithContentDescription(it).fetchSemanticsNodes().size })
     }
 
     private companion object {

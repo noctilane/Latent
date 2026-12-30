@@ -6,7 +6,10 @@ import androidx.exifinterface.media.ExifInterface
 import com.byeonggon.latent.enhance.Adjustments
 import com.byeonggon.latent.enhance.PhotoEdit
 import com.byeonggon.latent.raw.RawCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +28,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -203,6 +207,107 @@ class ThumbnailsTest {
         } finally {
             release.countDown()
             waiting.join()
+        }
+    }
+
+    @Test
+    fun aPlaceNoLargerThanAThumbnailIsGivenTheThumbnailTheLibraryHasMade() {
+        val photo = file("photo.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+        val size = photo.length()
+        runBlocking { thumbnails.of(photo, size) }
+        // The photo is no picture any more, at the same size: whatever is shown of it now was not drawn from it.
+        photo.writeBytes(ByteArray(size.toInt()))
+
+        val small = runBlocking { thumbnails.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 300, sizeBytes = size) }
+        assertEquals(400, small?.let { minOf(it.width, it.height) })
+        // A larger place is not filled by the thumbnail, and neither is one that does not say which photo it is of.
+        assertNull(runBlocking { thumbnails.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 600, sizeBytes = size) })
+        assertNull(runBlocking { thumbnails.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 300) })
+    }
+
+    @Test
+    fun aSmallPlaceWithoutAThumbnailIsDrawnAndNoThumbnailIsMadeOfIt() {
+        val photo = file("photo.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+
+        val small = runBlocking { thumbnails.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 300, sizeBytes = photo.length()) }
+
+        assertEquals(400, small?.let { minOf(it.width, it.height) })
+        assertFalse(thumbnails.fileFor(photo.path, photo.length()).exists())
+        assertNull(thumbnails.made(photo, photo.length(), edit = null))
+    }
+
+    @Test
+    fun aThumbnailOfAnEditThatCannotBeReadIsNotGivenToASmallPlaceEither() {
+        val photo = file("photo.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+        val unreadable = "{not an edit"
+        // A file where the thumbnail of that edit would be, as a damaged cache might hold one.
+        thumbnails.fileFor(photo.path, photo.length(), unreadable).apply { parentFile!!.mkdirs() }.writeBytes(jpeg(600, 400, 0xFF406080.toInt()))
+
+        assertNull(runBlocking { thumbnails.drawn(photo, unreadable, applyEdit = true, raw = false, shortSide = 300, sizeBytes = photo.length()) })
+    }
+
+    @Test
+    fun aPlaceGoneWhileItWaitsItsTurnIsNotDrawnAndLeavesTheTurnToTheNext() {
+        // A raw file that takes long to read holds the turn.
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = Thumbnails(RuntimeEnvironment.getApplication(), RawCache { _, _ ->
+            started.countDown()
+            release.await()
+            throw IOException("not a raw file")
+        })
+        val raw = file("slow.dng.tiff", ByteArray(64))
+        val photo = file("photo.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+        val first = CompletableFuture.supplyAsync { runBlocking { slow.drawn(raw, edit = null, applyEdit = false, raw = true, shortSide = 600) } }
+        try {
+            assertTrue(started.await(10, TimeUnit.SECONDS))
+            val waiting = CompletableFuture.supplyAsync {
+                runCatching { runBlocking { withTimeout(300) { slow.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 600) } } }
+            }
+            // Its place is gone (the time it is given is up) while the raw file is still read.
+            val gone = waiting.get(10, TimeUnit.SECONDS)
+            assertTrue("$gone", gone.exceptionOrNull() is CancellationException)
+            assertEquals(1L, release.count)
+
+            release.countDown()
+            assertNull(first.get(10, TimeUnit.SECONDS))
+            val next = CompletableFuture.supplyAsync { runBlocking { slow.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 600) } }
+            assertEquals(600, next.get(10, TimeUnit.SECONDS)?.let { minOf(it.width, it.height) })
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun aPlaceGoneWhileItsRawFileIsReadStopsTheReadingAndLeavesTheTurnToTheNext() {
+        val started = CountDownLatch(1)
+        val never = CountDownLatch(1)
+        val stoppable = Thumbnails(RuntimeEnvironment.getApplication(), RawCache { _, checkCancelled ->
+            started.countDown()
+            // Reading goes on for as long as nobody says otherwise, asking between rows as a decoder does.
+            while (!never.await(1, TimeUnit.MILLISECONDS)) checkCancelled?.invoke()
+            throw IOException("not a raw file")
+        })
+        val raw = file("slow.dng.tiff", ByteArray(64))
+        val photo = file("photo.jpg", jpeg(1200, 800, 0xFF406080.toInt()))
+        try {
+            val reading = CompletableFuture.supplyAsync {
+                runCatching {
+                    runBlocking {
+                        val drawing = async(Dispatchers.IO) { stoppable.drawn(raw, edit = null, applyEdit = false, raw = true, shortSide = 600) }
+                        assertTrue(started.await(10, TimeUnit.SECONDS))
+                        drawing.cancel()
+                        drawing.await()
+                    }
+                }
+            }
+            val gone = reading.get(10, TimeUnit.SECONDS)
+            assertTrue("$gone", gone.exceptionOrNull() is CancellationException)
+
+            val next = CompletableFuture.supplyAsync { runBlocking { stoppable.drawn(photo, edit = null, applyEdit = false, raw = false, shortSide = 600) } }
+            assertEquals(600, next.get(10, TimeUnit.SECONDS)?.let { minOf(it.width, it.height) })
+        } finally {
+            never.countDown()
         }
     }
 }

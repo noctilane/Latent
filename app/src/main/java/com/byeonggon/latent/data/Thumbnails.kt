@@ -90,14 +90,19 @@ class Thumbnails(
      *
      * Not on the thumbnails' thread, which is slow on purpose and has the library's thumbnails to make: what the
      * person is looking at does not wait for those.
+     *
+     * A place no larger than a thumbnail is given the thumbnail the library has made of the photo, if [sizeBytes]
+     * says which that is: drawn again, the photo would be the same picture, after the same wait as the first time.
      */
-    suspend fun drawn(photo: File, edit: String?, applyEdit: Boolean, raw: Boolean, shortSide: Int): Bitmap? {
+    suspend fun drawn(photo: File, edit: String?, applyEdit: Boolean, raw: Boolean, shortSide: Int, sizeBytes: Long? = null): Bitmap? {
         val parsed = if (applyEdit) PhotoEdit.fromJson(edit) else null
         if (applyEdit && edit != null && parsed == null) return null
         val side = shortSide.coerceIn(SHORT_SIDE, MOST_DRAWN)
         val job = currentCoroutineContext()[Job]
         val checkCancelled: () -> Unit = { job?.ensureActive() }
         return withContext(Dispatchers.Default) {
+            // Before its turn: reading a small file waits for no other photo's development.
+            if (side == SHORT_SIDE && sizeBytes != null) made(photo, sizeBytes, edit)?.let { return@withContext it }
             drawing.withLock {
                 // The place may be gone by the time its turn comes.
                 checkCancelled()
@@ -109,6 +114,20 @@ class Thumbnails(
                     null
                 }
             }
+        }
+    }
+
+    /**
+     * The thumbnail the library has made of [photo], as a picture; null if it has made none, or it cannot be read.
+     * None is made here.
+     */
+    fun made(photo: File, sizeBytes: Long, edit: String?): Bitmap? {
+        val thumbnail = fileFor(photo.path, sizeBytes, edit)
+        if (!thumbnail.exists()) return null
+        return try {
+            BitmapFactory.decodeFile(thumbnail.path)
+        } catch (e: OutOfMemoryError) {
+            null
         }
     }
 
