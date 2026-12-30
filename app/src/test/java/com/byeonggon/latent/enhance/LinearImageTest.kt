@@ -4,9 +4,12 @@ import org.junit.Assert.assertArrayEquals
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.util.Random
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -72,5 +75,78 @@ class LinearImageTest {
         assertEquals(LinearImage.MAX_LEVEL, picture.red[1].toInt())
         assertEquals(CameraCurve.levelOfDisplay[0x80], picture.green[1])
         assertEquals(0, picture.blue[1].toInt())
+    }
+
+    /** A picture of [width] by [height] pixels with a level of its own in each colour of each, as large as several row bands. */
+    private fun scattered(width: Int, height: Int): LinearImage {
+        val random = Random(width * 31L + height)
+        fun plane() = ShortArray(width * height) { random.nextInt(LinearImage.LEVELS).toShort() }
+        return LinearImage(width, height, plane(), plane(), plane())
+    }
+
+    private fun LinearImage.at(x: Int, y: Int) = Triple(red[y * width + x], green[y * width + x], blue[y * width + x])
+
+    @Test
+    fun turnsAndMirrorsALargePictureOnAllCoresPixelForPixel() {
+        // More rows and columns than a band or a square holds, and neither a multiple of them.
+        val picture = scattered(301, 203)
+
+        val once = picture.turned(1)
+        val twice = picture.turned(2)
+        val thrice = picture.turned(3)
+        val mirrored = picture.mirrored()
+        assertEquals(203 to 301, once.width to once.height)
+        assertEquals(203 to 301, thrice.width to thrice.height)
+        for (y in 0 until picture.height) for (x in 0 until picture.width) {
+            val pixel = picture.at(x, y)
+            // Clockwise, what was at the top is on the right.
+            if (once.at(picture.height - 1 - y, x) != pixel) fail("once at $x, $y")
+            if (twice.at(picture.width - 1 - x, picture.height - 1 - y) != pixel) fail("twice at $x, $y")
+            if (thrice.at(y, picture.width - 1 - x) != pixel) fail("thrice at $x, $y")
+            if (mirrored.at(picture.width - 1 - x, y) != pixel) fail("mirrored at $x, $y")
+        }
+    }
+
+    @Test
+    fun shrinksALargePictureOnAllCoresAsItDoesOnOne() {
+        val picture = scattered(1203, 803)
+
+        val small = picture.downscaled(maxEdge = 300)
+
+        // Five pixels each way to a block, and what is left over at the right and the bottom is not counted.
+        assertEquals(240 to 160, small.width to small.height)
+        for (y in 0 until small.height) for (x in 0 until small.width) {
+            var sum = 0
+            for (row in 0 until 5) for (column in 0 until 5) sum += picture.green[(y * 5 + row) * picture.width + x * 5 + column]
+            if (small.green[y * small.width + x].toInt() != sum / 25) fail("at $x, $y")
+        }
+    }
+
+    @Test
+    fun aPictureNoLargerThanAskedForIsItselfAndALargerOneIsShrunk() {
+        val picture = counting(4, 4)
+
+        assertSame(picture, picture.shrunkTo(maxEdge = 4))
+        assertSame(picture, picture.shrunkTo(maxEdge = 9))
+        assertArrayEquals(picture.downscaled(maxEdge = 2).red, picture.shrunkTo(maxEdge = 2).red)
+        assertArrayEquals(picture.downscaled(maxEdge = 3).red, picture.shrunkTo(maxEdge = 3).red)
+    }
+
+    @Test
+    fun takesFinishedPixelsOverStripByStripAsItDoesAllAtOnce() {
+        val random = Random(5)
+        val pixels = IntArray(7 * 5) { random.nextInt() }
+        val whole = LinearImage.fromArgb(pixels, 7, 5)
+
+        val byStrips = LinearImage(7, 5)
+        // Two rows at a time, and the one that is left.
+        for (top in 0 until 5 step 2) {
+            val rows = minOf(2, 5 - top)
+            byStrips.setFromArgb(pixels.copyOfRange(top * 7, (top + rows) * 7) + IntArray(3), count = rows * 7, at = top * 7)
+        }
+
+        assertArrayEquals(whole.red, byStrips.red)
+        assertArrayEquals(whole.green, byStrips.green)
+        assertArrayEquals(whole.blue, byStrips.blue)
     }
 }

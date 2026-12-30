@@ -201,4 +201,27 @@ class PhotoEnhancerTest {
         assertEquals("not a picture", photo.readText())
         assertFalse(backup.exists())
     }
+
+    @Test
+    fun loadsAPictureOfMoreRowsThanAStripAsItsPixelsAllAtOnce() {
+        // Two strips and part of a third, each row and column of a level of its own.
+        val tall = File(folder, "tall.jpg")
+        val drawn = Bitmap.createBitmap(40, 600, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 600) for (x in 0 until 40) {
+            drawn.setPixel(x, y, (0xFF shl 24) or ((y * 255 / 599) shl 16) or ((x * 6) shl 8) or (255 - y * 255 / 599))
+        }
+        tall.outputStream().use { drawn.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        val decoded = BitmapFactory.decodeFile(tall.path)
+        val pixels = IntArray(40 * 600).also { decoded.getPixels(it, 0, 40, 0, 0, 40, 600) }
+        val expected = LinearImage.fromArgb(pixels, 40, 600)
+
+        val loaded = PhotoEnhancer.load(tall, maxEdge = 4096)
+
+        assertEquals(40 to 600, loaded.width to loaded.height)
+        assertArrayEquals(expected.red, loaded.red)
+        assertArrayEquals(expected.green, loaded.green)
+        assertArrayEquals(expected.blue, loaded.blue)
+        // The rows are not all alike: a strip put in another's place would show.
+        assertFalse(loaded.red.copyOfRange(0, 40).contentEquals(loaded.red.copyOfRange(300 * 40, 301 * 40)))
+    }
 }

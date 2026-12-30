@@ -200,6 +200,13 @@ fun LinearImage.framedAs(framing: Framing, orientation: Orientation = Orientatio
 }
 
 /**
+ * [framedAs] with every pixel blended from its neighbours, also where the picture is kept straight and a pixel is
+ * copied whole: for the test that holds the two ways to the same picture.
+ */
+internal fun LinearImage.framedByBlending(framing: Framing, orientation: Orientation = Orientation.UPRIGHT): LinearImage =
+    keeping(framing.keptWithin(width.toFloat(), height.toFloat(), orientation), orientation, copyingWhole = false)
+
+/**
  * This framing as a picture stored as [pictureWidth] by [pictureHeight], with [orientation], can be cut by it. A framing
  * that only a damaged edit or something else could have written (a backup's, say) can keep a rectangle thousands of
  * times the picture, past what an Int counts: it is shrunk to fit the picture, and where nothing of it is left, the
@@ -225,7 +232,7 @@ private const val LARGEST_SIDE = 16f
 private const val LARGEST_AREA = 4f
 private const val SMALLEST_SIDE = 1e-4f
 
-private fun LinearImage.keeping(framing: Framing, orientation: Orientation): LinearImage {
+private fun LinearImage.keeping(framing: Framing, orientation: Orientation, copyingWhole: Boolean = true): LinearImage {
     val turns = (orientation.quarterTurns + framing.quarterTurns).mod(4)
     val unmirror = orientation.mirrored
     if (turns == 0 && !unmirror && framing.copy(quarterTurns = 0) == Framing()) return this
@@ -246,6 +253,7 @@ private fun LinearImage.keeping(framing: Framing, orientation: Orientation): Lin
     val tiltAcross = FramedView.TILT_AT_FULL * framing.horizontal / (turnedWidth / 2.0)
     val tiltDown = FramedView.TILT_AT_FULL * framing.vertical / (turnedHeight / 2.0)
     val mirror = if (framing.flipped) -1.0 else 1.0
+    if (straight && copyingWhole && copyWhole(result, startX, startY, mirror, turns, unmirror, turnedWidth, turnedHeight)) return result
     forRowBands(result.height) { from, until ->
         for (y in from until until) for (x in 0 until result.width) {
             // The way the picture was framed, backwards: out of the levelled view, the tilt and the mirror, then back through the quarter turns.
@@ -275,6 +283,86 @@ private fun LinearImage.keeping(framing: Framing, orientation: Orientation): Lin
     }
     return result
 }
+
+/**
+ * Fills [result] for a framing that is neither levelled nor tilted, where every pixel kept is a whole pixel of this
+ * picture: cut, turned by quarter turns and mirrored, it is copied, to the same values as blending it from itself and
+ * its neighbours at no distance gives ([copyBlended]), in a fraction of the time. The arguments are those of
+ * [keeping]'s own loop, and so is the way from a pixel of the result back to its place here. False, with [result]
+ * left as it was, should a place come out between pixels after all.
+ */
+private fun LinearImage.copyWhole(
+    result: LinearImage,
+    startX: Double,
+    startY: Double,
+    mirror: Double,
+    turns: Int,
+    unmirror: Boolean,
+    turnedWidth: Int,
+    turnedHeight: Int,
+): Boolean {
+    // Straight, a pixel's column decides one of its two places here and its row the other: which, the quarter turns say.
+    val sideways = turns % 2 == 1
+    // What a column of the result adds to the index of its pixel here, and what a row adds.
+    val ofColumn = IntArray(result.width)
+    val ofRow = IntArray(result.height)
+    for (x in 0 until result.width) {
+        val turnedX = mirror * (startX + x) + turnedWidth / 2.0
+        val place = when (turns) {
+            0 -> across(turnedX, unmirror)
+            1 -> down(height - turnedX)
+            2 -> across(width - turnedX, unmirror)
+            else -> down(turnedX)
+        }
+        if (place < 0) return false
+        ofColumn[x] = if (sideways) place * width else place
+    }
+    for (y in 0 until result.height) {
+        val turnedY = startY + y + turnedHeight / 2.0
+        val place = when (turns) {
+            0 -> down(turnedY)
+            1 -> across(turnedY, unmirror)
+            2 -> down(height - turnedY)
+            else -> across(width - turnedY, unmirror)
+        }
+        if (place < 0) return false
+        ofRow[y] = if (sideways) place else place * width
+    }
+    fun copy(top: Int, bottom: Int, left: Int, right: Int) {
+        for (y in top until bottom) {
+            val row = ofRow[y]
+            var to = y * result.width + left
+            for (x in left until right) {
+                val at = row + ofColumn[x]
+                result.red[to] = whole(red[at])
+                result.green[to] = whole(green[at])
+                result.blue[to] = whole(blue[at])
+                to++
+            }
+        }
+    }
+    forRowBands(result.height) { from, until ->
+        // In squares for a picture turned on its side (see [LinearImage.turned]); otherwise a row lies in a row here.
+        if (sideways) forSquares(from, until, result.width, ::copy) else copy(from, until, 0, result.width)
+    }
+    return true
+}
+
+/** The column of this picture that [sourceX] of [keeping] lies on, kept within the picture as [copyBlended] keeps it; -1 if it lies between two. */
+private fun LinearImage.across(sourceX: Double, unmirror: Boolean): Int =
+    wholePlace((if (unmirror) width - sourceX else sourceX) - 0.5, width)
+
+/** The row of this picture that [sourceY] of [keeping] lies on; see [across]. */
+private fun LinearImage.down(sourceY: Double): Int = wholePlace(sourceY - 0.5, height)
+
+private fun wholePlace(position: Double, size: Int): Int {
+    val within = position.coerceIn(0.0, size - 1.0)
+    val place = within.toInt()
+    return if (place.toDouble() == within) place else -1
+}
+
+/** What [blend] makes of a value taken whole, from one pixel alone. */
+private fun whole(value: Short): Short = (value + 0.5f).toInt().toShort()
 
 /** Writes the pixel at a position between pixels, blended from the four around it, to [target] at [index]. */
 private fun LinearImage.copyBlended(x: Double, y: Double, target: LinearImage, index: Int) {
