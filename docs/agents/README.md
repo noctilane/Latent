@@ -21,9 +21,9 @@ Each agent names its levels differently, so a level is written as its own agent 
 |---|---|---|
 | **Claude Code** | `low`, `medium`, `high`, `xhigh`, `max` | its harness |
 | **Antigravity** (Gemini) | `Low`, `Medium`, `High`, `Extra` | the owner, 2026-12-30 |
-| **Codex** | not written down here yet | |
+| **Codex** (GPT) | `Low`, `Medium`, `High`, `Extra High`, `Max`, `Ultra` | the owner, 2026-12-30 |
 
-"The highest" is `max` for one and `Extra` for another: where a level matters, say whose it is.
+The highest is `max` for one, `Extra` for another and `Ultra` for the third, and one agent's `Max` is not another's `max`: where a level matters, say whose it is.
 
 ## The owner's choices, until the owner chooses again
 
