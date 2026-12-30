@@ -1,10 +1,9 @@
-# Review guide: severity
+# Review guide: severity, and what a review holds
 
 Shared by every reviewer of Latent: Claude Code, Codex and Antigravity (Gemini and Claude models alike). Set by the
 owner on 2026-11-18, after reviews of the same pull request rated one defect P2 and another reviewer would have rated
-it P3. Who reviews what, and when, stays in [`AGENTS.md`](../AGENTS.md) and
-[`architecture/antigravity-review-orchestration.md`](architecture/antigravity-review-orchestration.md); this page
-only says how bad a finding is.
+it P3; what a review holds was added on 2026-12-30. Who reviews what, and when, stays in
+[`AGENTS.md`](../AGENTS.md); this page says how bad a finding is and how a review is written.
 
 ## The levels
 
@@ -47,6 +46,19 @@ not the worst thing the code could do in theory.
 
 ## In the review
 
-Each finding carries: the level, *new* or *pre-existing*, the precondition, who is harmed and whether it can be
-undone, the evidence at the inspected head, and the smallest fix. A reviewer who disagrees with another's level says
-so with these same points; the owner decides between them.
+A review is read for what to do next. It holds, in this order:
+
+1. **One line**: the agent, its model and reasoning effort and where they are known from (or `unverified`), the
+   commit inspected, and the outcome: `LGTM`, `LGTM, P3 to follow`, or `Fix before merging`.
+2. **The findings**, worst first. Each carries: the level, *new* or *pre-existing*, the file and line, the
+   precondition, who is harmed and whether it can be undone, the evidence at the inspected head, and the smallest
+   fix. Nits are a short list, or left out.
+3. **Checks and limits**, in a few lines: what was run fresh and what was only read, what CI showed, and what stays
+   unseen on a phone (for a question only a phone settles: the device, what to do and what counts as passing).
+
+It leaves out: the rules and why the reviewer may review; the pull request told back to its author; a long account
+of what holds (a line or two on what was covered is enough, unless the pull request asks for more); and what another
+reviewer has already found (say that you agree, and list only what is new or where you differ).
+
+A reviewer who disagrees with another's level says so with the same points as a finding carries; the owner decides
+between them.

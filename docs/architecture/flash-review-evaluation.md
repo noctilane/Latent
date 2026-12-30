@@ -1,7 +1,8 @@
 # Flash review evaluation
 
 This file records evidence and suggestions, not reviewer eligibility or operating policy; those rules live in
-[`antigravity-review-orchestration.md`](antigravity-review-orchestration.md).
+[`AGENTS.md`](../../AGENTS.md) (until 2026-12-30 in `antigravity-review-orchestration.md`, which is in this
+folder's history).
 
 ## PR #36 (2026-10-23)
 

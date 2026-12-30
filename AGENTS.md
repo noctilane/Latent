@@ -2,41 +2,36 @@
 
 ## Working Alongside Other Agents
 
-These rules bind every agent that works on Latent. The owner set them on 2026-10-21; the reasons are in
-[`docs/architecture/decisions.md`](docs/architecture/decisions.md). Who looks after which files, what is claimed and
-what is handed over is in [`docs/HANDOFF.md`](docs/HANDOFF.md): read it before starting, claim an item there before
-you start it, and log it there when it is done.
+These rules bind every agent that works on Latent. The owner set them on 2026-10-21 and made them simpler on
+2026-12-30; the reasons are in [`docs/architecture/decisions.md`](docs/architecture/decisions.md). A rule is stated
+here once: other pages link to it and do not say it again. Who looks after which files, what is claimed and what is
+handed over is in [`docs/HANDOFF.md`](docs/HANDOFF.md): read it before starting, claim an item there before you
+start it, and log it there when it is done.
 
 ### Who does what
 
-Since 2026-12-23 the three agents are peers: each may author and review code, tests and docs anywhere in the
-repository, once the item is claimed on the board. Before that, authoring was divided by area and Antigravity wrote
-code only on items the owner assigned. What each one *looks after* below says who knows that code best and keeps
-its queue in [`docs/HANDOFF.md`](docs/HANDOFF.md), not who may change it.
-
-- **Claude Code** (code authoring & review): looks after everything but the image decoders—editor, renderers and
-  shaders, library, backup, sync, location, map, UI, CI and docs. It may run on the owner's computer and in cloud
-  sessions at the same time. **Claude Sonnet 5.5** may author code and tests at a minimum reasoning effort of `high`
-  (extended thinking); for changes on the mandatory-review list below, **Claude Opus 5.5** is preferred and
-  **Sonnet 5.5** requires `high` or `max` extended thinking.
-- **Codex** (code authoring & review): looks after the image decoders (TIFF, Sony ARW, DNG, lossless JPEG, JPEG XL
-  with `third_party/jxlatte`, the MPF preview), their tests and fixtures.
-- **Antigravity** (code authoring, review & dispatch): authors code, tests and their docs through **Gemini 4
-  Hydrogen**, on an `agy/` branch, following [`docs/agents/hydrogen.md`](docs/agents/hydrogen.md), and gets them to
-  `main` by the same rules as the other two. It dispatches reviews and reviews within its level through **Gemini 4
-  Hydrogen**, and gives a third family's view through **Gemini 4 Neon** (**Gemini 4 Argon** when Neon cannot) or
-  reviews through **Claude Opus 5.5** as the routing below says, following
-  [`docs/architecture/antigravity-review-orchestration.md`](docs/architecture/antigravity-review-orchestration.md).
-  It also looks after the review and governance documents, and writes to agent governance files when asked by the
-  owner. What it finds while reviewing goes into the PR review or the queue of the agent whose change it is: it does
-  not patch a branch it is reviewing.
+- **Claude Code, Codex and Antigravity are peers** (since 2026-12-23): each may author and review code, tests and
+  docs anywhere in the repository, once the item is claimed on the board.
+- **Each looks after an area**: it knows that code best and keeps its queue on the board. That does not say who may
+  change it.
+  - **Claude Code**: everything but the image decoders—editor, renderers and shaders, library, backup, sync,
+    location, map, UI, CI and docs. It may run on the owner's computer and in cloud sessions at the same time.
+  - **Codex**: the image decoders (TIFF, Sony ARW, DNG, lossless JPEG, JPEG XL with `third_party/jxlatte`, the MPF
+    preview), their tests and fixtures.
+  - **Antigravity**: [`docs/REVIEW_GUIDE.md`](docs/REVIEW_GUIDE.md) and its own assessment notes under
+    `docs/architecture/`. It works on `agy/` branches.
+- **Which model an agent runs on is the owner's choice of the day, not a rule.** What is in use, and what each
+  agent's work has shown, is a note in [`docs/agents/README.md`](docs/agents/README.md) that the owner changes at
+  will.
 - **A change in an area another agent looks after** says so in its claim, and reuses what that area already has:
   ask on the board before writing a second parser, validator or path rule
-  ([`docs/DEVELOPMENT_GUIDE.md`](docs/DEVELOPMENT_GUIDE.md)). Whether it needs review, and who reviews it, is decided
-  as for any other change: by the mandatory-review list and the author's model family below.
+  ([`docs/DEVELOPMENT_GUIDE.md`](docs/DEVELOPMENT_GUIDE.md)). Whether it is reviewed is decided as for any other
+  change, by what it could do (below).
+- **A reviewer does not patch the branch it reviews**, unless the owner asks: what it finds goes into the review, or
+  into the author's queue on the board.
 - **How code is written**, by every agent: [`docs/DEVELOPMENT_GUIDE.md`](docs/DEVELOPMENT_GUIDE.md), with a page
   for each agent's own work under [`docs/agents/`](docs/agents/) ([`claude-code.md`](docs/agents/claude-code.md),
-  [`codex.md`](docs/agents/codex.md), [`hydrogen.md`](docs/agents/hydrogen.md)).
+  [`codex.md`](docs/agents/codex.md), [`antigravity.md`](docs/agents/antigravity.md)).
 - **The owner** decides the package name, keys and secrets, what ships, what waits for a phone, and between
   agents who disagree. No agent decides that for them: the question goes under "Waiting for the owner" in
   `docs/TODO.md`.
@@ -57,52 +52,83 @@ its queue in [`docs/HANDOFF.md`](docs/HANDOFF.md), not who may change it.
 
 ### Getting to main
 
-- **Small changes go straight to `main`**: documentation, tests, a small fix with its test, in any area.
-  Before pushing, bring `origin/main` in, run what CI runs as far as your setup can (`testDebugUnitTest lintDebug
-  lintRelease assembleDebugAndroidTest`, then `git diff --exit-code -- app/schemas`), and push a fast-forward. An
-  agent without the Android SDK (a cloud session) cannot prove a change itself, so it always opens a pull request.
-- **Changes that need review go through a pull request**, reviewed by one deep reviewer from another model family,
-  and are merged once CI is green and the review is done; the owner decides when reviewers disagree. Gemini models
-  below Gemini 4 are not used for any part of review or authoring. Who reviews (set 2026-11-18):
+A change takes one of two ways to `main`, by what could go wrong if it shipped. Its pull request says which and
+why. In doubt it takes the first, and a reviewer or the owner may move it there.
 
-  | Author | Reviewer | When that reviewer cannot |
-  |---|---|---|
-  | Claude Code | **Codex** | **Gemini 4 Hydrogen** within its level (below), else **Gemini 4 Neon** |
-  | Codex | **Claude Opus 5.5** (via Claude Code or Antigravity) | **Gemini 4 Hydrogen** within its level, else **Gemini 4 Neon** |
-  | Gemini 4 Hydrogen | **Codex** | **Claude Opus 5.5** |
+Either way, what is merged is what was checked: CI has passed on the head that is merged; a review that is waited
+for covers that head, but for the fixes that need no second look (below); and where `main` has moved under files
+the change touches, `main` is brought in and CI runs again first.
 
-  **Gemini 4 Hydrogen's level:** it writes the dispatch note on a pull request, and it may be the one deep reviewer
-  of a mandatory-review PR of at most about 200 changed lines outside tests that touches none of colour and
-  precision, the decoder seam, buffers/threads/locks/cancellation, the Room schema and migrations, or signing, release
-  workflows and CI; on any other PR it reviews only as a second, candidate reviewer. **Gemini 4 Neon** is used only
-  for a third family's view: when the usual reviewer is itself the subject of the change, when two reviewers
-  disagree, or when the usual reviewer is out of quota and the change is beyond Hydrogen's level. It is not the one
-  deep reviewer of a change to a decoder or to code that reads files from outside: such a PR waits for its usual
-  reviewer or the same-family fallback below. **Gemini 4 Argon** steps in only when Neon cannot, and **Gemini 4
-  Carbon** is weighed against Neon once it is available to the owner's plan. When no cross-family reviewer is
-  available on a Claude Code PR, the same-family fallback is **Claude Opus 5.5** (via Antigravity, in its own session) first, and
-  **Claude Sonnet 5.5** at minimum `high` (extended thinking) reasoning effort from a **fresh session** (no shared
-  context with the author's session) second. A fallback review names itself (and its reasoning effort and
-  same-family status, when applicable) at its top and states which checks of the usual reviewer (numerical bounds,
-  colour invariants, locks and cancellation) it did and did not cover; if no qualified deep reviewer is available,
-  the PR waits and goes under "Waiting for the owner" in `docs/TODO.md`. A review is required for any change to:
-  - the seam between decoders and the rest (`ArwImage`, `LensProfile`, `RawDeveloper`, `LensCorrection`,
-    `RawRenderer`, `RawCache`), or what `LinearImage` means;
-  - colour, precision, white balance, demosaicing, the look, crop or orientation;
-  - the sharing of buffers, threads, locks or cancellation;
-  - the Room schema and migrations, the backup format, or anything else that could lose the owner's photos or data;
-  - permissions, network access, privacy or location data;
-  - signing, the release and nightly workflows, or what CI checks;
-  - a new dependency, native code, the ABIs, or an update of `third_party/`;
-  - review governance: reviewer eligibility, mandatory-review triggers, fallback or independence rules, and merge
-    gates, even when changed only in documentation or agent instructions. Apply the target branch's existing rules
-    when assessing the PR; a proposed relaxation cannot qualify its own review.
-- One qualified deep reviewer is the default for a mandatory-review PR and must cover the full diff and all
-  applicable risk categories. Add a reviewer only for an explicit coverage gap or conflicting findings; record
-  the reason. A dispatch note does not replace deep review. A qualified deep reviewer must re-check its candidate findings against the base and head, including
-  numerical claims, failure/cancellation handling, user impact, severity and whether the proposed fix is sufficient.
-- Small changes outside the mandatory-review list are not reviewed: a reviewer is for the changes above, not for
-  every patch.
+- **Reviewed before it is merged**: a change that could do harm that is hard to undo, or that switches off what
+  would catch such harm. No agent merges one unreviewed on its own judgement, whatever the hurry.
+  - *The owner's photos and data*: the Room schema and migrations, the backup format, whatever moves, deletes,
+    trashes or overwrites photos, originals, sidecars or edits (the phone's `MediaStore` included), and the locks,
+    cancellation and caches of saving, backup and sync.
+  - *What comes in from outside*: decoders and parsers of files from cameras, cards, other apps and the network
+    (`raw/`, `third_party/`, the MPF preview, backup, Timeline and preset files), and the seam between decoders and
+    the rest (`ArwImage`, `LensProfile`, `RawDeveloper`, `LensCorrection`, `RawRenderer`, `RawCache`, what
+    `LinearImage` means).
+  - *The picture that comes out*: colour, precision, white balance, demosaicing, the look, crop, orientation, and
+    what a saved edit means (`renderVersion`); and buffers, threads, locks, cancellation or caches wherever they
+    could mix up photos, change what comes out, lose a write or stall ordinary use.
+  - *Privacy*: permissions, network access, location data.
+  - *What ships and what guards it*: signing, the release and nightly workflows, what CI enforces (a check taken
+    out or loosened, the rules by which a job is skipped, the guard scripts), a new dependency, native code, the
+    ABIs, an update of `third_party/`.
+  - *These rules*: who may review, what is on this list and when a pull request may be merged, even when changed
+    only in documentation or agent instructions. The rules of the target branch judge such a pull request, not its
+    own, and it is merged only on the owner's word.
+- **Merged once CI is green**: every other change. That is most work on screens; a cache's size, scheduling, speed
+  and memory in code that the list above does not name; and a new layout of CI's jobs that runs the same checks
+  under the same conditions. A test that shows the same pixels and files coming out does not take a change to a
+  decoder, the seam, colour, crop, orientation or shared buffers and threads off the list: such a test says
+  nothing of cancellation, locks, memory or the sizes it did not try. Such a change may be reviewed when there is
+  room and is owed no review afterwards: a review that is wanted is asked for on the board like any other item,
+  with who and by when.
+- **A pull request that holds both kinds** is of the first kind as a whole.
+- **Straight to `main`, without a pull request**: documentation, tests, a small fix with its test, in any area and
+  of the second kind. Before pushing, bring `origin/main` in, run what CI runs (`testDebugUnitTest lintDebug
+  lintRelease assembleDebugAndroidTest`, then `git diff --exit-code -- app/schemas`), and push a fast-forward. A
+  session that cannot run those, or may not push to `main` (a cloud session), opens a pull request.
+
+Who reviews, and what follows a review:
+
+- **One reviewer of another model family than the author's**, who reads the whole diff, covers each risk of the
+  list above that the change touches, and checks what it finds against the base and the head: the numbers, the
+  failure and cancellation paths, who is harmed, and whether the fix asked for is enough. A review that cannot say
+  which family wrote it (its model `unverified`, from an agent that runs models of more than one family) counts as
+  that reviewer's once the owner has said which it was.
+- **A second reviewer when there is room.** Reviewers have found different things in the same pull request
+  ([#77](https://github.com/noctilane/Latent/pull/77), [#79](https://github.com/noctilane/Latent/pull/79)); the
+  owner decides whether there is room, and between reviewers who disagree.
+- **When no reviewer of another family can**, a fresh session of the author's own family may review. It says so in
+  its first line, with which risks it did and did not cover, and the owner decides whether that is enough. Until
+  then the pull request waits, under "Waiting for the owner" in `docs/TODO.md`.
+- **Fixes after a review.** A fix for a P0, P1 or P2 finding is checked by the reviewer who found it (the fix and
+  the callers it reaches, not the pull request again), or by another reviewer of another family when that one
+  cannot. Fixes for P3 findings and nits are not reviewed again, unless the fix itself changes something on the list
+  above in more than a trivial way: the author says so and asks. A finding still open after two rounds of fixes goes
+  to the owner, who may accept it as a follow-up ([`docs/REVIEW_GUIDE.md`](docs/REVIEW_GUIDE.md)).
+- **The owner may set a review aside** for a named pull request: merge it, or tell an agent to, without its review
+  or with a finding open. A comment on the pull request then says who said so, when, and what was not reviewed. An
+  agent does not take one such word for the next pull request.
+
+A run with a goal:
+
+- When the owner gives a goal and says how far it goes (to a pull request, or to `main`), the agent goes that far
+  without asking at each step: claim, change, pull request, review, fixes, merge.
+- To `main` means by the rules above, with nothing left out for the run's sake. A change of the second kind is
+  merged once CI is green on the head that is merged. A change of the first kind is merged once its review says
+  LGTM, fixes for P0 to P2 checked again, and CI is green on that head: an agent that can call the reviewer (a
+  session on the owner's computer) asks for the review itself; one that cannot stops at the pull request and says
+  what it waits for.
+- Never part of such a run: a change to these rules, a release or its tag, a pull request on which reviewers
+  disagree or an owner's decision is open.
+- A pull request merged this way says how it is taken back (the merge commit to revert). Reverting brings back
+  code, not a photo that was deleted: that is why the first kind waits for its review.
+
+Always:
+
 - Never push with force to `main`, never rewrite another agent's commits, and never skip, disable or loosen a test
   to get green.
 - Every commit names its agent: Claude Code's `Co-Authored-By: Claude ...` line, or a trailer line `Agent: Codex`
@@ -110,25 +136,17 @@ its queue in [`docs/HANDOFF.md`](docs/HANDOFF.md), not who may change it.
 
 ### Publishing PR reviews
 
-- Rate findings by [`docs/REVIEW_GUIDE.md`](docs/REVIEW_GUIDE.md) (P0 to P3 and nits), the same for every reviewer.
+- How bad a finding is (P0 to P3 and nits), and what a review holds and leaves out, is in
+  [`docs/REVIEW_GUIDE.md`](docs/REVIEW_GUIDE.md), the same for every reviewer.
 - When the owner asks for a PR review, publish the completed findings and conclusion on that PR as part of the
   request, then link the posted review in the chat. No separate publication confirmation is needed unless the
   owner explicitly asks for a private or chat-only review.
-- Anchor the review to the commit actually inspected. State the scope, actionable findings (or that none were
-  found), checks verified, and any unverified builds or device checks. Identify the reviewing agent and active
-  model explicitly at the top of the review (for example, `Reviewed by Gemini 4 Hydrogen (via Antigravity, within its
-  level)`, `Reviewed by Gemini 4 Neon (via Antigravity, third-family view)`, `Reviewed by Claude Opus 5.5 (via
-  Antigravity, fallback for Codex; same model family as author, independent session)`, or `Reviewed by Claude Sonnet
-  5.5 (high thinking) (via Claude Code, fresh session, fallback for Codex; same model family as author)`), along with which primary checks a fallback reviewer did and did not cover.
-- Report only model and reasoning-effort settings supported by the harness or an explicit owner-provided setting,
-  and state that source. If unavailable, write `unverified`; never infer `high`/`max` from a model name or answer.
-  An unverified setting does not satisfy a minimum-effort requirement: use a qualified reviewer or leave the
-  required review pending.
-- A concise LGTM is enough when no actionable issues are found; keep the inspected commit and material validation
-  limits clear.
-- Post a review even when no bugs are found. Because every agent currently posts through the owner's single GitHub
-  account (`gh`), which cannot approve or request changes on its own PR, always publish with `--comment` and state
-  the outcome explicitly in the body. Publishing a review does not authorize a merge.
+- The first line of a review names the agent, its model and reasoning effort and where they are known from (the
+  harness, or the owner's word when asking for the review), the commit inspected and the outcome. What is not known
+  is written `unverified`: never infer a setting from a model's name or from its answers.
+- Post a review even when no bugs are found; a short LGTM is enough. Because every agent posts through the owner's
+  single GitHub account (`gh`), which cannot approve or request changes on its own PR, always publish with
+  `--comment` and state the outcome in the body. A review merges nothing by itself: the rules above do.
 
 ## Project Structure & Module Organization
 

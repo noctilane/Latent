@@ -5,6 +5,49 @@ what was decided, why, what it means for a change, and what would open it again.
 owner decides again; then the old text stays, marked as replaced. Proposals that wait for a decision live in the
 assessments in this folder (for example [`codex-assessment.md`](codex-assessment.md)) and in `docs/TODO.md`.
 
+## 2026-12-30 · Two ways to main by what could go wrong; reviewers by principle, not by model
+
+*Proposed in the pull request that adds this entry; it is decided when the owner merges it.*
+
+**Decided.** A change is reviewed before it is merged when it could do harm that is hard to undo, or switch off
+what would catch such harm: the owner's photos and data, what comes in from outside, the picture that comes out,
+privacy, what ships and what guards it, and the rules themselves. Every other change is merged once CI is green and
+is owed no review afterwards. The reviewer is one of another model family than the author's, with a second when
+there is room; no model is named in the rules, and what each agent runs on and has shown is a note
+([`agents/README.md`](../agents/README.md)) that the owner changes at will. A fix for a P0 to P2 finding is checked
+by the reviewer who found it, fixes for P3 and nits are not reviewed again, and a finding open after two rounds
+goes to the owner. The owner may set a review aside for a named pull request, which then says so. A run with a
+goal goes as far as the owner said, to `main` included, by the same conditions. A rule is stated once, in
+[`AGENTS.md`](../../AGENTS.md); `antigravity-review-orchestration.md` is gone, and what Antigravity's own work
+needs is in [`agents/antigravity.md`](../agents/antigravity.md) (before: `hydrogen.md`). What a review holds is in
+[`REVIEW_GUIDE.md`](../REVIEW_GUIDE.md).
+
+**Why.** The owner asked on 2026-12-30 for a check of the rules from the ground up, leaning towards simpler ones
+that leave room for a run carried through to a merge and for some give by situation; Claude Code, Codex and
+Antigravity each answered on [issue #80](https://github.com/noctilane/Latent/issues/80), the two others without
+reading each other. What they agreed on is what is decided here.
+- The gate in the rules was not the gate in use: #78 and the fixes after the reviews of #79 were merged on the
+  owner's word without a review, #76 with Antigravity's but not Codex's, and the rows marked "needs review" under
+  *Done* were never reviewed later.
+- The list had one level and held nearly every change of substance. Codex and Antigravity both drew the line by
+  consequence, and both kept more on the reviewed side than Claude Code had proposed: locks and caches where a
+  photo can be mixed up or a write lost, CI's skip rules and guard scripts (three guards had passed while failing
+  open: #23, #39, #67), dependencies and native code, and the inside of a decoder, not only what it returns (#57).
+- Who reviews was tied to model names in six files, and no agent ran on the models named: Codex as two different
+  ones on #77 and #79, Antigravity on one its harness could not name, Claude Code's cloud sessions on another
+  again. Reviews spent paragraphs on whether they qualified.
+- Cross-family review earned its place both times it was doubled: on #77 Codex found what Neon had not, on #79 the
+  other way round.
+
+**What it means for a change.** Its pull request says which way it takes and why; a pull request that holds both
+kinds takes the first. The limits that the entries of 2026-11-18 and 2026-11-19 below set by model (Hydrogen's
+level, Neon not the one reviewer of a decoder or a parser, no Gemini below 4, Sonnet at `high`) are kept in the
+note as the owner's choices and as what the work has shown, and no longer decide by themselves whether a review
+counts: the owner chooses the reviewer when asking for the review.
+
+**Opens again** when a change merged on green CI alone does harm that a review of it would have caught, when a
+reviewer chosen against the note misses a P1 or P2, or when the rules and what is done part again.
+
 ## 2026-12-28 · What is deleted in Latent is to be had back in Latent
 
 **Decided.** A photo deleted in Latent is in Latent's trash and is put back from there, whoever made the file. For
@@ -63,6 +106,9 @@ or when the owner changes who may review what.
 
 ## 2026-11-19 · Gemini 4 Neon gives the third family's view in Argon's place
 
+*Replaced as a rule on 2026-12-30, above: no model is named in the rules. What the benchmark showed stands, in
+[`agents/README.md`](../agents/README.md).*
+
 **Decided.** Gemini 4 Neon takes the role the 2026-11-18 entry below gave Gemini 4 Argon: a third family's view
 when the usual reviewer is the change's subject, reviewers disagree, or the usual reviewer is out and the change is
 beyond Hydrogen's level. Argon steps in only when Neon cannot. Neon is never the one deep reviewer of a change to a
@@ -91,12 +137,13 @@ look at.
 ## 2026-11-18 · One development guide for all, a page for each agent; Gemini 4 Hydrogen may author
 
 *Replaced in part on 2026-12-23, above: Hydrogen is no longer limited to items the owner assigns, nor is every one
-of its pull requests deep-reviewed.*
+of its pull requests deep-reviewed. "Who reviews" was replaced on 2026-12-30, above; `hydrogen.md` is
+[`antigravity.md`](../agents/antigravity.md) since.*
 
 **Decided.** Every agent writes code by [`DEVELOPMENT_GUIDE.md`](../DEVELOPMENT_GUIDE.md) (scope, reuse, evidence,
 untrusted input, the owner's data, writing things down), and each has a page for what its own work tends to need
 under [`agents/`](../agents/) ([`claude-code.md`](../agents/claude-code.md), [`codex.md`](../agents/codex.md),
-[`hydrogen.md`](../agents/hydrogen.md)). Gemini 4 Hydrogen,
+`hydrogen.md`). Gemini 4 Hydrogen,
 through Antigravity, may author code on items the owner assigns, with a cross-family deep review of every pull
 request. Findings are rated by [`REVIEW_GUIDE.md`](../REVIEW_GUIDE.md) (set the same day).
 
@@ -126,7 +173,7 @@ change or list candidate findings, and looks for bugs only when the owner asks. 
 PR's reviewer, Flash posts nothing on it. This narrows its part in the
 [entry of 2026-10-22](#2026-10-22--antigravity-reviews-and-orchestrates-models-claude-code-and-codex-write-the-code);
 the rest of that entry stands. The rules are in
-[`antigravity-review-orchestration.md`](antigravity-review-orchestration.md) §3.1.
+`antigravity-review-orchestration.md` §3.1 (removed on 2026-12-30; in this folder's history).
 
 **Why.** On PRs #52 and #53 Flash's triage found none of the defects the deep reviewers found, repeated one PR's
 wrong claim about its own samples, and raised one false candidate. Its dispatch was right on both. The rest cost the
@@ -174,14 +221,15 @@ owner's library and anyone else's carry edits that should look tomorrow as they 
 
 ## 2026-10-22 · Antigravity reviews and orchestrates models; Claude Code and Codex write the code
 
-*Authoring boundaries replaced on 2026-12-23, above; the reviewer lists were replaced on 2026-11-18.*
+*Authoring boundaries replaced on 2026-12-23, above; the reviewer lists were replaced on 2026-11-18, and again on
+2026-12-30.*
 
 **Decided.** Code authoring stays strictly with **Claude Code** (editor, renderers and shaders, library, backup, sync,
 location, map, UI, CI and docs) and **Codex** (image decoders, their tests and fixtures). **Antigravity** never
 authors or modifies production code, tests, schemas, build files or CI; instead, it is dedicated to **code review,
 multi-model review/task orchestration, and documentation** across its hosted models (**Gemini 3.8 Flash**,
 **Gemini 4 Argon**, and **Claude Opus 5.5**), alongside reviews by Claude Code and Codex. Detailed operating rules
-live in [`antigravity-review-orchestration.md`](antigravity-review-orchestration.md).
+live in `antigravity-review-orchestration.md` (removed on 2026-12-30; in this folder's history).
 
 **Why.** Separating code authoring from cross-cutting multi-model review lets each authoring agent stay focused on
 its domain while Antigravity provides an independent review pass matched to the change's risk (fast triage and
@@ -248,7 +296,8 @@ prototype (milestone M5-A in `codex-assessment.md`) has numbers from a phone to 
 
 ## 2026-10-21 · Review only where it matters
 
-*"Another agent's area" left the list on 2026-12-23, above.*
+*"Another agent's area" left the list on 2026-12-23, above; the list was drawn again by what a change could do on
+2026-12-30, above.*
 
 **Decided.** A change is reviewed by the other code agent only when it is important; small patches are not. What
 counts as important is listed in `AGENTS.md` ("Getting to main"): the seam between decoders and the rest, colour

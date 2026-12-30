@@ -26,5 +26,6 @@ Bounds on untrusted input, reproductions, failure paths and thorough reviews tha
 - **Remove worktrees when done.** On 2026-11-18 there were 49 Codex worktrees, 28 of them on branches already in
   `main` and 19 detached review checkouts. Remove a review checkout once its review is published, and a branch's
   worktree once it is merged.
-- **Shorter reviews and board rows.** Lead with the outcome, findings, checks and limits; leave out workflow names
-  ("Bugbot") the owner does not use; keep a board row to three or four sentences.
+- **Shorter reviews and board rows.** Lead with the outcome, findings, checks and limits
+  ([`REVIEW_GUIDE.md`](../REVIEW_GUIDE.md)); leave out workflow names ("Bugbot") the owner does not use; keep a board
+  row to a sentence or two.
