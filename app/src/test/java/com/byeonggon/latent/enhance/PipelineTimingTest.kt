@@ -20,21 +20,26 @@ import java.util.zip.CRC32
  * `LATENT_PIPELINE_TIMING=1 ./gradlew testDebugUnitTest --tests '*PipelineTimingTest' -i | grep -E 'TIME|SUM'`.
  */
 class PipelineTimingTest {
-    private val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+    // Asked for only when measuring: not every JVM has this bean.
+    private val threads by lazy { ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean }
 
     /** What every thread has allocated so far: the row bands' work is on the pool's threads. */
     private fun allocated(): Long = threads.getThreadAllocatedBytes(threads.allThreadIds).filter { it > 0 }.sum()
 
-    private fun <T> timed(step: String, runs: Int = 3, work: () -> T): T {
+    private fun <T> timed(step: String, runs: Int = 3, work: () -> T): T = timed(step, runs, {}) { work() }
+
+    /** Times [work] on what [fresh] makes before each run, outside the time: for work that changes what it is given. */
+    private fun <S, T> timed(step: String, runs: Int = 3, fresh: () -> S, work: (S) -> T): T {
         var best = Long.MAX_VALUE
         var bytes = 0L
         var made: T? = null
         repeat(runs) {
             made = null
+            val given = fresh()
             System.gc()
             val before = allocated()
             val started = System.nanoTime()
-            made = work()
+            made = work(given)
             best = minOf(best, System.nanoTime() - started)
             bytes = allocated() - before
         }
@@ -103,10 +108,14 @@ class PipelineTimingTest {
             val curve = SonyArw.toneCurve(intArrayOf(8000, 10400, 12900, 14100))
             sum("unpacked", timed("Sony ARW unpacked") { SonyArw.decode(packed, 0, 6048, 4024, curve) })
 
-            val full = timed("developed") { RawDeveloper.develop(raw) }
-            sum("developed", full)
+            val developed = timed("developed") { RawDeveloper.develop(raw) }
+            sum("developed", developed)
             sum("developed small", timed("developed small") { RawDeveloper.developPreview(raw, 1) })
-            timed("lens straightened") { LensCorrection(raw.lens!!, full.width, full.height).straighten(full) }
+            // Straightened in place: each run is given the developed picture anew, and the steps after it one
+            // that was straightened once.
+            val full = timed("lens straightened", fresh = developed::copy) { picture ->
+                picture.also { LensCorrection(raw.lens!!, it.width, it.height).straighten(it) }
+            }
             sum("lens straightened", full)
             sum("turned", timed("turned upright") { full.oriented(Orientation.ofExif(6)) })
             sum("mirrored", timed("mirrored") { full.mirrored() })

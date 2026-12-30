@@ -354,19 +354,23 @@ object PhotoEnhancer {
 
     /** The light [bitmap] was made from; the bitmap is recycled. */
     private fun linear(bitmap: Bitmap): LinearImage {
-        val width = bitmap.width
-        val image = LinearImage(width, bitmap.height)
-        // In strips, as the tones are rendered: all the pixels of a 24 MP picture at once are 96 MB beside the bitmap and the picture.
-        val buffer = IntArray(width * minOf(ROWS_PER_PASS, bitmap.height))
-        var y = 0
-        while (y < bitmap.height) {
-            val rows = minOf(ROWS_PER_PASS, bitmap.height - y)
-            bitmap.getPixels(buffer, 0, width, 0, y, width, rows)
-            image.setFromArgb(buffer, width * rows, at = y * width)
-            y += rows
+        try {
+            val width = bitmap.width
+            val image = LinearImage(width, bitmap.height)
+            // In strips, as the tones are rendered: all the pixels of a 24 MP picture at once are 96 MB beside the bitmap and the picture.
+            val buffer = IntArray(width * minOf(ROWS_PER_PASS, bitmap.height))
+            var y = 0
+            while (y < bitmap.height) {
+                val rows = minOf(ROWS_PER_PASS, bitmap.height - y)
+                bitmap.getPixels(buffer, 0, width, 0, y, width, rows)
+                image.setFromArgb(buffer, width * rows, at = y * width)
+                y += rows
+            }
+            return image
+        } finally {
+            // Also when there was no room for the picture: the bitmap is the larger part of what is held.
+            bitmap.recycle()
         }
-        bitmap.recycle()
-        return image
     }
 }
 
