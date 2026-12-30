@@ -153,6 +153,8 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
+| Claude Code (cloud) | CI time (the owner, 2026-12-30: too long). Measured: 9.5 minutes a run, of which tests 95 s alone and 157 s beside lint, lint's four analyses 335 s, the release build 150 s, all in one job. To do: the same checks as three jobs side by side (tests; lint; the APKs and privacy). No check is dropped or loosened. | `claude/kind-turing-j6vfzj` | `.github/workflows/build.yml`, `README.md`, `docs/RELEASES.md` | 2026-12-30 |
+| Claude Code (cloud) | Memory and time of the picture's way through the app (the owner, 2026-12-30), with the same pixels out: measured on 24 megapixels first (an opt-in benchmark). To do: turning and mirroring on all cores, crops and quarter turns without blending, a decoded JPEG made linear in strips (96 MB less at once), no copy where nothing is shrunk, and **in Codex's area** `SonyArw.decode` row bands on all cores (rows are independent; same samples). Nothing new is parsed. | `claude/kind-turing-j6vfzj` | `enhance/LinearImage.kt`, `enhance/Framing.kt`, `enhance/PhotoEnhancer.kt`, `raw/SonyArw.kt`, their tests | 2026-12-30 |
 | Claude Code (cloud) | The owner's standard of 2026-12-28 written down: a release waits for eight things of basic behaviour on a phone and nothing else, and a finding that needs something outside the app to fail first asks only for a way back that works. Documents only; `REVIEW_GUIDE.md` is among them, which Antigravity looks after. | `claude/kind-turing-j6vfzj` | `docs/SMOKE_TEST.md`, `docs/RELEASES.md`, `docs/DEVICE_CHECKS.md`, `docs/REVIEW_GUIDE.md` | 2026-12-28 |
 
 ## For Codex
