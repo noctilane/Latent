@@ -183,6 +183,12 @@ a build from the computer".
       picture is the file as it is, a raw file or an edit kept as settings drawn for the size of its place. Note
       whether a full-size 24 MP JPEG four times at once is too heavy for the S24 (memory, how long until sharp), and
       whether zoom stays in step when the photos differ in shape.
+- [ ] **New (2026-12-30).** A picture's way on all cores (the owner, 2026-12-30: memory and time). A Sony raw file is
+      unpacked, and any picture turned upright, mirrored, shrunk and cut, on all of the phone's cores; on a
+      computer's four the steps take a third to a seventh of the time and every pixel is the same. Nothing of this
+      was timed on a phone, where the cores differ in speed. Note, with a 24-megapixel ARW held upright: how long
+      the editor takes to open it and to show a crop or a quarter turn, against a nightly from before; that it
+      looks as it did; and that leaving the editor while it opens leaves nothing behind (the next photo opens).
 - [ ] **New (2026-12-28).** Raw files in Compare (the owner, 2026-12-28: they loaded slowly). Each was the grid's
       400-pixel thumbnail, made in turn on the one slow thread that also makes the library's thumbnails; now the
       thumbnail shows at once where there is one, and the photo drawn for its place comes over it, one photo at a
