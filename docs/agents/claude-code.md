@@ -39,7 +39,8 @@ in [#51](https://github.com/noctilane/Latent/pull/51), `OpcodeList3` tag `0xC74E
 - **Walk through mid-move failures and companions when reviewing storage changes.** On [#58](https://github.com/noctilane/Latent/pull/58)
   at `0b71b44`, the first Opus 5.5 review missed that `Trash.restore` checked only the main photo's name and did not
   roll back `kept` when moving its `.xmp` or `original-` failed (`7bd1463`, `453e21c`).
-- **Update every governance file that states a rule in the same commit** (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`,
-  `docs/architecture/antigravity-review-orchestration.md`, `docs/HANDOFF.md`) so they do not disagree.
+- **A rule is stated once, in `AGENTS.md`** (since 2026-12-30). When it changes, look through `GEMINI.md`,
+  `docs/HANDOFF.md`, `docs/REVIEW_GUIDE.md` and the pages here for a sentence that still says the old one, in the
+  same commit.
 - **Claim on `HANDOFF.md` before starting across computer and cloud sessions**, so two sessions do not build the same
   items at once (2026-10-21), and remove `.claude/worktrees/<topic>` once its branch is merged.

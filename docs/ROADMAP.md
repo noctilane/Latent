@@ -11,8 +11,8 @@ the telling half of 11; the card reader import and DNG distortion done).
 interface and small additions, no large feature (owner, 2026-10-28). Codex's tokens were reset the same day, so it
 takes more than first planned: its own area, the sky model, the trash after a reinstall and a typed long side; the
 rest is Claude Code's. **Shared** items go to whichever agent is free first, claimed in `HANDOFF.md` before starting.
-Claude Code's small UI changes outside the mandatory-review list need no review; Codex's pull requests are reviewed by
-Claude Code (items 2, 9 and 10 are in Claude Code's area), and Claude Code's auto colour by Codex.
+Which changes are reviewed before they are merged, and by whom, is in [`AGENTS.md`](../AGENTS.md) ("Getting to
+main"); the *Review* column says what was planned on 2026-10-28.
 
 | # | What | Who | Size | Review |
 |---|---|---|---|---|

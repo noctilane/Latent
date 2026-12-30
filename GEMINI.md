@@ -1,7 +1,7 @@
 @AGENTS.md
-@docs/architecture/antigravity-review-orchestration.md
 @docs/DEVELOPMENT_GUIDE.md
-@docs/agents/hydrogen.md
+@docs/REVIEW_GUIDE.md
+@docs/agents/antigravity.md
 
 ## Personal Review Evidence Discipline (Antigravity)
 
