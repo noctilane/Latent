@@ -59,6 +59,12 @@ Smaller improvements after the first release: editing, consistency of the interf
 
 ### Changed
 
+- **Less waiting for a picture:** a Sony raw file is unpacked on all of the phone's cores, a picture is turned upright,
+  mirrored and shrunk on all of them, a crop or quarter turn that neither levels nor tilts copies its pixels where
+  it blended them from their neighbours, and a lens is straightened with less work for each pixel. The pictures are
+  the same, pixel for pixel. Saving or exporting a JPEG that was cropped, healed or masked takes about 90 MB less
+  memory at once for 24 megapixels. On a computer's four cores the steps take between a seventh and three fifths
+  of the time they took; not yet timed on a phone.
 - **Auto on a raw** keeps the camera's white balance and only nudges it, at most 0.1 in temperature and 0.05 in tint,
   where gray-world, gray-edge and white-patch all agree; a lamp-lit room or a dusk sky keeps its colour. Other
   pictures are balanced as before.
@@ -88,6 +94,9 @@ Smaller improvements after the first release: editing, consistency of the interf
 
 ### Fixed
 
+- **Raw files in Compare** are drawn for the size of their place, as other photos are, and no longer wait their
+  turn behind the library's thumbnails; they were the grid's small thumbnail, enlarged. The same goes for a photo
+  whose edit is kept as settings.
 - **A photo of another app that is deleted in Latent is in Latent's trash too**, with its edit, stars and flag, and
   is put back or deleted for good from there. The file itself stays where the phone keeps deleted photos (its
   gallery shows it as well), and the phone asks before it is put back or deleted. Before, such a photo was only in

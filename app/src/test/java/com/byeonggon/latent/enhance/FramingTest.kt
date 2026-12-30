@@ -3,9 +3,11 @@ package com.byeonggon.latent.enhance
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Random
 
 class FramingTest {
     private val wide = 300f
@@ -267,5 +269,67 @@ class FramingTest {
         }
         assertEquals(0f, view.turnedX(0f, 0f), 0f)
         assertTrue(view.reaches(100f, 50f))
+    }
+
+    @Test
+    fun aPictureKeptStraightIsCopiedToTheSamePixelsAsBlendingMakes() {
+        // Larger than a band and a square, of sides that are no multiple of either, and with levels no picture has
+        // (below black) among them: whatever blending makes of a pixel taken whole, copying makes too.
+        val random = Random(11)
+        fun plane(size: Int) = ShortArray(size) { (random.nextInt(LinearImage.LEVELS + 64) - 64).toShort() }
+        // Sides of odd numbers of pixels, whose middle is a pixel, and of even ones, whose middle lies between two.
+        val pictures = listOf(203 to 131, 200 to 128, 131 to 200).map { (width, height) ->
+            LinearImage(width, height, plane(width * height), plane(width * height), plane(width * height))
+        }
+        val rectangles = listOf(
+            Framing(),
+            Framing(left = 0.1f, top = 0.2f, right = 0.83f, bottom = 0.77f),
+            // A side that does not fall on a whole pixel is taken to the nearest.
+            Framing(left = 0.3333f, top = 0.0123f, right = 0.9017f, bottom = 0.5f),
+            // Partly, and wholly, beyond the picture: its edge is repeated.
+            Framing(left = -0.2f, top = -0.1f, right = 1.3f, bottom = 1.15f),
+            Framing(left = 1.2f, top = 0.2f, right = 1.9f, bottom = 0.6f),
+            // A single pixel's width.
+            Framing(left = 0.5f, top = 0f, right = 0.5049f, bottom = 1f),
+        )
+        var compared = 0
+        for (picture in pictures) for (rectangle in rectangles) for (turns in 0..3) for (flipped in listOf(false, true)) for (exif in 1..8) {
+            val framing = rectangle.copy(quarterTurns = turns, flipped = flipped)
+            val orientation = Orientation.ofExif(exif)
+            val framed = picture.framedAs(framing, orientation).image
+            if (framed === picture) continue
+            val what = "${picture.width} by ${picture.height}, $framing as stored with orientation $exif"
+            // Copied, and not blended after all for a place that came out between pixels.
+            val copied = picture.framedByCopying(framing, orientation) ?: throw AssertionError("not copied: $what")
+            val blended = picture.framedByBlending(framing, orientation)
+            assertEquals(what, blended.width to blended.height, copied.width to copied.height)
+            for ((blend, copy, whole) in listOf(Triple(blended.red, copied.red, framed.red), Triple(blended.green, copied.green, framed.green), Triple(blended.blue, copied.blue, framed.blue))) {
+                assertArrayEquals(what, blend, copy)
+                assertArrayEquals(what, blend, whole)
+            }
+            compared++
+        }
+        // All but the four in which the turns asked for undo those the picture is stored with, and it is kept as it is.
+        assertEquals(pictures.size * (rectangles.size * 4 * 2 * 8 - 4), compared)
+    }
+
+    @Test
+    fun aPictureThatIsLevelledOrTiltedIsNotCopied() {
+        val picture = LinearImage(40, 30)
+
+        assertNull(picture.framedByCopying(Framing(angle = 2f, left = 0.1f, top = 0.1f, right = 0.9f, bottom = 0.9f)))
+        assertNull(picture.framedByCopying(Framing(vertical = 0.3f)))
+        assertNull(picture.framedByCopying(Framing(horizontal = -0.3f, quarterTurns = 1)))
+    }
+
+    @Test
+    fun aPictureOfOnePixelAcrossOrDownIsKeptStraightAsBlendingKeepsIt() {
+        for ((width, height) in listOf(1 to 9, 9 to 1, 1 to 1)) {
+            val picture = LinearImage(width, height, ShortArray(width * height) { (it * 37).toShort() }, ShortArray(width * height) { 5 }, ShortArray(width * height))
+            for (turns in 1..3) {
+                val framing = Framing(quarterTurns = turns, flipped = true)
+                assertArrayEquals("$width by $height, $turns turns", picture.framedByBlending(framing).red, picture.framedAs(framing).image.red)
+            }
+        }
     }
 }

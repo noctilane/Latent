@@ -153,7 +153,6 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
-| Claude Code (cloud) | The owner's standard of 2026-12-28 written down: a release waits for eight things of basic behaviour on a phone and nothing else, and a finding that needs something outside the app to fail first asks only for a way back that works. Documents only; `REVIEW_GUIDE.md` is among them, which Antigravity looks after. | `claude/kind-turing-j6vfzj` | `docs/SMOKE_TEST.md`, `docs/RELEASES.md`, `docs/DEVICE_CHECKS.md`, `docs/REVIEW_GUIDE.md` | 2026-12-28 |
 
 ## For Codex
 
@@ -172,6 +171,40 @@ stream is read whole as before. Same samples as before and as libjxl 0.13.0 on t
 streams; 288 MB of heap; `JpegXlTest.readsAPictureTooLargeToHoldAsOneFrame` ran out of the tests' 2 GB before.
 Please check the conditions under which a frame is taken by groups, the RCT shared between the whole picture and one
 group, and what a stream cut short or refused part way leaves behind. Not run here: Robolectric, lint, a phone.
+
+### Review PR #79: three things in one pull request (2026-12-30)
+
+[PR #79](https://github.com/noctilane/Latent/pull/79), branch `claude/kind-turing-j6vfzj`, by Claude Code (cloud): the
+session may push to this branch only, so the pull request that drew raw files in Compare for their places also holds
+what the owner asked for on 2026-12-30, each in commits of its own.
+
+- **Compare** (`data/Thumbnails.kt`, `ui/common/ThumbnailFetcher.kt`, `ui/common/Common.kt`,
+  `ui/compare/CompareScreen.kt`): `Thumbnails.drawn` under a `Mutex` on `Dispatchers.Default`, beside the thumbnails'
+  own thread and `RawCache`; what a place that is gone leaves behind; what is shown where the photo cannot be drawn.
+- **CI as four jobs** (`.github/workflows/build.yml`, `.github/actions/setup/action.yml`, a comment in
+  `.github/workflows/licenses.yml`): please check that every command and check of the old job is in one of the four,
+  with the same conditions (`build`, `release`).
+- **Your area, `SonyArw.decode`**: rows are unpacked in `forRowBands`, each band with its own block, asking
+  `checkCancelled` at every row as before (now from the pool's threads too, as `Dng.brighten` does). The sizes are
+  checked before, so only the cancel callback can throw inside. `SonyArwTest` holds the whole picture to each row
+  unpacked alone. No second parser.
+- **The seam and the frame**: `LensCorrection` takes each column's squared distance from a table (the same float
+  operations in the same order); `LinearImage.turned`, `mirrored` and `downscaled` run in row bands;
+  `Framing.keeping` copies whole pixels for a framing that is neither levelled nor tilted, falling back to blending
+  if a place is not whole, and `FramingTest` holds copying to blending over every rectangle, turn, mirror and stored
+  orientation it tries.
+
+**Reviewed at `142b017`** by Codex (LGTM, one P3 on the timing test) and, at the owner's request, Antigravity (no
+P0 to P2; five more P3 and eight nits). Answered in the commits after it: a small place takes the thumbnail there is
+and does not draw the photo again; the thumbnail is let go once the photo is over it; a photo that could not be
+drawn is handed over so that it is asked for again; tests for a place that goes while it waits or while its raw file
+is read; the tests run in one JVM again (two gained nothing on GitHub's runner); the timing test straightens each
+run's own copy once. Not changed: `Version` still runs in `release` where no APK is built (as before, under a
+second), and `raw` still takes `forRowBands` from `enhance`, as four other files there do.
+
+Left alone, for you to judge: DNG's lossless-JPEG tiles are still decoded one after the other. They could go to all
+cores as Sony's rows do, but a tile that fails would then come back as the pool's copy of the exception, with another
+message; that is a decision about the decoder's failures and yours to take.
 
 ### Review PR #77: what needs review in it (2026-12-24)
 
@@ -445,6 +478,15 @@ corrected three details in Argon's account (the crop's largest side is 16, not 1
 
 ## For Claude Code
 
+### Detail on the processor allocates the picture many times over (open, 2026-12-30)
+
+Measured with `PipelineTimingTest` (24 megapixels, four cores, the GPU's work left to the processor): noise reduction,
+colour noise reduction and texture together take 1.5 s and allocate 7.8 GB on the way, band by band
+(`DetailFilter.process`, `GuidedMap.of` and `blurred` make new arrays for every band); sharpening alone 0.39 GB. None
+of it is held at once, and a phone gives this work to the GPU (`GpuDetail`) where there is one, so it is the fallback
+that pays. Scratch arrays kept for a thread's part would take most of it away; the sums must stay in the same order
+for the same pixels. Not started.
+
 ### From the owner's phone, 2026-12-28 (open)
 
 On `nightly-20261226-633`; the rest of the report is in `docs/DEVICE_CHECKS.md` under the owner's results.
@@ -453,8 +495,10 @@ On `nightly-20261226-633`; the rest of the report is in `docs/DEVICE_CHECKS.md` 
   of it: the checks on a phone (`docs/DEVICE_CHECKS.md`, "Photos on this phone"), above all whether One UI tells an
   app of another app's files in its trash; a video in the trash has no picture; and a photo that the system puts
   back under another name, its place being taken, comes back as a new photo without its edit.
-- **Compare: raw files load slowly.** Each is developed in full for its tile. To look at: the embedded preview
-  first, the development after it, as the viewer does.
+- ~~**Compare: raw files load slowly.**~~ Done 2026-12-28 as far as tests show (see *Done*): not timed on a phone.
+  If it is still slow there, what is left is the raw file's own decode, which the viewer waits for too: for an
+  edited one, and for one the phone cannot decode a picture of (an Expert RAW DNG in JPEG XL, a `.dng.tiff` without
+  a preview).
 
 ### Storage audit 2026-12-24 — what a step that fails part way leaves behind (open)
 
@@ -761,6 +805,9 @@ without those temporary files. None use private photos.
 
 | Date | Who | What | Commit or pull request |
 |---|---|---|---|
+| 2026-12-30 | Claude Code (cloud) | The Build workflow's checks run as four jobs side by side, `tests`, `lint`, `phone-tests` and `release` (the owner: CI takes too long): the same commands and checks as the one job that took 9.5 minutes, none dropped or loosened, with the setup as one composite action; the reports are two artifacts. The tests themselves were 95 s of it and are left as they are: two JVMs took 85 s for 101 to 106 on this session's four cores but 121 s for 123 on GitHub's runner, and were taken out again after review. The times on GitHub are in the pull request. **Needs review** (what CI checks). | [PR #79](https://github.com/noctilane/Latent/pull/79) |
+| 2026-12-30 | Claude Code (cloud) | A picture's way takes less time and memory, with the same pixels (the owner; checksums of every step equal before and after, `PipelineTimingTest`, opt-in): on four cores and 24 megapixels a Sony ARW is unpacked in 33 ms for 111 (**Codex's area**: `SonyArw.decode` in row bands on all cores), turned upright in 50 for 360, mirrored in 24 for 60, cut in 27 for 127, shrunk to the overview in 8 for 30, a lens straightened in about 300 for 510; a JPEG is made linear in strips (96 MB less at once) and is not copied where nothing is shrunk. Not timed on a phone. **Needs review** (the decoder, `LensCorrection`, crop and orientation, threads). | [PR #79](https://github.com/noctilane/Latent/pull/79) |
+| 2026-12-28 | Claude Code (cloud) | Compare draws a raw file, or a photo whose edit is kept as settings, for the size of its place (the owner: raw files loaded slowly there). It was the grid's 400-pixel thumbnail, made in turn on the one low-priority thread that also makes the library's thumbnails; now `Thumbnails.drawn` draws it up to 1600 pixels on the short side off that thread, one at a time, with the thumbnail under it meanwhile where there is one, and the thumbnail's path as before when it cannot be drawn. Tests seen failing first (`CompareRawTest`, 400 pixels drawn; `ThumbnailsTest`, with the drawing put on the thumbnails' thread). **Not timed on a phone; needs review** (a lock and a dispatcher). | [#79](https://github.com/noctilane/Latent/pull/79) |
 | 2026-12-28 | Claude Code (cloud) | A photo of another app deleted in Latent is in Latent's trash too (the owner: deleted here, it must be to be had back here). Its entry follows the system's trash, where the file stays: in the trash here with its edit and stars while the system keeps it (`path` where, `trashedFrom` where it was), back in the library when the file is back in its place, dropped when the system has it no longer; put back and deleted for good from Latent's trash by the system's own question. `Trash` leaves such entries alone (its delete would have taken the folder of the other app). No change to the database's layout. Tried against a stand-in for MediaStore only: the phone checks are open. **Needs review** (asks the system to delete photos; could lose an edit). | [#78](https://github.com/noctilane/Latent/pull/78) |
 | 2026-12-25 | Claude Code (cloud) | After the six editor pull requests of 2026-12-23: their changelog entries, phone checks and wording; find by aperture and shutter speed (Room 13 to 14); automatic backups into a chosen folder, known again by their length and SHA-256; Compare with up to twelve photos; Lightroom presets written and `.lrtemplate` read; and what a step that fails part way leaves behind (the storage audit SA-01, SA-03 in part, SA-04, SA-05 below under *For Claude Code*). Reviewed by Antigravity (supplemental, at `b2f172f`) and by Codex in four rounds (LGTM at `9531c69`, with two P3 follow-ups that the last commit answers and Codex has not read). Merged on the owner's word of 2026-12-25. Unverified on a phone: the items added to `docs/DEVICE_CHECKS.md`. | [#77](https://github.com/noctilane/Latent/pull/77) |
 | 2026-12-23 | Claude Code (cloud) | The three agents are peers in authoring (owner's decision): any area once claimed on the board, Antigravity through Gemini 4 Hydrogen on `agy/` without an item assigned by the owner, and "another agent's area" off the mandatory-review list; who reviews whom, Hydrogen's level as a reviewer and the model names are unchanged. Antigravity's review LGTM with two nits left open (its model and effort unverified); merged on the owner's word before Codex had reviewed | [PR #76](https://github.com/noctilane/Latent/pull/76), merged `01a1f58` |

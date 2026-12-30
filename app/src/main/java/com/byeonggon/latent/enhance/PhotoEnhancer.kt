@@ -349,13 +349,28 @@ object PhotoEnhancer {
             inSampleSize = Integer.highestOneBit(max(1, originalLongSide / maxEdge))
         }
         val bitmap = BitmapFactory.decodeFile(file.path, options) ?: throw IOException("Cannot decode ${file.name}")
-        return LoadedPhoto(linear(bitmap).downscaled(maxEdge), originalLongSide)
+        return LoadedPhoto(linear(bitmap).shrunkTo(maxEdge), originalLongSide)
     }
 
+    /** The light [bitmap] was made from; the bitmap is recycled. */
     private fun linear(bitmap: Bitmap): LinearImage {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return LinearImage.fromArgb(pixels, bitmap.width, bitmap.height).also { bitmap.recycle() }
+        try {
+            val width = bitmap.width
+            val image = LinearImage(width, bitmap.height)
+            // In strips, as the tones are rendered: all the pixels of a 24 MP picture at once are 96 MB beside the bitmap and the picture.
+            val buffer = IntArray(width * minOf(ROWS_PER_PASS, bitmap.height))
+            var y = 0
+            while (y < bitmap.height) {
+                val rows = minOf(ROWS_PER_PASS, bitmap.height - y)
+                bitmap.getPixels(buffer, 0, width, 0, y, width, rows)
+                image.setFromArgb(buffer, width * rows, at = y * width)
+                y += rows
+            }
+            return image
+        } finally {
+            // Also when there was no room for the picture: the bitmap is the larger part of what is held.
+            bitmap.recycle()
+        }
     }
 }
 

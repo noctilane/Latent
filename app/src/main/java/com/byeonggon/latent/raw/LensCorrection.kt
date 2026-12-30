@@ -25,6 +25,12 @@ class LensCorrection(private val profile: LensProfile, private val width: Int, p
     private val redStretch = table { distortionAt(it) * aberrationAt(profile.redAberration, it) * zoom }
     private val blueStretch = table { distortionAt(it) * aberrationAt(profile.blueAberration, it) * zoom }
 
+    // How far each column lies from the centre, as a share of the way to the corner and squared: the same for every row and colour.
+    private val acrossSquared = FloatArray(width) { x ->
+        val dx = (x - centerX) / cornerDistance
+        dx * dx
+    }
+
     /**
      * Redraws [image] the way a distortion-free lens would have: every pixel is fetched from where the
      * lens put it. Done in place, one colour at a time, as a second copy of a full-size picture would
@@ -43,11 +49,10 @@ class LensCorrection(private val profile: LensProfile, private val width: Int, p
             for (y in from until until) {
                 val offsetY = y - centerY
                 val dy = offsetY / cornerDistance
+                val dySquared = dy * dy
                 for (x in 0 until width) {
-                    val offsetX = x - centerX
-                    val dx = offsetX / cornerDistance
-                    val by = stretch[index(dx * dx + dy * dy)]
-                    plane[y * width + x] = sample(source, centerX + offsetX * by, centerY + offsetY * by)
+                    val by = stretch[index(acrossSquared[x] + dySquared)]
+                    plane[y * width + x] = sample(source, centerX + (x - centerX) * by, centerY + offsetY * by)
                 }
             }
         }

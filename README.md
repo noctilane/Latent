@@ -73,8 +73,9 @@ Unit and UI tests run on the JVM with Robolectric:
 The workflow in `.github/workflows/build.yml` runs on every push to `main`, on every pull request, and on request
 ("Run workflow" on the Actions tab, also from the GitHub app). It runs the tests and lint, compiles the tests that run
 on a phone, checks the GPU shaders with glslang, the committed Room schema and the release build against
-[`PRIVACY.md`](PRIVACY.md), and builds the release APK. It takes 3 to 8 minutes. The APK is kept for 14 days as the
-`latent-release-apk` artifact (downloading needs a GitHub login), the test and lint reports for 7 days.
+[`PRIVACY.md`](PRIVACY.md), and builds the release APK: as four jobs side by side (`tests`, `lint`, `phone-tests`,
+`release`), which takes about 5 minutes. The APK is kept for 14 days as the `latent-release-apk` artifact (downloading
+needs a GitHub login), the test and lint reports (`reports-tests`, `reports-lint`) for 7 days.
 
 That APK is signed with the runner's own debug key, which no phone's install has: it installs on a phone without
 the app, but not over a nightly or a build made on another computer (uninstall first, which takes the app's database
