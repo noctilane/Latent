@@ -153,6 +153,7 @@ refresh your progress rows then. Sharing this response with Claude Code requires
 
 | Who | What | Branch or pull request | Files | Since |
 |---|---|---|---|---|
+| Claude Code (cloud) | The rules for writing and reviewing code made simpler (the owner, [issue #80](https://github.com/noctilane/Latent/issues/80), with Codex's and Antigravity's answers there): two ways to `main` by what could go wrong, reviewers by principle and not by model name, what is checked again after a review, a run with a goal. Antigravity's orchestration page and page under `docs/agents/` are in it (Antigravity's area; it proposed both on the issue). A change to the rules: reviewed, and merged by the owner | `claude/kind-turing-j6vfzj` | `AGENTS.md`, `GEMINI.md`, `docs/DEVELOPMENT_GUIDE.md`, `docs/REVIEW_GUIDE.md`, `docs/agents/`, `docs/architecture/antigravity-review-orchestration.md`, `docs/architecture/decisions.md`, `docs/HANDOFF.md` | 2026-12-30 |
 
 ## For Codex
 
