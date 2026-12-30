@@ -11,7 +11,19 @@ they name no model.
 |---|---|---|
 | **Claude Code** | Claude Opus 5.5 and Claude Sonnet 5.5 on the owner's computer; a cloud session runs on what the owner picked for it | the harness tells the session |
 | **Codex** | GPT-6.3-Astra on [#77](https://github.com/noctilane/Latent/pull/77) (the owner's word), GPT-6.2-Sol on [#79](https://github.com/noctilane/Latent/pull/79) (its review, from the harness) | the harness tells it the family; the variant and the reasoning effort not always |
-| **Antigravity** | Gemini 4 Hydrogen for writing code; Gemini 4 Neon for the reviews of #77 and #79 (`xhigh`) and of [#81](https://github.com/noctilane/Latent/pull/81) (`Extra`); Gemini 4 Argon and Claude Opus 5.5 also to be had | the owner's word: its harness does not tell the model what it is, so its reviews say `unverified` unless the owner names the model when asking |
+| **Antigravity** | Gemini 4 Hydrogen for writing code; Gemini 4 Neon at `Extra` for the reviews of #77, #79 and [#81](https://github.com/noctilane/Latent/pull/81); Gemini 4 Argon and Claude Opus 5.5 also to be had | the owner's word: its harness does not tell the model what it is, so its reviews say `unverified` unless the owner names the model when asking |
+
+## Reasoning effort, in each one's own words
+
+Each agent names its levels differently, so a level is written as its own agent names it, and never translated:
+
+| Agent | Levels, lowest first | Known from |
+|---|---|---|
+| **Claude Code** | `low`, `medium`, `high`, `xhigh`, `max` | its harness |
+| **Antigravity** (Gemini) | `Low`, `Medium`, `High`, `Extra` | the owner, 2026-12-30 |
+| **Codex** | not written down here yet | |
+
+"The highest" is `max` for one and `Extra` for another: where a level matters, say whose it is.
 
 ## The owner's choices, until the owner chooses again
 
